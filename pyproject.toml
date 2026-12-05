@@ -90,8 +90,7 @@ docs = [
 
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }
-# Pin to gca_ signature + python-liquid<3 fix until vongole#1 lands on main.
-vongole = { git = "https://github.com/lawrennd/vongole.git", rev = "0426e0f" }
+vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "main" }
 
 [tool.hatch.metadata]
 # Required for the spaCy model URL pin in project.dependencies.
