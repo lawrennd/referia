@@ -850,7 +850,6 @@
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">liquid</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">lq</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.config.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
@@ -864,8 +863,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">vongole.assess.compute</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.dataframe</span><span class="w"> </span><span class="kn">import</span> <span class="n">addmonth</span><span class="p">,</span> <span class="n">fillna</span><span class="p">,</span> <span class="n">addyear</span><span class="p">,</span> <span class="n">ascending</span><span class="p">,</span> <span class="n">augmentcurrency</span><span class="p">,</span> <span class="n">augmentmonth</span><span class="p">,</span> <span class="n">augmentyear</span><span class="p">,</span> <span class="n">columncontains</span><span class="p">,</span> <span class="n">columnis</span><span class="p">,</span> <span class="n">convert_datetime</span><span class="p">,</span> <span class="n">convert_int</span><span class="p">,</span> <span class="n">convert_string</span><span class="p">,</span> <span class="n">convert_year_iso</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">descending</span><span class="p">,</span> <span class="n">former</span><span class="p">,</span> <span class="n">onbool</span><span class="p">,</span> <span class="n">recent</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">render_liquid</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_summarizer</span><span class="p">,</span> <span class="n">named_entities</span><span class="p">,</span> <span class="n">sentence_split</span><span class="p">,</span> <span class="n">comment_list</span><span class="p">,</span> <span class="n">pdf_extract_comments</span><span class="p">,</span> <span class="n">pdf_extract_text</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.system</span><span class="w"> </span><span class="kn">import</span> <span class="n">most_recent_screen_shot</span>
@@ -957,7 +954,8 @@
     
 <span class="p">)</span>
 
-<span class="c1"># Seeds admitted to vongole (CIP-0007 Phase 2c). Must not be re-registered here.</span>
+<span class="c1"># Seeds admitted to vongole (CIP-0007 Phase 2c + CIP-0002 Wave 1).</span>
+<span class="c1"># Must not be re-registered here.</span>
 <span class="n">_VONGOLE_RELOCATED_SEEDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">"add"</span><span class="p">,</span>
@@ -976,6 +974,12 @@
         <span class="s2">"return_longest"</span><span class="p">,</span>
         <span class="s2">"return_shortest"</span><span class="p">,</span>
         <span class="s2">"list_lengths"</span><span class="p">,</span>
+        <span class="c1"># CIP-0028 Wave 1 / vongole CIP-0002 thin B</span>
+        <span class="s2">"named_store_status"</span><span class="p">,</span>
+        <span class="s2">"run_wordlist_floor"</span><span class="p">,</span>
+        <span class="s2">"run_question_type_stress"</span><span class="p">,</span>
+        <span class="s2">"pipeline_dag_figure"</span><span class="p">,</span>
+        <span class="s2">"pipeline_stage_params_md"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
 
@@ -984,24 +988,18 @@
 <span class="c1"># (lynguine CIP-001E program); ≤ 4 weeks after Accept — not a far deferral.</span>
 <span class="n">_BOUND_METHOD_REGISTRY_EXCEPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
-        <span class="s2">"liquid"</span><span class="p">,</span>  <span class="c1"># default_args data=self (Compute instance binding)</span>
         <span class="s2">"subject_grain_propose_split"</span><span class="p">,</span>
         <span class="s2">"subject_grain_name_focus_topic"</span><span class="p">,</span>
         <span class="s2">"run_document_distance_analysis"</span><span class="p">,</span>
         <span class="s2">"run_format_share_compare"</span><span class="p">,</span>
         <span class="s2">"run_basis_share_compare"</span><span class="p">,</span>
         <span class="s2">"llm_classify_grounds"</span><span class="p">,</span>
-        <span class="s2">"run_question_type_stress"</span><span class="p">,</span>
-        <span class="s2">"run_wordlist_floor"</span><span class="p">,</span>
         <span class="s2">"run_rebuild_speaker_turns"</span><span class="p">,</span>
         <span class="s2">"run_stories_follow_stories"</span><span class="p">,</span>
         <span class="s2">"run_analysis_multiverse"</span><span class="p">,</span>
-        <span class="s2">"pipeline_dag_figure"</span><span class="p">,</span>
-        <span class="s2">"pipeline_stage_params_md"</span><span class="p">,</span>
         <span class="s2">"run_kind_reconstruction"</span><span class="p">,</span>
         <span class="s2">"run_basis_reconstruction"</span><span class="p">,</span>
         <span class="s2">"run_lens_reconstruction"</span><span class="p">,</span>
-        <span class="s2">"named_store_status"</span><span class="p">,</span>
         <span class="s2">"subject_grain_ensure_seed_names"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
@@ -1760,17 +1758,6 @@
 <span class="sd">        """</span>
         <span class="n">local</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"liquid"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">render_liquid</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"data"</span> <span class="p">:</span> <span class="bp">self</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Render a liquid template. "</span>
-                    <span class="s2">"Bound-method exception (data=self); remove via CIP-0028."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"fromisoformat"</span><span class="p">,</span>
                 <span class="s2">"function"</span> <span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">,</span>
                 <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
@@ -2337,24 +2324,6 @@
                 <span class="p">),</span>
             <span class="p">},</span>
             <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_question_type_stress"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_question_type_stress</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Share of chatbot units whose context matches each "</span>
-                    <span class="s2">"question-type pattern (CIP-001E)."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_wordlist_floor"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_wordlist_floor</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Word-list experience floor on each point's own quote "</span>
-                    <span class="s2">"(CIP-001E). No model call."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
                 <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_rebuild_speaker_turns"</span><span class="p">,</span>
                 <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_rebuild_speaker_turns</span><span class="p">,</span>
                 <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
@@ -2399,24 +2368,6 @@
                     <span class="s2">"Experience-gap product over analysis choices on "</span>
                     <span class="s2">"main-run 07 codes (CIP-001E/0023). Axis checkboxes "</span>
                     <span class="s2">"select the product; not 1080 LLM jobs."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"pipeline_dag_figure"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipeline_dag_figure</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Plotly DAG of the study pipeline from "</span>
-                    <span class="s2">"pipeline.yml (CIP-0023)."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"pipeline_stage_params_md"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pipeline_stage_params_md</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Markdown table of declared parameters for "</span>
-                    <span class="s2">"focus_stage (CIP-0023)."</span>
                 <span class="p">),</span>
             <span class="p">},</span>
             <span class="p">{</span>
@@ -2477,15 +2428,6 @@
                 <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
                     <span class="s2">"Siding: 5-fold bag-of-words reconstruction of hard "</span>
                     <span class="s2">"grain lens (CIP-001F). Not a check of Name strings."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"named_store_status"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_named_store_status</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"File facts + catalogue for named Access stores "</span>
-                    <span class="s2">"(CIP-0017). LLM diskcache is labelled cost-only."</span>
                 <span class="p">),</span>
             <span class="p">},</span>
             <span class="p">{</span>
