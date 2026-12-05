@@ -4,7 +4,10 @@ from lynguine.config.context import Context
 from lynguine.log import Logger
 import vongole.assess.compute
 
+# Re-exports for callers / unittest.mock patch paths (not YAML-callable).
+from ...config.interface import Interface
 from ...util.system import most_recent_screen_shot
+from ...util.text import pdf_extract_text
 from .mppca import subject_grain_propose_split
 from .compare import (
     run_basis_share_compare,
@@ -160,31 +163,31 @@ class Compute(vongole.assess.compute.Compute):
             Data class used with Compute
     """
     
-    def __init__(self, interface, compute_profile: str | None = None, **kwargs):
+    def __init__(self, interface):
         """Initialize the compute object.
 
         CIP-0028 Wave 3 / REQ-001B: default ``compute_profile`` is
-        ``restricted`` (sole mode). Callers or the interface may still
-        pass ``unrestricted`` explicitly.
+        ``restricted`` (sole mode). Set ``compute_profile`` on the
+        interface to override (e.g. ``unrestricted``).
+
+        Signature stays ``(interface,)`` to match lynguine; the profile
+        is passed through to vongole's ``Compute``.
 
         :param interface: The interface to be used.
         :type interface: lynguine.config.interface.Interface
-        :param compute_profile: Optional profile override; defaults to
-            ``restricted`` when unset in both the argument and interface.
         :return: None
         """
         self._interface = interface
         self._data = None
-        if compute_profile is None:
-            compute_profile = "restricted"
-            try:
-                if isinstance(interface, dict) and "compute_profile" in interface:
-                    compute_profile = str(interface["compute_profile"])
-                elif interface is not None and "compute_profile" in interface:
-                    compute_profile = str(interface["compute_profile"])
-            except (TypeError, KeyError):
-                pass
-        super().__init__(interface, compute_profile=compute_profile, **kwargs)
+        compute_profile = "restricted"
+        try:
+            if isinstance(interface, dict) and "compute_profile" in interface:
+                compute_profile = str(interface["compute_profile"])
+            elif interface is not None and "compute_profile" in interface:
+                compute_profile = str(interface["compute_profile"])
+        except (TypeError, KeyError):
+            pass
+        super().__init__(interface, compute_profile=compute_profile)
 
     def _named_store_status(self, llm_cache_dir=None, **kwargs):
         """CIP-0017: file facts for named stores plus a labelled LLM cache line."""

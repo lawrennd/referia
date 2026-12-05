@@ -375,11 +375,12 @@ def test_compute_functions_list(compute_instance):
         assert callable(func['function']), "Function entry should be callable"
         assert 'default_args' in func, "Each function should have default_args"
     
-    # Access collapse (CIP-0028 Wave 1): liquid retired; use render_liquid.
-    # word_count is vongole-admitted; pdf_extract_comments remains referia-local.
+    # CIP-0028 Wave 3: YAML list is parent (lynguine ∪ vongole-admitted) only.
+    # Referia-local helpers (e.g. pdf_extract_comments) stay Python APIs.
     function_names = {func['name'] for func in functions_list}
     assert "liquid" not in function_names
-    for func_name in ("render_liquid", "word_count", "pdf_extract_comments"):
+    assert "pdf_extract_comments" not in function_names
+    for func_name in ("render_liquid", "word_count"):
         assert func_name in function_names, f"Expected function '{func_name}' in function list"
 
 # Test copy_screen_capture method
