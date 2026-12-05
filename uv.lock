@@ -4704,7 +4704,7 @@ requires-dist = [
     { name = "thinc" },
     { name = "unidecode" },
     { name = "uvicorn", extras = ["standard"] },
-    { name = "vongole", git = "https://github.com/lawrennd/vongole.git?branch=main" },
+    { name = "vongole", git = "https://github.com/lawrennd/vongole.git?branch=cip0002-phase5-admission" },
     { name = "wordcloud" },
     { name = "xlsxwriter" },
 ]
@@ -6147,10 +6147,12 @@ wheels = [
 
 [[package]]
 name = "vongole"
-version = "0.1.0a2"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#6977ccb3952e705eac7db7c81a16f8280f87830a" }
+version = "0.1.0a3"
+source = { git = "https://github.com/lawrennd/vongole.git?branch=cip0002-phase5-admission#6b5051550228cdc66fdd9008cf3ac50b64cc0ea4" }
 dependencies = [
     { name = "lynguine" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "python-liquid" },
 ]
 
