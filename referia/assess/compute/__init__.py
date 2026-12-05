@@ -22,6 +22,7 @@ from ...util.text import word_count, text_summarizer, paragraph_split, list_leng
 from ...util.system import most_recent_screen_shot
 from ...util.plot import bar_plot, histogram
 from ...util.files import file_from_re, files_from_re
+from .ppca_walk import ppca_coverage_walk
 from .grain_fit import subject_grain_fit, subject_grain_reset
 from .vq import subject_vq_fit
 from .mppca import (
@@ -676,6 +677,34 @@ class Compute(lynguine.assess.compute.Compute):
                 )
                 return {}, [], [], [], md, 0
         return _run(phrases, kinds, **kwargs)
+
+    def _run_ppca_coverage_walk(self, **kwargs):
+        """Siding: read declared ``codebook`` + ``grain`` stores, never write them."""
+        empty = ("", "", float("nan"))
+        scores = self._load_info_yaml_rows("scores.yml")
+        rec = scores[0] if scores else {}
+        codebook = self._codebook_parquet_path()
+        if (
+            not rec.get("responsibilities")
+            or codebook is None
+            or not codebook.exists()
+        ):
+            return ("", "Run 03_vq and 04_grain, then Save, before the walk.", float("nan"))
+        frame = pd.read_parquet(codebook)
+        if not len(frame) or "codebook_embeddings" not in frame.columns:
+            return ("", "codebook.parquet has no codebook_embeddings. Refit 03_vq.", float("nan"))
+        row = frame.iloc[0]
+        try:
+            return ppca_coverage_walk(
+                row["codebook_embeddings"],
+                rec["responsibilities"],
+                codebook_phrases=row.get("codebook_phrases"),
+                topic_keys=rec.get("topic_keys"),
+                topic_labels=rec.get("topic_labels"),
+                **kwargs,
+            )
+        except ValueError as exc:
+            return ("", f"Could not build the coverage walk: {exc}", float("nan"))
 
     def _llm_classify_grounds(self, text, points=None, **kwargs):
         """Part B classify. ``points`` is the unit's ``extraction_phrases``.
@@ -1388,6 +1417,23 @@ class Compute(lynguine.assess.compute.Compute):
                     "K-means vector quantisation of phrase embeddings "
                     "(CIP-001A). Writes codebook centroids, masses, "
                     "cluster_ids, and a Brownian projection-walk figure."
+                ),
+            },
+            {
+                "name": "ppca_coverage_walk",
+                "function": self._run_ppca_coverage_walk,
+                "default_args": {
+                    "sigma2": 0.001,
+                    "vq_walk_speed": 0.08,
+                    "vq_walk_frames": 48,
+                    "vq_walk_subspace": 8,
+                    "vq_walk_linger": True,
+                    "seed": 0,
+                },
+                "docstr": (
+                    "Brownian projection walk checking how well each MPPCA "
+                    "lens component's 95% ellipse covers its codebook cells "
+                    "(siding on 04_grain)."
                 ),
             },
             {
