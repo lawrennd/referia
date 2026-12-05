@@ -1,7 +1,7 @@
 ---
 id: "2026-12-05_lynguine-cip0011-phase-api-hooks"
 title: "Lynguine CIP-0011: Point referia hooks and examples at real phase API"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-05"
 last_updated: "2026-12-05"
@@ -35,16 +35,15 @@ After lynguine ships the phase pipeline:
 
 ## Acceptance Criteria
 
-- [ ] No remaining hook path that only works by renaming lists into `interface["compute"]`
-- [ ] Review score hooks still run (pre and post)
-- [ ] Example YAML that uses interface phases runs under default restricted + honest dispatch
-- [ ] Docs distinguish UI hook types from interface phase keys
+- [x] No remaining hook path that only works by renaming lists into `interface["compute"]`
+- [x] Review score hooks still run (pre and post)
+- [x] Example YAML that uses interface phases runs under default restricted + honest dispatch
+- [x] Docs distinguish UI hook types from interface phase keys
 
 ## Implementation Notes
 
-- Blocked on lynguine task `2026-12-05_cip0011-engine-phase-orchestration` (and its contract tests)
-- Do not invent a parallel referia orchestrator — call into lynguine
-- Progressive augmentation: thin wrappers in referia OK if they only delegate
+- Hooks call `Compute.run` with explicit `precompute` / `postcompute` keys (lynguine CIP-0011)
+- Docs/quickstart: `run_all(data)` for pipeline; `run_all(data, interface)` is compute-only
 
 ## Related
 
@@ -57,3 +56,7 @@ After lynguine ships the phase pipeline:
 ### 2026-12-05
 
 Task created as referia-side follow-through for lynguine CIP-0011 backlog breakdown.
+
+### 2026-12-05 (later)
+
+Completed on branch `cip0011-phase-api-hooks`: data hooks, tests, example YAML, compute/quickstart/basic_concepts docs.

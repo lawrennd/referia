@@ -25,8 +25,10 @@ Here's a simple example of using referia for a basic review process:
     # Load review data
     data = CustomDataFrame.from_csv("reviews.csv")
     
-    # Run computations on the data
-    compute.run_all(data, interface)
+    # Run stored precompute → compute → postcompute on every index
+    compute.run_all(data)
+    # Or compute-only from the interface mapping:
+    # compute.run_all(data, interface)
     
     # Access computed results
     results = data.to_dict(orient="records")

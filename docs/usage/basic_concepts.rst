@@ -31,8 +31,8 @@ The compute framework in referia inherits from lynguine's compute system:
     # Example of the inheritance relationship
     compute = referia.assess.compute.Compute(interface)
     
-    # This will call lynguine's implementation of run_all
-    compute.run_all(data, interface)
+    # Three-phase pipeline (stored precompute → compute → postcompute)
+    compute.run_all(data)
     
     # This uses referia's extended function registry
     functions = compute._compute_functions_list()
@@ -55,7 +55,7 @@ Referia uses lynguine's data management system:
     data = CustomDataFrame.from_csv("reviews.csv")
     
     # Process data using referia's compute framework
-    compute.run_all(data, interface)
+    compute.run_all(data)
 
 Configuration System
 ----------------

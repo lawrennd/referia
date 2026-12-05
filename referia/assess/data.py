@@ -824,18 +824,41 @@ class CustomDataFrame(data.CustomDataFrame):
             self.compute.preprocess(data=self)
 
     def compute_pre(self) -> None:
+        """Run review UI ``type: precompute`` hooks on the focused index.
+
+        These hooks are distinct from interface-level ``precompute:`` engine
+        phases (those live on ``Compute._computes`` and run via
+        ``run_pipeline`` / ``run_all(pre=...)``). Passes the hook list under
+        the ``precompute`` phase key (CIP-0011 / lynguine).
         """
-        Run pre-computation on the index by finding any pre-compute entries in the review interface.
-        """
-        log.debug(f"Computing pre-compute for index across \"{len(self._precompute)}\" precompute array.")
-        self.compute.run(data=self, interface={"compute" : self._precompute})
-        
+        if self.compute is None:
+            return
+        hooks = list(self._precompute or [])
+        log.debug(
+            f"Computing review precompute hooks for index across "
+            f"\"{len(hooks)}\" precompute array."
+        )
+        if not hooks:
+            return
+        self.compute.run(data=self, interface={"precompute": hooks})
+
     def compute_post(self) -> None:
+        """Run review UI ``type: postcompute`` hooks on the focused index.
+
+        Distinct from interface-level ``postcompute:`` engine phases (see
+        ``compute_pre``). Passes the hook list under the ``postcompute``
+        phase key (CIP-0011 / lynguine).
         """
-        Run post-computation on the index by finding any post-compute entries in the review interface.
-        """
-        log.debug(f"Computing post-compute for index across \"{len(self._precompute)}\" postcompute array.")
-        self.compute.run(data=self, interface={"compute" : self._postcompute})
+        if self.compute is None:
+            return
+        hooks = list(self._postcompute or [])
+        log.debug(
+            f"Computing review postcompute hooks for index across "
+            f"\"{len(hooks)}\" postcompute array."
+        )
+        if not hooks:
+            return
+        self.compute.run(data=self, interface={"postcompute": hooks})
                     
       
 
