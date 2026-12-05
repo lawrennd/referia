@@ -1,7 +1,7 @@
 ---
 id: "2026-12-05_cip0028-wave2-drop-remaining-b-and-c"
 title: "CIP-0028 Wave 2: Drop remaining B locals and C from YAML"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-05"
 last_updated: "2026-12-05"
@@ -35,11 +35,11 @@ tags:
 
 ## Acceptance Criteria
 
-- [ ] Remaining **B** names no longer dual-registered locally
-- [ ] **C** names absent from YAML compute registry list
-- [ ] Exception frozenset contains only names not yet cleared (ideally empty before Wave 3)
-- [ ] Config/fixture migrations for removed YAML names documented or applied
-- [ ] Tests green
+- [x] Remaining **B** names no longer dual-registered locally
+- [x] **C** names absent from YAML compute registry list
+- [x] Exception frozenset contains only names not yet cleared (ideally empty before Wave 3)
+- [x] Config/fixture migrations for removed YAML names documented or applied
+- [x] Tests green
 
 ## Implementation Notes
 
@@ -56,3 +56,11 @@ tags:
 ### 2026-12-05
 
 Task created on CIP-0028 Accept.
+
+### 2026-12-05 (Wave 2 implementation)
+
+- Added Wave 2 B names to `_VONGOLE_RELOCATED_SEEDS`; emptied `_BOUND_METHOD_REGISTRY_EXCEPTIONS`
+- Removed B locals + C YAML registry entries; Python `self._*` helpers retained
+- Migrated `examples/subject_grain_uq` Propose/Name/ensure to Python-only notes
+- Updated inheritance / registry tests for Wave 2
+- Wave 2 suite green (504 passed: inheritance, wrappers, distance, compare, stores, grounds, multiverse, sequence, verify, mppca, web)

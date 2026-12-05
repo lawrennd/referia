@@ -131,29 +131,17 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
         "run_question_type_stress",
         "pipeline_dag_figure",
         "pipeline_stage_params_md",
+        # CIP-0028 Wave 2 / vongole CIP-0002 remaining B
+        "run_document_distance_analysis",
+        "run_format_share_compare",
+        "run_basis_share_compare",
     }
 )
 
 # Intermediate (1) exceptions: bound methods / Compute-instance default_args.
-# Removal target: CIP-0007 Phase 5 / end state (2) via referia CIP-0028
-# (lynguine CIP-001E program); ≤ 4 weeks after Accept — not a far deferral.
-_BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset(
-    {
-        "subject_grain_propose_split",
-        "subject_grain_name_focus_topic",
-        "run_document_distance_analysis",
-        "run_format_share_compare",
-        "run_basis_share_compare",
-        "llm_classify_grounds",
-        "run_rebuild_speaker_turns",
-        "run_stories_follow_stories",
-        "run_analysis_multiverse",
-        "run_kind_reconstruction",
-        "run_basis_reconstruction",
-        "run_lens_reconstruction",
-        "subject_grain_ensure_seed_names",
-    }
-)
+# CIP-0028 Wave 2 cleared remaining B + C from YAML; Wave 3 flips sole
+# restricted with this frozenset staying empty.
+_BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset()
 
 
 class Compute(vongole.assess.compute.Compute):
@@ -1127,25 +1115,9 @@ class Compute(vongole.assess.compute.Compute):
                 },
                 "docstr" : "Delete missing entries from dictionary"
             },
-            {
-                "name": "subject_grain_propose_split",
-                "function": self._subject_grain_propose_split,
-                "default_args": {
-                    "n_children": 2,
-                    "mass_threshold": 0.05,
-                    "em_accept": 40,
-                    "seed": 0,
-                    "label_model": "stub",
-                },
-                "docstr": (
-                    "Propose a soft topic split: update catalogue geometry "
-                    "(topic_parent genealogy + derived topic_tree) and "
-                    "pending/undo; read σ² / em_accept as controls "
-                    "(never write). When label_model is not stub, also "
-                    "names provisional children via the configured LLM so "
-                    "the UI does not leave «Parent» → (unnamed t)."
-                ),
-            },
+            # CIP-0028 Wave 2: subject_grain_propose_split / name_focus /
+            # ensure_seed_names dropped from YAML (bucket C). Call
+            # self._subject_grain_* from notebooks / drivers instead.
             {
                 "name": "subject_grain_confirm_split",
                 "function": subject_grain_confirm_split,
@@ -1164,25 +1136,6 @@ class Compute(vongole.assess.compute.Compute):
                     "Undo a pending split: restore catalogue (including "
                     "topic_parent) from split_undo; redraw at live σ²; "
                     "never write EM / label controls."
-                ),
-            },
-            {
-                "name": "subject_grain_name_focus_topic",
-                "function": self._subject_grain_name_focus_topic,
-                "default_args": {
-                    "n_exemplars": 8,
-                    "temperature": 0.2,
-                },
-                "docstr": (
-                    "Name the focus topic and any provisional labels "
-                    "(Topic N seeds, '(unnamed…)' Propose placeholders): "
-                    "reads label_prompt / label_model; writes topic_labels, "
-                    "remaps topic_parent, clears seed ghost parents, "
-                    "refreshes topic_tree, and relabels a pending split "
-                    "plotly overlay (uq_spec / uq_by_topic). Uses the "
-                    "configured LLM when label_model is not stub. Also "
-                    "invoked automatically from Propose when label_model "
-                    "is not stub."
                 ),
             },
             {
@@ -1399,186 +1352,11 @@ class Compute(vongole.assess.compute.Compute):
                 "default_args": {"top": 5},
                 "docstr": "Pearson r of MDS axes with document topic shares.",
             },
-            {
-                "name": "run_document_distance_analysis",
-                "function": self._run_document_distance_analysis,
-                "default_args": {
-                    "min_mass": 1.0,
-                    "n_perm": 999,
-                    "seed": 0,
-                    "n_components": 2,
-                },
-                "docstr": (
-                    "Façade: P, topic means, EMD, MDS, tests, and Plotly "
-                    "specs on a packed corpus row (CIP-0016)."
-                ),
-            },
-            {
-                "name": "run_format_share_compare",
-                "function": self._run_format_share_compare,
-                "default_args": {
-                    "min_mass": 1.0,
-                    "n_boot": 2000,
-                    "seed": 42,
-                    "min_gap": 3.0,
-                },
-                "docstr": (
-                    "Document-weighted type mix, lens shares, and JSD "
-                    "(CIP-001E). Paper Part A analogue on the current grain."
-                ),
-            },
-            {
-                "name": "run_basis_share_compare",
-                "function": self._run_basis_share_compare,
-                "default_args": {
-                    "n_boot": 2000,
-                    "seed": 42,
-                    "min_gap": 3.0,
-                    "experience_bases": [
-                        "personal_experience",
-                        "others_experience",
-                    ],
-                    "professional_basis": "professional_knowledge",
-                },
-                "docstr": (
-                    "Document-weighted Part B basis mix and experience / "
-                    "professional gaps (CIP-001E). Reads grounds.yml."
-                ),
-            },
-            {
-                "name": "llm_classify_grounds",
-                "function": self._llm_classify_grounds,
-                "default_args": {
-                    "model": "gpt-4.1-mini",
-                    "temperature": 0.1,
-                },
-                "docstr": (
-                    "Classify the basis of each extracted point on a unit "
-                    "(CIP-001E Part B). Writes payload and a grounds list."
-                ),
-            },
-            {
-                "name": "run_rebuild_speaker_turns",
-                "function": self._run_rebuild_speaker_turns,
-                "default_args": {
-                    "labelled_min_share": 0.5,
-                    "treat_speaker_1_as_facilitator": True,
-                },
-                "docstr": (
-                    "Access: rebuild labelled workshop speaker turns "
-                    "(Jess Labels) into turns.yml (CIP-001E). Counts only "
-                    "in the markdown."
-                ),
-            },
-            {
-                "name": "run_stories_follow_stories",
-                "function": self._run_stories_follow_stories,
-                "default_args": {
-                    "lookbacks": [1, 2, 3, 5],
-                    "n_shuffles": 500,
-                    "seed": 0,
-                    "labelled_round": "spring_2026",
-                    "cross_unit_only": False,
-                },
-                "docstr": (
-                    "Stories-follow-stories look-back shuffle test on "
-                    "01_turns speaker turns + main-run 07 codes "
-                    "(CIP-001E). No quote text in the output."
-                ),
-            },
-            {
-                "name": "run_analysis_multiverse",
-                "function": self._run_analysis_multiverse,
-                "default_args": {
-                    "n_jsd_shuffles": 100,
-                    "seed": 0,
-                    "axis_definitions": True,
-                    "axis_weightings": True,
-                    "axis_exclusions": True,
-                    "axis_thresholds": True,
-                    "axis_rounds": True,
-                },
-                "docstr": (
-                    "Experience-gap product over analysis choices on "
-                    "main-run 07 codes (CIP-001E/0023). Axis checkboxes "
-                    "select the product; not 1080 LLM jobs."
-                ),
-            },
-            {
-                "name": "run_kind_reconstruction",
-                "function": self._run_kind_reconstruction,
-                "default_args": {
-                    "n_folds": 5,
-                    "seed": 0,
-                    "model": "logreg",
-                    "ngram_min": 1,
-                    "ngram_max": 2,
-                    "min_df": 2,
-                    "max_features": 4000,
-                    "C": 1.0,
-                    "verified_only": True,
-                },
-                "docstr": (
-                    "Siding: 5-fold bag-of-words reconstruction of extract "
-                    "kind labels (CIP-001F). Not a pipeline stage."
-                ),
-            },
-            {
-                "name": "run_basis_reconstruction",
-                "function": self._run_basis_reconstruction,
-                "default_args": {
-                    "n_folds": 5,
-                    "seed": 0,
-                    "model": "logreg",
-                    "ngram_min": 1,
-                    "ngram_max": 2,
-                    "min_df": 2,
-                    "max_features": 4000,
-                    "C": 1.0,
-                    "verified_only": True,
-                    "label_mode": "experience",
-                    "text_source": "quote_and_phrase",
-                },
-                "docstr": (
-                    "Siding: 5-fold bag-of-words reconstruction of Part B "
-                    "experience vs rest (CIP-001F). Seven-way bases remain "
-                    "an option via label_mode."
-                ),
-            },
-            {
-                "name": "run_lens_reconstruction",
-                "function": self._run_lens_reconstruction,
-                "default_args": {
-                    "n_folds": 5,
-                    "seed": 0,
-                    "model": "logreg",
-                    "ngram_min": 1,
-                    "ngram_max": 2,
-                    "min_df": 2,
-                    "max_features": 4000,
-                    "C": 1.0,
-                    "verified_only": True,
-                },
-                "docstr": (
-                    "Siding: 5-fold bag-of-words reconstruction of hard "
-                    "grain lens (CIP-001F). Not a check of Name strings."
-                ),
-            },
-            {
-                "name": "subject_grain_ensure_seed_names",
-                "function": self._subject_grain_ensure_seed_names,
-                "default_args": {
-                    "n_exemplars": 8,
-                    "temperature": 0.2,
-                },
-                "docstr": (
-                    "On load: if any topic_labels are still provisional "
-                    "(Topic N / (unnamed…)) and label_model is not stub, "
-                    "name them via the LLM. Idempotent when already named "
-                    "(no LLM call). Intended as review precompute so the "
-                    "k=1 seed is titled before the analyst starts."
-                ),
-            },
+            # CIP-0028 Wave 2: remaining B relocated to vongole seeds
+            # (run_document_distance_analysis, run_format/basis_share_compare).
+            # Bucket C YAML names dropped (llm_classify_grounds, workshop
+            # rebuild / multiverse / reconstruction, ensure_seed_names).
+            # Python helpers self._run_* / self._llm_* remain callable.
         ]
         filtered = [
             entry

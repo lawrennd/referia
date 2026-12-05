@@ -25,18 +25,16 @@
 #
 # Compute functions (registered in referia.assess.compute)
 # -------------------------------------------------------
-#   subject_grain_ensure_seed_names  — on load: name provisional Topic N seeds
-#   subject_grain_propose_split      — soft split + snapshot; may auto-name kids
-#   subject_grain_confirm_split      — seal overlay → per-topic planes
-#   subject_grain_undo_split         — restore catalogue from split_undo
-#   subject_grain_name_focus_topic   — LLM/stub title focus + provisional labels
+#   subject_grain_confirm_split      — seal overlay → per-topic planes (YAML)
+#   subject_grain_undo_split         — restore catalogue from split_undo (YAML)
+#   Propose / Name / ensure_seed_names — CIP-0028 Wave 2: Python-only (bucket C)
 #
 # Data layout (see also README.md)
 # --------------------------------
 #   info/records.yml  — Access: phrases + embeddings (input)
 #   info/scores.yml   — Assess: focus / R / planes / controls (output)
 #
-# Soft MPPCA Assess: focus swaps the local U_q plane; Propose → Confirm / Undo.
+# Soft MPPCA Assess: focus swaps the local U_q plane; Confirm / Undo via YAML.
 # =============================================================================
 
 referia_config_version: 2
@@ -171,50 +169,10 @@ viewer:
   # `field:` = columns this button's compute may write; `row_args` = inputs.
   # ---------------------------------------------------------------------------
 
-  # subject_grain_propose_split
-  #   Reads:  embeddings, R, phrases, focus, sigma2, em_accept, labels/parent,
-  #           label_model, label_prompt
-  #   Writes: uq_spec (pending overlay), uq_by_topic, topic_keys, R, focus,
-  #           topic_labels (placeholders or LLM titles), topic_parent,
-  #           topic_tree, pending_proposal, split_undo (pre-Propose snapshot)
-  #   Side:   when label_model ≠ stub, names new children in the same click
-  #           via subject_grain_name_focus_topic (no separate Name step).
-  #   UI:     hidden while pending_proposal is set (Confirm/Undo own that state).
-  - type: PopulateButton
-    field: _propose_split
-    visible_if:
-      field: pending_proposal
-      not: true
-    args:
-      description: Propose split
-      target: uq_spec
-      compute:
-        function: subject_grain_propose_split
-        field:
-          - uq_spec
-          - uq_by_topic
-          - topic_keys
-          - responsibilities
-          - focus_topic
-          - topic_labels
-          - topic_parent
-          - topic_tree
-          - pending_proposal
-          - split_undo
-        refresh: true
-        row_args:
-          embeddings: embeddings
-          responsibilities: responsibilities
-          phrases: phrases
-          focus_topic: focus_topic
-          sigma2: sigma2
-          em_accept: em_accept
-          topic_labels: topic_labels
-          topic_parent: topic_parent
-          # Non-stub → Propose names children in the same click.
-          # stub keeps temporary «Parent» → (unnamed t) placeholders.
-          label_model: label_model
-          label_prompt: label_prompt
+  # subject_grain_propose_split — CIP-0028 Wave 2: Python-only (bucket C).
+  # Call Compute._subject_grain_propose_split from a notebook / driver; not
+  # YAML-callable. Confirm / Undo below remain YAML-admitted free functions.
+  # Former PopulateButton (_propose_split) removed from this config.
 
   # subject_grain_confirm_split
   #   Reads:  pending_proposal (incl. planes_after_accept baked at Propose)
@@ -273,28 +231,9 @@ viewer:
 # Review (right pane) — seed naming, pin, EM controls, LLM naming, tree, notes
 # =============================================================================
 review:
-  # subject_grain_ensure_seed_names (runs once when the row loads)
-  #   If any topic_labels are still provisional (Topic N / (unnamed…)) and
-  #   label_model ≠ stub → LLM-title them from cluster phrases.
-  #   Already-named labels are left alone (idempotent; no re-LLM).
-  #   With stub / offline: no-op (keeps provisional titles).
-  - type: precompute
-    specifications:
-      - function: subject_grain_ensure_seed_names
-        field:
-          - topic_labels
-          - topic_parent
-          - topic_tree
-        refresh: true
-        row_args:
-          phrases: phrases
-          responsibilities: responsibilities
-          focus_topic: focus_topic
-          topic_labels: topic_labels
-          topic_parent: topic_parent
-          topic_keys: topic_keys
-          label_prompt: label_prompt
-          label_model: label_model
+  # subject_grain_ensure_seed_names — CIP-0028 Wave 2: Python-only (bucket C).
+  # Former review precompute removed; call
+  # Compute._subject_grain_ensure_seed_names from bake / notebook instead.
 
   # Read-only pin from plot click (viewer OOB-refreshes this field).
   - type: Markdown
@@ -364,41 +303,9 @@ review:
           description: Label model (stub = offline; Propose never calls an LLM)
           options: ["gpt-4.1-mini", "gpt-4o-mini", "stub"]
 
-      # subject_grain_name_focus_topic
-      #   Reads:  phrases, R, focus, labels/parent/keys, prompt, model,
-      #           pending + planes (to relabel a pending overlay)
-      #   Writes: topic_labels, topic_parent (remap + prune seed ghosts),
-      #           topic_tree; may refresh uq_spec / uq_by_topic / pending
-      #           overlay titles when a split is still pending
-      #   When:   on-demand re-name; also invoked automatically from Propose
-      #           when label_model ≠ stub
-      - type: PopulateButton
-        field: _name_focus_topic
-        args:
-          description: Name topics (focus + provisional)
-          target: topic_labels
-          compute:
-            function: subject_grain_name_focus_topic
-            field:
-              - topic_labels
-              - topic_parent
-              - topic_tree
-              - uq_spec
-              - uq_by_topic
-              - pending_proposal
-            refresh: true
-            row_args:
-              phrases: phrases
-              responsibilities: responsibilities
-              focus_topic: focus_topic
-              topic_labels: topic_labels
-              topic_parent: topic_parent
-              topic_keys: topic_keys
-              label_prompt: label_prompt
-              label_model: label_model
-              pending_proposal: pending_proposal
-              uq_spec: uq_spec
-              uq_by_topic: uq_by_topic
+      # subject_grain_name_focus_topic — CIP-0028 Wave 2: Python-only (bucket C).
+      # Former PopulateButton (_name_focus_topic) removed; call
+      # Compute._subject_grain_name_focus_topic from a notebook / driver.
 
   # Derived Markdown view (soft-association table + genealogy). Rewritten
   # whenever topology, labels, or responsibilities change.
