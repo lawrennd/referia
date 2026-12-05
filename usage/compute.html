@@ -881,30 +881,48 @@
 <span class="c1"># Load data</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">CustomDataFrame</span><span class="o">.</span><span class="n">from_csv</span><span class="p">(</span><span class="s2">"reviews.csv"</span><span class="p">)</span>
 
-<span class="c1"># Run all computations on the data</span>
-<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
+<span class="c1"># Three-phase pipeline on every index (precompute → compute → postcompute)</span>
+<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="c1"># Focused row only: compute.run_pipeline(data)</span>
+<span class="c1"># Single-phase batch of interface["compute"] only:</span>
+<span class="c1"># compute.run_all(data, interface)</span>
 </pre></div>
 </div>
+</section>
+<section id="two-concepts-ui-hooks-vs-interface-phases">
+<h2>Two concepts: UI hooks vs interface phases<a class="headerlink" href="#two-concepts-ui-hooks-vs-interface-phases" title="Link to this heading"></a></h2>
+<p>Keep these distinct (lynguine CIP-0011):</p>
+<ul class="simple">
+<li><p><strong>Review UI hooks</strong> — score items <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">precompute</span></code> / <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">postcompute</span></code>
+collected onto the data frame and run via <code class="docutils literal notranslate"><span class="pre">CustomDataFrame.compute_pre</span></code> /
+<code class="docutils literal notranslate"><span class="pre">compute_post</span></code> (explicit phase keys into <code class="docutils literal notranslate"><span class="pre">Compute.run</span></code>).</p></li>
+<li><p><strong>Interface phases</strong> — top-level YAML <code class="docutils literal notranslate"><span class="pre">precompute:</span></code> / <code class="docutils literal notranslate"><span class="pre">compute:</span></code> /
+<code class="docutils literal notranslate"><span class="pre">postcompute:</span></code> stored on <code class="docutils literal notranslate"><span class="pre">Compute</span></code> and run via <code class="docutils literal notranslate"><span class="pre">run_pipeline</span></code> /
+<code class="docutils literal notranslate"><span class="pre">run_all</span></code> (optionally <code class="docutils literal notranslate"><span class="pre">pre=</span></code> / <code class="docutils literal notranslate"><span class="pre">post=</span></code> wrappers).</p></li>
+</ul>
 </section>
 <section id="core-methods-inherited-from-lynguine">
 <h2>Core Methods (Inherited from lynguine)<a class="headerlink" href="#core-methods-inherited-from-lynguine" title="Link to this heading"></a></h2>
 <p>The following methods are inherited from lynguine:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">prep</span></code>: Prepares a compute entry</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">run</span></code>: Runs a single computation</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">run_all</span></code>: Runs all computations on the data</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">preprocess</span></code>: Runs preprocessing steps on the data</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run</span></code>: Runs a <strong>single</strong> phase list (pass one of <code class="docutils literal notranslate"><span class="pre">precompute</span></code> /
+<code class="docutils literal notranslate"><span class="pre">compute</span></code> / <code class="docutils literal notranslate"><span class="pre">postcompute</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run_pipeline</span></code>: Runs stored pre → compute → post on the focused index</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run_all</span></code>: Loops indices; omit <code class="docutils literal notranslate"><span class="pre">interface</span></code> for full pipeline, or pass
+<code class="docutils literal notranslate"><span class="pre">interface</span></code> for compute-only, or use <code class="docutils literal notranslate"><span class="pre">pre=</span></code> / <code class="docutils literal notranslate"><span class="pre">post=</span></code> wrappers</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">preprocess</span></code>: Runs stored (or interface) <code class="docutils literal notranslate"><span class="pre">precompute</span></code> on the focused index</p></li>
 </ul>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Using inherited methods</span>
 
 <span class="c1"># Prepare a compute entry</span>
 <span class="n">compute_entry</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">prep</span><span class="p">(</span><span class="n">settings</span><span class="o">=</span><span class="p">{</span><span class="s2">"function"</span><span class="p">:</span> <span class="s2">"word_count"</span><span class="p">},</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
 
-<span class="c1"># Run a single computation</span>
-<span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compute_entry</span><span class="p">)</span>
+<span class="c1"># Single-phase runner (explicit phase key)</span>
+<span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">{</span><span class="s2">"compute"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"function"</span><span class="p">:</span> <span class="s2">"word_count"</span><span class="p">,</span> <span class="s2">"field"</span><span class="p">:</span> <span class="s2">"wc"</span><span class="p">}]})</span>
 
-<span class="c1"># Run all computations</span>
-<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
+<span class="c1"># Full three-phase pipeline over all indices</span>
+<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>

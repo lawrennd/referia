@@ -3241,7 +3241,11 @@ configuration.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.compute_pre">
 <span class="sig-name descname"><span class="pre">compute_pre</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.compute_pre"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_pre" title="Link to this definition"></a></dt>
-<dd><p>Run pre-computation on the index by finding any pre-compute entries in the review interface.</p>
+<dd><p>Run review UI <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">precompute</span></code> hooks on the focused index.</p>
+<p>These hooks are distinct from interface-level <code class="docutils literal notranslate"><span class="pre">precompute:</span></code> engine
+phases (those live on <code class="docutils literal notranslate"><span class="pre">Compute._computes</span></code> and run via
+<code class="docutils literal notranslate"><span class="pre">run_pipeline</span></code> / <code class="docutils literal notranslate"><span class="pre">run_all(pre=...)</span></code>). Passes the hook list under
+the <code class="docutils literal notranslate"><span class="pre">precompute</span></code> phase key (CIP-0011 / lynguine).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>None</p>
@@ -3252,7 +3256,10 @@ configuration.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.compute_post">
 <span class="sig-name descname"><span class="pre">compute_post</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.compute_post"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_post" title="Link to this definition"></a></dt>
-<dd><p>Run post-computation on the index by finding any post-compute entries in the review interface.</p>
+<dd><p>Run review UI <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">postcompute</span></code> hooks on the focused index.</p>
+<p>Distinct from interface-level <code class="docutils literal notranslate"><span class="pre">postcompute:</span></code> engine phases (see
+<code class="docutils literal notranslate"><span class="pre">compute_pre</span></code>). Passes the hook list under the <code class="docutils literal notranslate"><span class="pre">postcompute</span></code>
+phase key (CIP-0011 / lynguine).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>None</p>

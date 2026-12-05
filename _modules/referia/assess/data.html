@@ -1698,21 +1698,44 @@
 <div class="viewcode-block" id="CustomDataFrame.compute_pre">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.compute_pre">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_pre</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Run pre-computation on the index by finding any pre-compute entries in the review interface.</span>
-<span class="sd">        """</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Computing pre-compute for index across </span><span class="se">\"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_precompute</span><span class="p">)</span><span class="si">}</span><span class="se">\"</span><span class="s2"> precompute array."</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="p">{</span><span class="s2">"compute"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_precompute</span><span class="p">})</span></div>
+<span class="w">        </span><span class="sd">"""Run review UI ``type: precompute`` hooks on the focused index.</span>
 
-        
+<span class="sd">        These hooks are distinct from interface-level ``precompute:`` engine</span>
+<span class="sd">        phases (those live on ``Compute._computes`` and run via</span>
+<span class="sd">        ``run_pipeline`` / ``run_all(pre=...)``). Passes the hook list under</span>
+<span class="sd">        the ``precompute`` phase key (CIP-0011 / lynguine).</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">hooks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_precompute</span> <span class="ow">or</span> <span class="p">[])</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Computing review precompute hooks for index across "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="se">\"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">hooks</span><span class="p">)</span><span class="si">}</span><span class="se">\"</span><span class="s2"> precompute array."</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">hooks</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="p">{</span><span class="s2">"precompute"</span><span class="p">:</span> <span class="n">hooks</span><span class="p">})</span></div>
+
+
 <div class="viewcode-block" id="CustomDataFrame.compute_post">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.compute_post">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_post</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Run post-computation on the index by finding any post-compute entries in the review interface.</span>
+<span class="w">        </span><span class="sd">"""Run review UI ``type: postcompute`` hooks on the focused index.</span>
+
+<span class="sd">        Distinct from interface-level ``postcompute:`` engine phases (see</span>
+<span class="sd">        ``compute_pre``). Passes the hook list under the ``postcompute``</span>
+<span class="sd">        phase key (CIP-0011 / lynguine).</span>
 <span class="sd">        """</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Computing post-compute for index across </span><span class="se">\"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_precompute</span><span class="p">)</span><span class="si">}</span><span class="se">\"</span><span class="s2"> postcompute array."</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="p">{</span><span class="s2">"compute"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_postcompute</span><span class="p">})</span></div>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">hooks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_postcompute</span> <span class="ow">or</span> <span class="p">[])</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Computing review postcompute hooks for index across "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="se">\"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">hooks</span><span class="p">)</span><span class="si">}</span><span class="se">\"</span><span class="s2"> postcompute array."</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">hooks</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="p">{</span><span class="s2">"postcompute"</span><span class="p">:</span> <span class="n">hooks</span><span class="p">})</span></div>
 
                     
       

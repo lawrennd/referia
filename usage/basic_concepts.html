@@ -873,8 +873,8 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Example of the inheritance relationship</span>
 <span class="n">compute</span> <span class="o">=</span> <span class="n">referia</span><span class="o">.</span><span class="n">assess</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">Compute</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
 
-<span class="c1"># This will call lynguine's implementation of run_all</span>
-<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
+<span class="c1"># Three-phase pipeline (stored precompute → compute → postcompute)</span>
+<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 
 <span class="c1"># This uses referia's extended function registry</span>
 <span class="n">functions</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span>
@@ -896,7 +896,7 @@
 <span class="n">data</span> <span class="o">=</span> <span class="n">CustomDataFrame</span><span class="o">.</span><span class="n">from_csv</span><span class="p">(</span><span class="s2">"reviews.csv"</span><span class="p">)</span>
 
 <span class="c1"># Process data using referia's compute framework</span>
-<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
+<span class="n">compute</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
