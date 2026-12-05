@@ -4704,7 +4704,7 @@ requires-dist = [
     { name = "thinc" },
     { name = "unidecode" },
     { name = "uvicorn", extras = ["standard"] },
-    { name = "vongole", git = "https://github.com/lawrennd/vongole.git?branch=main" },
+    { name = "vongole", git = "https://github.com/lawrennd/vongole.git?rev=6d5f748" },
     { name = "wordcloud" },
     { name = "xlsxwriter" },
 ]
@@ -6148,7 +6148,7 @@ wheels = [
 [[package]]
 name = "vongole"
 version = "0.1.0a2"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#01a38ed8940b81116dda2b45f468c8fcdf178dfd" }
+source = { git = "https://github.com/lawrennd/vongole.git?rev=6d5f748#6d5f748b34e986fe22c6236e9170cc8911c3d365" }
 dependencies = [
     { name = "lynguine" },
 ]
