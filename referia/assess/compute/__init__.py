@@ -1,7 +1,6 @@
 import os
 import datetime
 import pandas as pd
-import liquid as lq
 
 from lynguine.config.context import Context
 from lynguine.log import Logger
@@ -15,8 +14,6 @@ from lynguine.assess.data import CustomDataFrame
 import vongole.assess.compute
 
 from lynguine.util.dataframe import addmonth, fillna, addyear, ascending, augmentcurrency, augmentmonth, augmentyear, columncontains, columnis, convert_datetime, convert_int, convert_string, convert_year_iso, current, descending, former, onbool, recent
-
-from lynguine.util.text import render_liquid
 
 from ...util.text import text_summarizer, named_entities, sentence_split, comment_list, pdf_extract_comments, pdf_extract_text
 from ...util.system import most_recent_screen_shot
@@ -108,7 +105,8 @@ log = Logger(
     
 )
 
-# Seeds admitted to vongole (CIP-0007 Phase 2c). Must not be re-registered here.
+# Seeds admitted to vongole (CIP-0007 Phase 2c + CIP-0002 Wave 1).
+# Must not be re-registered here.
 _VONGOLE_RELOCATED_SEEDS = frozenset(
     {
         "add",
@@ -127,6 +125,12 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
         "return_longest",
         "return_shortest",
         "list_lengths",
+        # CIP-0028 Wave 1 / vongole CIP-0002 thin B
+        "named_store_status",
+        "run_wordlist_floor",
+        "run_question_type_stress",
+        "pipeline_dag_figure",
+        "pipeline_stage_params_md",
     }
 )
 
@@ -135,24 +139,18 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
 # (lynguine CIP-001E program); ≤ 4 weeks after Accept — not a far deferral.
 _BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset(
     {
-        "liquid",  # default_args data=self (Compute instance binding)
         "subject_grain_propose_split",
         "subject_grain_name_focus_topic",
         "run_document_distance_analysis",
         "run_format_share_compare",
         "run_basis_share_compare",
         "llm_classify_grounds",
-        "run_question_type_stress",
-        "run_wordlist_floor",
         "run_rebuild_speaker_turns",
         "run_stories_follow_stories",
         "run_analysis_multiverse",
-        "pipeline_dag_figure",
-        "pipeline_stage_params_md",
         "run_kind_reconstruction",
         "run_basis_reconstruction",
         "run_lens_reconstruction",
-        "named_store_status",
         "subject_grain_ensure_seed_names",
     }
 )
@@ -894,17 +892,6 @@ class Compute(vongole.assess.compute.Compute):
         """
         local = [
             {
-                "name" : "liquid",
-                "function" : render_liquid,
-                "default_args" : {
-                    "data" : self,
-                },
-                "docstr": (
-                    "Render a liquid template. "
-                    "Bound-method exception (data=self); remove via CIP-0028."
-                ),
-            },
-            {
                 "name" : "fromisoformat",
                 "function" : datetime.datetime.fromisoformat,
                 "default_args" : {},
@@ -1471,24 +1458,6 @@ class Compute(vongole.assess.compute.Compute):
                 ),
             },
             {
-                "name": "run_question_type_stress",
-                "function": self._run_question_type_stress,
-                "default_args": {},
-                "docstr": (
-                    "Share of chatbot units whose context matches each "
-                    "question-type pattern (CIP-001E)."
-                ),
-            },
-            {
-                "name": "run_wordlist_floor",
-                "function": self._run_wordlist_floor,
-                "default_args": {},
-                "docstr": (
-                    "Word-list experience floor on each point's own quote "
-                    "(CIP-001E). No model call."
-                ),
-            },
-            {
                 "name": "run_rebuild_speaker_turns",
                 "function": self._run_rebuild_speaker_turns,
                 "default_args": {
@@ -1533,24 +1502,6 @@ class Compute(vongole.assess.compute.Compute):
                     "Experience-gap product over analysis choices on "
                     "main-run 07 codes (CIP-001E/0023). Axis checkboxes "
                     "select the product; not 1080 LLM jobs."
-                ),
-            },
-            {
-                "name": "pipeline_dag_figure",
-                "function": self._pipeline_dag_figure,
-                "default_args": {},
-                "docstr": (
-                    "Plotly DAG of the study pipeline from "
-                    "pipeline.yml (CIP-0023)."
-                ),
-            },
-            {
-                "name": "pipeline_stage_params_md",
-                "function": self._pipeline_stage_params_md,
-                "default_args": {},
-                "docstr": (
-                    "Markdown table of declared parameters for "
-                    "focus_stage (CIP-0023)."
                 ),
             },
             {
@@ -1611,15 +1562,6 @@ class Compute(vongole.assess.compute.Compute):
                 "docstr": (
                     "Siding: 5-fold bag-of-words reconstruction of hard "
                     "grain lens (CIP-001F). Not a check of Name strings."
-                ),
-            },
-            {
-                "name": "named_store_status",
-                "function": self._named_store_status,
-                "default_args": {},
-                "docstr": (
-                    "File facts + catalogue for named Access stores "
-                    "(CIP-0017). LLM diskcache is labelled cost-only."
                 ),
             },
             {

@@ -76,7 +76,10 @@ class TestRegistrySmoke:
         names = {e["name"] for e in compute._compute_functions_list()}
         assert names
         assert any(
-            "liquid" in n or "word_count" in n or "mppca" in n or "topic" in n
+            "render_liquid" in n
+            or "word_count" in n
+            or "mppca" in n
+            or "topic" in n
             for n in names
         )
 
