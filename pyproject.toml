@@ -40,6 +40,7 @@ dependencies = [
     "pypdftk",
     "pdfannots",
     "lynguine[documents,parquet]",
+    "vongole>=0.1.0a2",
     "gspread-pandas; sys_platform == 'darwin'",
     "appscript; sys_platform == 'darwin'",
     "fastapi",
@@ -89,6 +90,7 @@ docs = [
 
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }
+vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "main" }
 
 [tool.hatch.metadata]
 # Required for the spaCy model URL pin in project.dependencies.
