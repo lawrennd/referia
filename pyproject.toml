@@ -90,8 +90,7 @@ docs = [
 
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }
-# Temporary: track CIP-0002 admissions until https://github.com/lawrennd/vongole/pull/3 merges.
-vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "cip0002-phase5-admission" }
+vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "main" }
 
 [tool.hatch.metadata]
 # Required for the spaCy model URL pin in project.dependencies.
