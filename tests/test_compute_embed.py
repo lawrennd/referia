@@ -57,10 +57,11 @@ def test_llm_embed_batch_pca():
         assert abs(np.linalg.norm(row) - 1.0) < 1e-6
 
 
-def test_llm_embed_registered():
+def test_llm_embed_not_yaml_registered():
+    """CIP-0028 Wave 3: embed helpers are Python APIs, not YAML-callable."""
     names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
-    assert "llm_embed" in names
-    assert "llm_embed_extraction_phrases" in names
+    assert "llm_embed" not in names
+    assert "llm_embed_extraction_phrases" not in names
 
 
 def test_llm_embed_extraction_phrases_writes_embedding_on_dicts():

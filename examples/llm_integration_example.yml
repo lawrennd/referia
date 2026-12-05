@@ -1,10 +1,11 @@
 # Example Configuration for LLM Integration
 # ============================================
 #
-# Snippet (not a serveable --directory demo). Copy patterns into a real
-# review `_referia.yml`, then open that directory with:
-#   uv run referia serve --directory path/to/review
-# See examples/README.md for the serveable demos.
+# CIP-0028 Wave 3: llm_summarise / llm_extract / llm_classify / llm_complete
+# are Python APIs under sole restricted — not YAML-callable unless later
+# admitted via vongole. Prefer notebook/driver calls to Compute helpers.
+# Snippet (not a serveable --directory demo). Historical YAML shape below
+# will fail closed for those names; see examples/README.md for demos.
 #
 # Prerequisites:
 #   1. Install LLM dependencies:

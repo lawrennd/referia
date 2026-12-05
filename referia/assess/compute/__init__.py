@@ -1,42 +1,12 @@
-import os
-import datetime
 import pandas as pd
 
 from lynguine.config.context import Context
 from lynguine.log import Logger
-
-from ...config.interface import Interface
-
-from ...util.misc import identity
-
-from lynguine.util.misc import get_url_file, remove_nan
-from lynguine.assess.data import CustomDataFrame
 import vongole.assess.compute
 
-from lynguine.util.dataframe import addmonth, fillna, addyear, ascending, augmentcurrency, augmentmonth, augmentyear, columncontains, columnis, convert_datetime, convert_int, convert_string, convert_year_iso, current, descending, former, onbool, recent
-
-from ...util.text import text_summarizer, named_entities, sentence_split, comment_list, pdf_extract_comments, pdf_extract_text
 from ...util.system import most_recent_screen_shot
-from ...util.plot import bar_plot, histogram
-from ...util.files import file_from_re, files_from_re
-from .grain_fit import subject_grain_fit, subject_grain_reset
-from .vq import subject_vq_fit
-from .mppca import (
-    subject_grain_confirm_split,
-    subject_grain_propose_split,
-    subject_grain_seed_fit,
-    subject_grain_undo_split,
-)
-from .phrases import (
-    audit_unit_anonymisation,
-    llm_extract_phrases,
-    segment_dialogue_units,
-    split_paragraph_units,
-    stamp_dialogue_doc_ids,
-)
-from .embed import llm_embed, llm_embed_extraction_phrases
+from .mppca import subject_grain_propose_split
 from .compare import (
-    jsd,
     run_basis_share_compare,
     run_format_share_compare,
     run_question_type_stress,
@@ -51,24 +21,14 @@ from .sequence import (
 from .multiverse import run_analysis_multiverse
 from .pipeline import (
     compose_pipeline_manifest,
-    discover_pipeline_edges,
-    load_pipeline_manifest,
     pipeline_dag_figure,
     pipeline_stage_params_md,
     study_root_from_info_dir,
 )
 from .distance import (
-    axis_correlates,
-    classical_mds,
     cluster_ids_missing,
-    cosine_ground_cost,
-    document_soft_topic_distributions,
-    emd_distance_matrix,
     load_document_titles,
-    permanova,
-    permdisp,
     run_document_distance_analysis,
-    topic_means_from_responsibilities,
 )
 from .grounds import llm_classify_grounds
 from .stores import (
@@ -138,9 +98,7 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
     }
 )
 
-# Intermediate (1) exceptions: bound methods / Compute-instance default_args.
-# CIP-0028 Wave 2 cleared remaining B + C from YAML; Wave 3 flips sole
-# restricted with this frozenset staying empty.
+# CIP-0028 Wave 3: frozenset stays empty; YAML admission is parent-only.
 _BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset()
 
 
@@ -166,8 +124,9 @@ class Compute(vongole.assess.compute.Compute):
     ``lynguine.Compute`` → ``vongole.Compute`` → ``referia.Compute``.
     
     Pure assessment seeds (``add``, ``word_count``, …) come from vongole's
-    admitted registry. Referia adds review-domain and study orchestrators
-    (intermediate surface until CIP-0007 Phase 5).
+    admitted registry. Referia review-domain helpers remain as Python APIs;
+    YAML resolves only lynguine access ∪ vongole-admitted names
+    (CIP-0028 Wave 3 / REQ-001B sole restricted).
     
     .. rubric:: Example
     
@@ -201,16 +160,31 @@ class Compute(vongole.assess.compute.Compute):
             Data class used with Compute
     """
     
-    def __init__(self, interface):
+    def __init__(self, interface, compute_profile: str | None = None, **kwargs):
         """Initialize the compute object.
-        
+
+        CIP-0028 Wave 3 / REQ-001B: default ``compute_profile`` is
+        ``restricted`` (sole mode). Callers or the interface may still
+        pass ``unrestricted`` explicitly.
+
         :param interface: The interface to be used.
         :type interface: lynguine.config.interface.Interface
+        :param compute_profile: Optional profile override; defaults to
+            ``restricted`` when unset in both the argument and interface.
         :return: None
         """
         self._interface = interface
         self._data = None
-        super().__init__(interface)
+        if compute_profile is None:
+            compute_profile = "restricted"
+            try:
+                if isinstance(interface, dict) and "compute_profile" in interface:
+                    compute_profile = str(interface["compute_profile"])
+                elif interface is not None and "compute_profile" in interface:
+                    compute_profile = str(interface["compute_profile"])
+            except (TypeError, KeyError):
+                pass
+        super().__init__(interface, compute_profile=compute_profile, **kwargs)
 
     def _named_store_status(self, llm_cache_dir=None, **kwargs):
         """CIP-0017: file facts for named stores plus a labelled LLM cache line."""
@@ -853,518 +827,20 @@ class Compute(vongole.assess.compute.Compute):
     
     def _compute_functions_list(self) -> list[dict]:
         """
-        Return the registry of available compute functions.
-        
-        This method extends the parent class implementation by adding referia-specific 
-        compute functions to the function registry. Each registered function is available 
-        for use in compute operations defined in interface configurations.
-        
-        :return: A list of dictionaries, each containing:
-                 
-                 * name (str): The name of the function to be used in config files
-                 * function (callable): The actual function to be called
-                 * default_args (dict): Default arguments for the function
-                 * docstr (str, optional): Documentation string for the function
+        Return the YAML-callable compute registry.
+
+        CIP-0028 Wave 3 / REQ-001B: no parallel referia YAML admission.
+        Registry is lynguine access ∪ vongole-admitted only (via
+        ``vongole.Compute``). Review-domain helpers remain as Python APIs
+        (imports and ``self._…`` methods); they are not YAML-callable.
+
+        :return: Parent registry entries only
         :rtype: list of dict
-        
-        .. note::
-            Pure assessment seeds (``add``, ``word_count``, ``max``, …) are
-            served by ``vongole.Compute`` and must not be duplicated here.
-            This list is referia's review-domain / study surface only.
-            
-            Bound-method exceptions are listed in
-            ``_BOUND_METHOD_REGISTRY_EXCEPTIONS`` (removal: CIP-0028 / CIP-001E).
-            
+
         .. seealso::
             :meth:`vongole.assess.compute.Compute._compute_functions_list`
         """
-        local = [
-            {
-                "name" : "fromisoformat",
-                "function" : datetime.datetime.fromisoformat,
-                "default_args" : {},
-                "docstr" : "Return date in isoformat.",
-            },
-            {
-                "name" : "strptime",
-                "function" : datetime.datetime.strptime,
-                "default_args" : {},
-                "docstr" : "Returns date in strptime format.",
-            },
-            {
-                "name" : "file_from_re",
-                "function" : file_from_re,
-                "default_args": {
-                },
-                "docstr" : "Return the first file name that matches a given pattern.",
-            },
-            {
-                "name" : "files_from_re",
-                "function" : files_from_re,
-                "default_args": {
-                },
-                "docstr" : "Return the list of file names that matches a given pattern.",
-            },
-            {
-                "name" : "pdf_extract_comments",
-                "function" : pdf_extract_comments,
-                "default_args" : {
-                },
-                "docstr" : "Extract comments from a PDF file."
-            },
-            {
-                "name" : "pdf_extract_text",
-                "function" : pdf_extract_text,
-                "default_args" : {
-                },
-                "docstr" : "Extract text content from a PDF file."
-            },
-            {
-                "name" : "named_entities",
-                "function" : named_entities,
-                "default_args": {
-                },
-                "docstr" : "Return named entities from a given text.",
-            },
-            {
-                "name" : "histogram",
-                "function" : histogram,
-                "default_args": {
-                },
-                "docstr" : "Create a histogram of a vector..",
-            },
-            {
-                "name" : "identity",
-                "function" : identity,
-                "default_args": {
-                },
-                "docstr" : "Identity function for testing.",
-            },
-            {
-                "name" : "most_recent_screen_shot",
-                "function" : most_recent_screen_shot,
-                "default_args": {
-                },
-                "docstr" : "Most recent screenshot's filename.",
-            },
-            {
-                "name" : "text_summarizer",
-                "function" : text_summarizer,
-                "default_args": {
-                },
-                "docstr" : "Return a summary of given text.",
-            },
-            {
-                "name" : "sentence_split",
-                "function" : sentence_split,
-                "default_args": {
-                },
-                "docstr" : "Return a list from a text split into sentences.",
-            },
-            {
-                "name" : "comment_list",
-                "function" : comment_list,
-                "default_args": {
-                },
-                "docstr" : "Takes a list of paragraphs and returns comments  Return a list from a text split into sentences.",
-            },
-            {
-                "name" : "map",
-                "function" : lambda entries, function: list(map(function, entries)),
-                "default_args": {
-                },
-                "docstr" : "Run map on a list for a given function",
-            },
-            {
-                "name" : "get_url_file",
-                "function" : get_url_file,
-                "default_args": {
-                },
-                "docstr" : "Download a file with the given name.",
-            },
-            {
-                "name" : "addmonth",
-                "function" : addmonth,
-                "default_args" : {
-                },
-                "docstr" : "Add month column based on source date field."
-            },
-            {
-                "name" : "addsupervisor",
-                "function" : fillna, # FIXME: This is a hack
-                "default_args" : {
-                },
-                "docstr" : "None"
-            },
-            {
-                "name" : "addyear",
-                "function" : addyear,
-                "default_args" : {
-                },
-                "docstr" : "Add year column and based on source date field."
-            },
-            {
-                "name" : "ascending",
-                "function" : ascending,
-                "default_args" : {
-                },
-                "docstr" : "Sort in ascending order"
-            },
-            {
-                "name" : "augmentcurrency",
-                "function" : augmentcurrency,
-                "default_args" : {
-                },
-                "docstr" : "Preprocessor to set integer type on columns."
-            },
-            {
-            "name" : "augmentmonth",
-                "function" : augmentmonth,
-                "default_args" : {
-                },
-                "docstr" : "Augment with a month column based on source date field."
-            },
-            {
-                "name" : "augmentyear",
-                "function" : augmentyear,
-                "default_args" : {
-                },
-                "docstr" : "Augment with a year column based on source date field."
-            },
-            {
-                "name" : "columncontains",
-                "function" : columncontains,
-                "default_args" : {
-                },
-                "docstr" : "Filter on whether column contains a given value"
-            },
-            {
-                "name" : "columnis",
-                "function" : columnis,
-                "default_args" : {
-                },
-                "docstr" : "Filter on whether item is equal to a given value"
-            },
-            {
-                "name" : "convert_datetime",
-                "function" : convert_datetime,
-                "default_args" : {
-                },
-                "docstr" : "Preprocessor to set datetime type on columns."
-            },
-            {
-                "name" : "convert_int",
-                "function" : convert_int,
-                "default_args" : {
-                },
-                "docstr" : "Preprocessor to set integer type on columns."
-            },
-            {
-                "name" : "convert_string",
-                "function" : convert_string,
-                "default_args" : {
-                },
-                "docstr" : "Preprocessor to set string type on columns."
-            },
-            {
-                "name" : "convert_year_iso",
-                "function" : convert_year_iso,
-                "default_args" : {
-                },
-                "docstr" : "Preprocessor to set string type on columns."
-            },
-            {
-                "name" : "current",
-                "function" : current,
-                "default_args" : {
-                },
-                "docstr" : "Filter on whether item is current"
-            },
-            {
-                "name" : "descending",
-                "function" : descending,
-                "default_args" : {
-                },
-                "docstr" : "Sort in descending order"
-            },
-            {
-                "name" : "former",
-                "function" : former,
-                "default_args" : {
-                },
-                "docstr" : "Filter on whether item is current"
-            },
-            {
-                "name" : "onbool",
-                "function" : onbool,
-                "default_args" : {
-                },
-                "docstr" : "Filter on whether column is positive (or negative if inverted)"
-            },
-            {
-                "name" : "recent",
-                "function" : recent,
-                "default_args" : {
-                },
-                "docstr" : "Filter on year of item"
-            },
-            {
-                "name" : "remove_nan",
-                "function" : remove_nan,
-                "default_args" : {
-                },
-                "docstr" : "Delete missing entries from dictionary"
-            },
-            # CIP-0028 Wave 2: subject_grain_propose_split / name_focus /
-            # ensure_seed_names dropped from YAML (bucket C). Call
-            # self._subject_grain_* from notebooks / drivers instead.
-            {
-                "name": "subject_grain_confirm_split",
-                "function": subject_grain_confirm_split,
-                "default_args": {},
-                "docstr": (
-                    "Confirm a pending split: swap overlay for per-topic "
-                    "planes; clear pending/undo. Genealogy already lives in "
-                    "topic_parent from Propose. Does not touch EM controls."
-                ),
-            },
-            {
-                "name": "subject_grain_undo_split",
-                "function": subject_grain_undo_split,
-                "default_args": {},
-                "docstr": (
-                    "Undo a pending split: restore catalogue (including "
-                    "topic_parent) from split_undo; redraw at live σ²; "
-                    "never write EM / label controls."
-                ),
-            },
-            {
-                "name": "llm_extract_phrases",
-                "function": llm_extract_phrases,
-                "default_args": {
-                    "model": "gpt-4o-mini",
-                    "min_words": 3,
-                    "max_words": 10,
-                    "max_items": 8,
-                    "temperature": 0.2,
-                    "quote_support_threshold": 0.0,
-                },
-                "docstr": (
-                    "Extract short concern/benefit/condition phrases from "
-                    "chunk text. Writes extraction_payload and a list of "
-                    "phrase dicts for explode (CIP-0015). Optional "
-                    "quote_support_threshold drops unverified quotes and "
-                    "quotes taken from the bot question / facilitator."
-                ),
-            },
-            {
-                "name": "stamp_dialogue_doc_ids",
-                "function": stamp_dialogue_doc_ids,
-                "default_args": {},
-                "docstr": (
-                    "Stamp conversation doc_id on unit dicts: "
-                    "{round}::{participant_id} for chatbot, filename for "
-                    "workshops. Optionally drop units under min_unit_words."
-                ),
-            },
-            {
-                "name": "segment_dialogue_units",
-                "function": segment_dialogue_units,
-                "default_args": {},
-                "docstr": (
-                    "document_segment then stamp_dialogue_doc_ids so pack "
-                    "weights chatbot conversations, not Recollective dumps."
-                ),
-            },
-            {
-                "name": "split_paragraph_units",
-                "function": split_paragraph_units,
-                "default_args": {
-                    "only_candidates": True,
-                    "min_chars": 40,
-                    "max_units": 12,
-                },
-                "docstr": (
-                    "Split a mail body into paragraph unit dicts "
-                    "(unit_id, text, extract_text, unit_index) for "
-                    "input.explode (CIP-0014). Skips candidate=false "
-                    "when only_candidates is true."
-                ),
-            },
-            {
-                "name": "audit_unit_anonymisation",
-                "function": audit_unit_anonymisation,
-                "default_args": {},
-                "docstr": (
-                    "Audit unit extract_text for residual contact PII. "
-                    "Returns (name_leak, email_leak, phone_leak, url_leak, "
-                    "expected_name_source, anonymise_ok); never residual "
-                    "substrings."
-                ),
-            },
-            {
-                "name": "llm_embed",
-                "function": llm_embed,
-                "default_args": {
-                    "model": "text-embedding-3-large",
-                },
-                "docstr": (
-                    "Embed phrase text; write an L2-normalised float list "
-                    "(CIP-0015). Client injected; optional pca_dim on batches."
-                ),
-            },
-            {
-                "name": "llm_embed_extraction_phrases",
-                "function": llm_embed_extraction_phrases,
-                "default_args": {
-                    "model": "text-embedding-3-large",
-                },
-                "docstr": (
-                    "Embed each dict in extraction_phrases on a chunk row "
-                    "(CIP-0015 listing). Writes embedding onto the dicts "
-                    "so explode copies vectors onto phrase rows."
-                ),
-            },
-            {
-                "name": "subject_grain_seed_fit",
-                "function": subject_grain_seed_fit,
-                "default_args": {
-                    "k": 1,
-                    "force_refit": False,
-                    "sigma2_mode": "fixed",
-                    "em_accept": 40,
-                    "seed": 0,
-                },
-                "docstr": (
-                    "k=1 MPPCA seed on a packed corpus row. Writes "
-                    "responsibilities and local U_q planes. Skip if "
-                    "responsibilities already present unless force_refit."
-                ),
-            },
-            {
-                "name": "subject_vq_fit",
-                "function": subject_vq_fit,
-                "default_args": {
-                    "n_vq": 64,
-                    "force_refit": True,
-                    "seed": 0,
-                    "kmeans_init": "k-means++",
-                    "kmeans_n_init": 10,
-                    "kmeans_max_iter": 300,
-                    "vq_walk_speed": 0.08,
-                    "vq_walk_frames": 48,
-                    "vq_walk_subspace": 8,
-                    "vq_walk_linger": True,
-                },
-                "docstr": (
-                    "K-means vector quantisation of phrase embeddings "
-                    "(CIP-001A). Writes codebook centroids, masses, "
-                    "cluster_ids, and a Brownian projection-walk figure."
-                ),
-            },
-            {
-                "name": "subject_grain_fit",
-                "function": subject_grain_fit,
-                "default_args": {
-                    "cluster_method": "mppca",
-                    "n_clusters": 8,
-                    "force_refit": True,
-                    "sigma2_mode": "fixed",
-                    "em_accept": 40,
-                    "seed": 0,
-                    "kmeans_init": "k-means++",
-                    "kmeans_n_init": 10,
-                    "kmeans_max_iter": 300,
-                    "agglo_linkage": "average",
-                    "agglo_metric": "cosine",
-                    "lens_weight": "uniform",
-                },
-                "docstr": (
-                    "Fit grain catalogue for cluster_method (mppca, "
-                    "kmeans, agglomerative). Hard methods write one-hot R."
-                ),
-            },
-            {
-                "name": "subject_grain_reset",
-                "function": subject_grain_reset,
-                "default_args": {
-                    "cluster_method": "mppca",
-                    "n_clusters": 8,
-                    "force_refit": True,
-                    "k": 1,
-                    "seed": 0,
-                },
-                "docstr": (
-                    "Refit grain: MPPCA returns to k=1; sklearn methods "
-                    "refit current n_clusters. Clears pending split."
-                ),
-            },
-            {
-                "name": "document_soft_topic_distributions",
-                "function": document_soft_topic_distributions,
-                "default_args": {"min_mass": 50.0},
-                "docstr": (
-                    "Sum phrase responsibilities per document into a "
-                    "row-stochastic histogram P (CIP-0016)."
-                ),
-            },
-            {
-                "name": "topic_means_from_responsibilities",
-                "function": topic_means_from_responsibilities,
-                "default_args": {},
-                "docstr": "L2-normalised responsibility-weighted topic means.",
-            },
-            {
-                "name": "cosine_ground_cost",
-                "function": cosine_ground_cost,
-                "default_args": {},
-                "docstr": "Cosine distance between topic means (zero diagonal).",
-            },
-            {
-                "name": "emd_distance_matrix",
-                "function": emd_distance_matrix,
-                "default_args": {},
-                "docstr": (
-                    "Pairwise EMD. Requires pip install 'referia[distance]'."
-                ),
-            },
-            {
-                "name": "classical_mds",
-                "function": classical_mds,
-                "default_args": {"n_components": 2},
-                "docstr": "Classical MDS on an EMD matrix.",
-            },
-            {
-                "name": "permanova",
-                "function": permanova,
-                "default_args": {"n_perm": 999, "seed": 0},
-                "docstr": "One-way PERMANOVA on a distance matrix.",
-            },
-            {
-                "name": "permdisp",
-                "function": permdisp,
-                "default_args": {"n_perm": 999, "seed": 0},
-                "docstr": "PERMDISP on a distance matrix.",
-            },
-            {
-                "name": "axis_correlates",
-                "function": axis_correlates,
-                "default_args": {"top": 5},
-                "docstr": "Pearson r of MDS axes with document topic shares.",
-            },
-            # CIP-0028 Wave 2: remaining B relocated to vongole seeds
-            # (run_document_distance_analysis, run_format/basis_share_compare).
-            # Bucket C YAML names dropped (llm_classify_grounds, workshop
-            # rebuild / multiverse / reconstruction, ensure_seed_names).
-            # Python helpers self._run_* / self._llm_* remain callable.
-        ]
-        filtered = [
-            entry
-            for entry in local
-            if entry.get("name") not in _VONGOLE_RELOCATED_SEEDS
-        ]
-        llm = self._llm_functions_list() if LLM_AVAILABLE else []
-        return super()._compute_functions_list() + filtered + llm
+        return super()._compute_functions_list()
 
     def _subject_grain_propose_split(
         self,
@@ -1741,15 +1217,17 @@ class Compute(vongole.assess.compute.Compute):
     
     def _llm_functions_list(self) -> list[dict]:
         """
-        Return the registry of LLM compute functions.
-        
-        These functions provide Large Language Model capabilities for text analysis,
-        generation, summarisation, and transformation. They require the LLM dependencies
-        to be installed (uv sync --extra llm --group dev) and appropriate API keys configured.
-        
+        Build LLM helper descriptors (Python API catalog).
+
+        CIP-0028 Wave 3 / REQ-001B: these entries are **not** appended to the
+        YAML-callable registry. Call helpers from notebooks/drivers or via
+        ``self`` methods; YAML only resolves lynguine access ∪ vongole-admitted
+        names. Requires LLM extras (``uv sync --extra llm --group dev``) and
+        API keys when invoked.
+
         :return: A list of dictionaries, each containing:
                  
-                 * name (str): The name of the function to be used in config files
+                 * name (str): Helper name (not YAML-callable under sole mode)
                  * function (callable): The actual function to be called
                  * default_args (dict): Default arguments for the function
                  * docstr (str): Documentation string for the function

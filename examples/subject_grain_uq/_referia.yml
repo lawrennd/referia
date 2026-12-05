@@ -23,18 +23,17 @@
 #     responsibilities, uq_by_topic, uq_spec, topic_keys, topic_labels,
 #     topic_parent, topic_tree, pending_proposal, split_undo, focus_topic
 #
-# Compute functions (registered in referia.assess.compute)
-# -------------------------------------------------------
-#   subject_grain_confirm_split      — seal overlay → per-topic planes (YAML)
-#   subject_grain_undo_split         — restore catalogue from split_undo (YAML)
-#   Propose / Name / ensure_seed_names — CIP-0028 Wave 2: Python-only (bucket C)
+# Compute functions (CIP-0028 Wave 3: Python-only under sole restricted)
+# ----------------------------------------------------------------------
+#   subject_grain_confirm_split / undo_split / Propose / Name /
+#   ensure_seed_names — call from notebook / driver; not YAML-callable.
 #
 # Data layout (see also README.md)
 # --------------------------------
 #   info/records.yml  — Access: phrases + embeddings (input)
 #   info/scores.yml   — Assess: focus / R / planes / controls (output)
 #
-# Soft MPPCA Assess: focus swaps the local U_q plane; Confirm / Undo via YAML.
+# Soft MPPCA Assess: focus swaps the local U_q plane; Confirm / Undo via Python.
 # =============================================================================
 
 referia_config_version: 2
@@ -169,63 +168,12 @@ viewer:
   # `field:` = columns this button's compute may write; `row_args` = inputs.
   # ---------------------------------------------------------------------------
 
-  # subject_grain_propose_split — CIP-0028 Wave 2: Python-only (bucket C).
-  # Call Compute._subject_grain_propose_split from a notebook / driver; not
-  # YAML-callable. Confirm / Undo below remain YAML-admitted free functions.
-  # Former PopulateButton (_propose_split) removed from this config.
-
-  # subject_grain_confirm_split
-  #   Reads:  pending_proposal (incl. planes_after_accept baked at Propose)
-  #   Writes: uq_spec + uq_by_topic (per-topic planes); clears pending + undo
-  #   Note:   genealogy already lives in topic_parent from Propose — Confirm
-  #           does not re-touch labels / R / controls.
-  - type: PopulateButton
-    field: _confirm_split
-    visible_if: pending_proposal
-    args:
-      description: Confirm split
-      target: uq_spec
-      compute:
-        function: subject_grain_confirm_split
-        field:
-          - uq_spec
-          - uq_by_topic
-          - pending_proposal
-          - split_undo
-        refresh: true
-        row_args:
-          pending_proposal: pending_proposal
-
-  # subject_grain_undo_split
-  #   Reads:  split_undo snapshot; live sigma2 (redraw planes at current σ²)
-  #   Writes: restores keys / R / focus / labels / parent / tree / planes;
-  #           clears pending_proposal and split_undo
-  #   Note:   never writes EM or label controls.
-  - type: PopulateButton
-    field: _undo_split
-    visible_if: pending_proposal
-    args:
-      description: Undo split
-      target: uq_spec
-      compute:
-        field:
-          - uq_spec
-          - uq_by_topic
-          - topic_keys
-          - responsibilities
-          - focus_topic
-          - topic_labels
-          - topic_parent
-          - topic_tree
-          - pending_proposal
-          - split_undo
-        function: subject_grain_undo_split
-        refresh: true
-        row_args:
-          split_undo: split_undo
-          embeddings: embeddings
-          phrases: phrases
-          sigma2: sigma2
+  # subject_grain_propose_split / confirm_split / undo_split —
+  # CIP-0028 Wave 3: Python-only (sole restricted; not YAML-callable).
+  # Call subject_grain_confirm_split / subject_grain_undo_split (or
+  # Compute._subject_grain_propose_split) from a notebook / driver.
+  # Former PopulateButtons (_propose_split / _confirm_split / _undo_split)
+  # removed from this config.
 
 # =============================================================================
 # Review (right pane) — seed naming, pin, EM controls, LLM naming, tree, notes

@@ -71,17 +71,13 @@ class TestPreprocess:
 
 
 class TestRegistrySmoke:
-    def test_compute_functions_list_has_referia_entries(self):
+    def test_compute_functions_list_has_parent_entries(self):
+        """Wave 3: YAML registry is lynguine access ∪ vongole only."""
         compute = Compute(_iface())
         names = {e["name"] for e in compute._compute_functions_list()}
         assert names
-        assert any(
-            "render_liquid" in n
-            or "word_count" in n
-            or "mppca" in n
-            or "topic" in n
-            for n in names
-        )
+        assert "render_liquid" in names or "word_count" in names
+        assert compute.compute_profile == "restricted"
 
     def test_llm_functions_list_method_exists(self):
         compute = Compute(_iface())
