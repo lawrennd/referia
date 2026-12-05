@@ -1,8 +1,8 @@
 # Numeric scoring (CIP-0026)
 
 Offline scoring demo for YAML numeric compute primitives (`multiply`,
-`add`, `gte`). No LLM. These helpers are **referia assessment compute**
-pending vongole (lynguine CIP-0007).
+`add`, `gte`). No LLM. These names are **vongole-admitted** seeds
+(lynguine CIP-0007 Phase 4); referia's `Compute` inherits them.
 
 ## Layout
 
@@ -40,4 +40,4 @@ uv run referia serve --directory examples/numeric_scoring
 - The PopulateButton runs a short chain: three `multiply`s, two `add`s, one `gte`.
 - Each step uses `refresh: true` so a Checkbox-default `passes: false` does not
   skip the `gte` rewrite (lynguine treats `False` as already filled).
-- Registry docstrings mark these ops as interim until vongole.
+- Registry docstrings mark these ops as vongole-admitted.

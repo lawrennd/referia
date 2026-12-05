@@ -8,25 +8,33 @@ Compute Class
 
 .. code-block:: text
 
-    lynguine.assess.compute.Compute
+    lynguine.assess.compute.Compute   # engine + access registry
         ↑
-        └── referia.assess.compute.Compute
+        └── vongole.assess.compute.Compute   # verified assessment seeds
+                ↑
+                └── referia.assess.compute.Compute   # review-domain + studies
 
-The ``referia.assess.compute.Compute`` class inherits from ``lynguine.assess.compute.Compute`` and extends it with:
+The ``referia.assess.compute.Compute`` class inherits from
+``vongole.assess.compute.Compute`` (CIP-0007 Phase 4a) and extends it with:
 
-- Additional computational functions specific to referia
+- Review-domain and study orchestrator registrations (intermediate surface)
 - Extended preprocessing capabilities
 - Screen capture functionality
 - Custom document processing methods
+
+Pure assessment seeds (``add``, ``word_count``, ``max``, …) are admitted in
+vongole and must not be re-registered in referia.
 
 Inherited methods include:
 
 - ``prep`` - Prepares compute settings
 - ``run`` - Executes computations
 - ``run_all`` - Runs computations on all data
-- Core computation infrastructure
+- Core computation infrastructure (lynguine) and admitted seeds (vongole)
 
-**See also**: :py:class:`referia.assess.compute.Compute`, :py:class:`lynguine.assess.compute.Compute`
+**See also**: :py:class:`referia.assess.compute.Compute`,
+:py:class:`vongole.assess.compute.Compute`,
+:py:class:`lynguine.assess.compute.Compute`
 
 Data Classes
 -----------

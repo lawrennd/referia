@@ -8,17 +8,17 @@ from lynguine.log import Logger
 
 from ...config.interface import Interface
 
-from ...util.misc import add_one_to_max, return_shortest, return_longest, identity
+from ...util.misc import identity
 
 from lynguine.util.misc import get_url_file, remove_nan
 from lynguine.assess.data import CustomDataFrame
-import lynguine.assess.compute
+import vongole.assess.compute
 
 from lynguine.util.dataframe import addmonth, fillna, addyear, ascending, augmentcurrency, augmentmonth, augmentyear, columncontains, columnis, convert_datetime, convert_int, convert_string, convert_year_iso, current, descending, former, onbool, recent
 
 from lynguine.util.text import render_liquid
 
-from ...util.text import word_count, text_summarizer, paragraph_split, list_lengths, named_entities, sentence_split, comment_list, pdf_extract_comments, pdf_extract_text
+from ...util.text import text_summarizer, named_entities, sentence_split, comment_list, pdf_extract_comments, pdf_extract_text
 from ...util.system import most_recent_screen_shot
 from ...util.plot import bar_plot, histogram
 from ...util.files import file_from_re, files_from_re
@@ -38,7 +38,6 @@ from .phrases import (
     stamp_dialogue_doc_ids,
 )
 from .embed import llm_embed, llm_embed_extraction_phrases
-from .numeric import add, subtract, multiply, gte, lte, matmul, dot
 from .compare import (
     jsd,
     run_basis_share_compare,
@@ -109,13 +108,62 @@ log = Logger(
     
 )
 
-class Compute(lynguine.assess.compute.Compute):
+# Seeds admitted to vongole (CIP-0007 Phase 2c). Must not be re-registered here.
+_VONGOLE_RELOCATED_SEEDS = frozenset(
+    {
+        "add",
+        "subtract",
+        "multiply",
+        "gte",
+        "lte",
+        "matmul",
+        "dot",
+        "max",
+        "len",
+        "sum",
+        "next_integer",
+        "word_count",
+        "paragraph_split",
+        "return_longest",
+        "return_shortest",
+        "list_lengths",
+    }
+)
+
+# Intermediate (1) exceptions: bound methods / Compute-instance default_args.
+# Removal target: CIP-0007 Phase 5 / end state (2), no later than 2027-06-30.
+_BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset(
+    {
+        "liquid",  # default_args data=self (Compute instance binding)
+        "subject_grain_propose_split",
+        "subject_grain_name_focus_topic",
+        "run_document_distance_analysis",
+        "run_format_share_compare",
+        "run_basis_share_compare",
+        "llm_classify_grounds",
+        "run_question_type_stress",
+        "run_wordlist_floor",
+        "run_rebuild_speaker_turns",
+        "run_stories_follow_stories",
+        "run_analysis_multiverse",
+        "pipeline_dag_figure",
+        "pipeline_stage_params_md",
+        "run_kind_reconstruction",
+        "run_basis_reconstruction",
+        "run_lens_reconstruction",
+        "named_store_status",
+        "subject_grain_ensure_seed_names",
+    }
+)
+
+
+class Compute(vongole.assess.compute.Compute):
     """
     Compute class for performing calculations and transformations on data.
     
-    This class extends the lynguine.assess.compute.Compute base class and provides
-    referia-specific computation functionality. It handles data processing, transformation,
-    and analysis operations needed for review and assessment workflows.
+    This class extends ``vongole.assess.compute.Compute`` (which itself extends
+    lynguine's engine) and provides referia-specific computation functionality
+    for review and assessment workflows.
     
     The Compute class follows a three-phase processing model:
     
@@ -123,16 +171,16 @@ class Compute(lynguine.assess.compute.Compute):
     2. **Computation**: Apply operations to data elements (from parent class)
     3. **Postprocessing**: Finalize results after computation (from parent class)
     
-    The primary computation methods (prep, run, run_all) are inherited from the lynguine
-    parent class and should not be reimplemented here.
+    The primary computation methods (prep, run, run_all) are inherited from the
+    lynguine engine via vongole and should not be reimplemented here.
     
     .. rubric:: Inheritance
     
-    This class inherits from lynguine.assess.compute.Compute and extends it with:
+    ``lynguine.Compute`` → ``vongole.Compute`` → ``referia.Compute``.
     
-    * Additional text analysis functions (word_count, text_summarizer, etc.)
-    * Referia-specific functionality like screen capture
-    * Extended preprocessing capabilities
+    Pure assessment seeds (``add``, ``word_count``, …) come from vongole's
+    admitted registry. Referia adds review-domain and study orchestrators
+    (intermediate surface until CIP-0007 Phase 5).
     
     .. rubric:: Example
     
@@ -158,8 +206,10 @@ class Compute(lynguine.assess.compute.Compute):
         print(data)
     
     .. seealso::
+        :class:`vongole.assess.compute.Compute`
+            Parent class providing verified assessment registry
         :class:`lynguine.assess.compute.Compute`
-            Parent class providing core computation logic
+            Engine providing core computation logic
         :class:`lynguine.assess.data.CustomDataFrame`
             Data class used with Compute
     """
@@ -173,7 +223,7 @@ class Compute(lynguine.assess.compute.Compute):
         """
         self._interface = interface
         self._data = None
-        super().__init__(interface=interface)
+        super().__init__(interface)
 
     def _named_store_status(self, llm_cache_dir=None, **kwargs):
         """CIP-0017: file facts for named stores plus a labelled LLM cache line."""
@@ -831,27 +881,27 @@ class Compute(lynguine.assess.compute.Compute):
         :rtype: list of dict
         
         .. note::
-            The returned functions include:
+            Pure assessment seeds (``add``, ``word_count``, ``max``, …) are
+            served by ``vongole.Compute`` and must not be duplicated here.
+            This list is referia's review-domain / study surface only.
             
-            * liquid: Template rendering using Liquid syntax
-            * word_count: Count words in text
-            * pdf_extract_comments: Extract comments from PDF files
-            * Plus various utility functions (max, len, sum, etc.)
-            
-            This function registry is used internally when processing compute specifications
-            from configuration files. Users typically don't call this method directly.
+            Bound-method exceptions are listed in
+            ``_BOUND_METHOD_REGISTRY_EXCEPTIONS`` (removal by Phase 5).
             
         .. seealso::
-            :meth:`lynguine.assess.compute.Compute._compute_functions_list` : Parent method providing base functions
+            :meth:`vongole.assess.compute.Compute._compute_functions_list`
         """
-        return super()._compute_functions_list() + [
+        local = [
             {
                 "name" : "liquid",
                 "function" : render_liquid,
                 "default_args" : {
                     "data" : self,
                 },
-                "docstr": "Render a liquid template.",
+                "docstr": (
+                    "Render a liquid template. "
+                    "Bound-method exception (data=self); remove by Phase 5."
+                ),
             },
             {
                 "name" : "fromisoformat",
@@ -864,89 +914,6 @@ class Compute(lynguine.assess.compute.Compute):
                 "function" : datetime.datetime.strptime,
                 "default_args" : {},
                 "docstr" : "Returns date in strptime format.",
-            },
-            {
-                "name" : "max",
-                "function" : lambda values: max(values),
-                "default_args" : {},
-            },
-            {
-                "name" : "len",
-                "function" : lambda values: len(values),
-                "default_args" : {},
-            },
-            {
-                "name" : "sum",
-                "function" : lambda x: x.sum(),
-                "default_args" : {},
-            },
-            {
-                "name": "add",
-                "function": add,
-                "default_args": {},
-                "docstr": (
-                    "Element-wise or scalar addition (a + b). "
-                    "Interim assessment compute pending vongole."
-                ),
-            },
-            {
-                "name": "subtract",
-                "function": subtract,
-                "default_args": {},
-                "docstr": (
-                    "Element-wise or scalar subtraction (a - b). "
-                    "Interim assessment compute pending vongole."
-                ),
-            },
-            {
-                "name": "multiply",
-                "function": multiply,
-                "default_args": {},
-                "docstr": (
-                    "Element-wise or scalar multiplication (a * b). "
-                    "Interim assessment compute pending vongole."
-                ),
-            },
-            {
-                "name": "gte",
-                "function": gte,
-                "default_args": {},
-                "docstr": (
-                    "Whether value >= threshold (scalar or element-wise). "
-                    "Interim assessment compute pending vongole."
-                ),
-            },
-            {
-                "name": "lte",
-                "function": lte,
-                "default_args": {},
-                "docstr": (
-                    "Whether value <= threshold (scalar or element-wise). "
-                    "Interim assessment compute pending vongole."
-                ),
-            },
-            {
-                "name": "matmul",
-                "function": matmul,
-                "default_args": {},
-                "docstr": (
-                    "Matrix product (a @ b) for criteria×weights layouts. "
-                    "Interim assessment compute pending vongole."
-                ),
-            },
-            {
-                "name": "dot",
-                "function": dot,
-                "default_args": {},
-                "docstr": (
-                    "Dot product of two vectors (or last axes). "
-                    "Interim assessment compute pending vongole."
-                ),
-            },
-            {
-                "name" : "next_integer",
-                "function" : add_one_to_max,
-                "default_args" : {},
             },
             {
                 "name" : "file_from_re",
@@ -984,27 +951,6 @@ class Compute(lynguine.assess.compute.Compute):
                 "docstr" : "Return named entities from a given text.",
             },
             {
-                "name" : "word_count",
-                "function" : word_count,
-                "default_args": {
-                },
-                "docstr" : "Return word count for a given text.",
-            },
-            {
-                "name" : "return_longest",
-                "function" : return_longest,
-                "default_args": {
-                },
-                "docstr" : "Return the longest item in a list.",
-            },
-            {
-                "name" : "return_shortest",
-                "function" : return_shortest,
-                "default_args": {
-                },
-                "docstr" : "Return the shortest item in a list.",
-            },
-            {
                 "name" : "histogram",
                 "function" : histogram,
                 "default_args": {
@@ -1033,14 +979,6 @@ class Compute(lynguine.assess.compute.Compute):
                 "docstr" : "Return a summary of given text.",
             },
             {
-                "name" : "paragraph_split",
-                "function" : paragraph_split,
-                "default_args": {
-                    "sep": "\n\n",
-                },
-                "docstr" : "Return a list from a text split into paragraphs.",
-            },
-            {
                 "name" : "sentence_split",
                 "function" : sentence_split,
                 "default_args": {
@@ -1053,13 +991,6 @@ class Compute(lynguine.assess.compute.Compute):
                 "default_args": {
                 },
                 "docstr" : "Takes a list of paragraphs and returns comments  Return a list from a text split into sentences.",
-            },
-            {
-                "name" : "list_lengths",
-                "function" : list_lengths,
-                "default_args": {
-                },
-                "docstr" : "Return the a list of lengths for each item in a list.",
             },
             {
                 "name" : "map",
@@ -1705,7 +1636,14 @@ class Compute(lynguine.assess.compute.Compute):
                     "k=1 seed is titled before the analyst starts."
                 ),
             },
-        ] + (self._llm_functions_list() if LLM_AVAILABLE else [])
+        ]
+        filtered = [
+            entry
+            for entry in local
+            if entry.get("name") not in _VONGOLE_RELOCATED_SEEDS
+        ]
+        llm = self._llm_functions_list() if LLM_AVAILABLE else []
+        return super()._compute_functions_list() + filtered + llm
 
     def _subject_grain_propose_split(
         self,
@@ -2586,4 +2524,4 @@ class Compute(lynguine.assess.compute.Compute):
                 "docstr": "Answer a custom user prompt about a chapter using LLM.",
             },
         ]
-                  
+
