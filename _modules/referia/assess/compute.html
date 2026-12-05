@@ -847,45 +847,18 @@
            <div itemprop="articleBody">
              
   <h1>Source code for referia.assess.compute</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.config.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">...config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">...util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">identity</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_url_file</span><span class="p">,</span> <span class="n">remove_nan</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">CustomDataFrame</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">vongole.assess.compute</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.dataframe</span><span class="w"> </span><span class="kn">import</span> <span class="n">addmonth</span><span class="p">,</span> <span class="n">fillna</span><span class="p">,</span> <span class="n">addyear</span><span class="p">,</span> <span class="n">ascending</span><span class="p">,</span> <span class="n">augmentcurrency</span><span class="p">,</span> <span class="n">augmentmonth</span><span class="p">,</span> <span class="n">augmentyear</span><span class="p">,</span> <span class="n">columncontains</span><span class="p">,</span> <span class="n">columnis</span><span class="p">,</span> <span class="n">convert_datetime</span><span class="p">,</span> <span class="n">convert_int</span><span class="p">,</span> <span class="n">convert_string</span><span class="p">,</span> <span class="n">convert_year_iso</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">descending</span><span class="p">,</span> <span class="n">former</span><span class="p">,</span> <span class="n">onbool</span><span class="p">,</span> <span class="n">recent</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">...util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_summarizer</span><span class="p">,</span> <span class="n">named_entities</span><span class="p">,</span> <span class="n">sentence_split</span><span class="p">,</span> <span class="n">comment_list</span><span class="p">,</span> <span class="n">pdf_extract_comments</span><span class="p">,</span> <span class="n">pdf_extract_text</span>
+<span class="c1"># Re-exports for callers / unittest.mock patch paths (not YAML-callable).</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.system</span><span class="w"> </span><span class="kn">import</span> <span class="n">most_recent_screen_shot</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...util.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">bar_plot</span><span class="p">,</span> <span class="n">histogram</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...util.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">file_from_re</span><span class="p">,</span> <span class="n">files_from_re</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.grain_fit</span><span class="w"> </span><span class="kn">import</span> <span class="n">subject_grain_fit</span><span class="p">,</span> <span class="n">subject_grain_reset</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.vq</span><span class="w"> </span><span class="kn">import</span> <span class="n">subject_vq_fit</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.mppca</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">subject_grain_confirm_split</span><span class="p">,</span>
-    <span class="n">subject_grain_propose_split</span><span class="p">,</span>
-    <span class="n">subject_grain_seed_fit</span><span class="p">,</span>
-    <span class="n">subject_grain_undo_split</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.phrases</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">audit_unit_anonymisation</span><span class="p">,</span>
-    <span class="n">llm_extract_phrases</span><span class="p">,</span>
-    <span class="n">segment_dialogue_units</span><span class="p">,</span>
-    <span class="n">split_paragraph_units</span><span class="p">,</span>
-    <span class="n">stamp_dialogue_doc_ids</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.embed</span><span class="w"> </span><span class="kn">import</span> <span class="n">llm_embed</span><span class="p">,</span> <span class="n">llm_embed_extraction_phrases</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">pdf_extract_text</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.mppca</span><span class="w"> </span><span class="kn">import</span> <span class="n">subject_grain_propose_split</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.compare</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">jsd</span><span class="p">,</span>
     <span class="n">run_basis_share_compare</span><span class="p">,</span>
     <span class="n">run_format_share_compare</span><span class="p">,</span>
     <span class="n">run_question_type_stress</span><span class="p">,</span>
@@ -900,24 +873,14 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.multiverse</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_analysis_multiverse</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">compose_pipeline_manifest</span><span class="p">,</span>
-    <span class="n">discover_pipeline_edges</span><span class="p">,</span>
-    <span class="n">load_pipeline_manifest</span><span class="p">,</span>
     <span class="n">pipeline_dag_figure</span><span class="p">,</span>
     <span class="n">pipeline_stage_params_md</span><span class="p">,</span>
     <span class="n">study_root_from_info_dir</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.distance</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">axis_correlates</span><span class="p">,</span>
-    <span class="n">classical_mds</span><span class="p">,</span>
     <span class="n">cluster_ids_missing</span><span class="p">,</span>
-    <span class="n">cosine_ground_cost</span><span class="p">,</span>
-    <span class="n">document_soft_topic_distributions</span><span class="p">,</span>
-    <span class="n">emd_distance_matrix</span><span class="p">,</span>
     <span class="n">load_document_titles</span><span class="p">,</span>
-    <span class="n">permanova</span><span class="p">,</span>
-    <span class="n">permdisp</span><span class="p">,</span>
     <span class="n">run_document_distance_analysis</span><span class="p">,</span>
-    <span class="n">topic_means_from_responsibilities</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.grounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">llm_classify_grounds</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.stores</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -987,9 +950,7 @@
     <span class="p">}</span>
 <span class="p">)</span>
 
-<span class="c1"># Intermediate (1) exceptions: bound methods / Compute-instance default_args.</span>
-<span class="c1"># CIP-0028 Wave 2 cleared remaining B + C from YAML; Wave 3 flips sole</span>
-<span class="c1"># restricted with this frozenset staying empty.</span>
+<span class="c1"># CIP-0028 Wave 3: frozenset stays empty; YAML admission is parent-only.</span>
 <span class="n">_BOUND_METHOD_REGISTRY_EXCEPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
 
 
@@ -1017,8 +978,9 @@
 <span class="sd">    ``lynguine.Compute`` → ``vongole.Compute`` → ``referia.Compute``.</span>
 <span class="sd">    </span>
 <span class="sd">    Pure assessment seeds (``add``, ``word_count``, …) come from vongole's</span>
-<span class="sd">    admitted registry. Referia adds review-domain and study orchestrators</span>
-<span class="sd">    (intermediate surface until CIP-0007 Phase 5).</span>
+<span class="sd">    admitted registry. Referia review-domain helpers remain as Python APIs;</span>
+<span class="sd">    YAML resolves only lynguine access ∪ vongole-admitted names</span>
+<span class="sd">    (CIP-0028 Wave 3 / REQ-001B sole restricted).</span>
 <span class="sd">    </span>
 <span class="sd">    .. rubric:: Example</span>
 <span class="sd">    </span>
@@ -1054,14 +1016,29 @@
     
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the compute object.</span>
-<span class="sd">        </span>
+
+<span class="sd">        CIP-0028 Wave 3 / REQ-001B: default ``compute_profile`` is</span>
+<span class="sd">        ``restricted`` (sole mode). Set ``compute_profile`` on the</span>
+<span class="sd">        interface to override (e.g. ``unrestricted``).</span>
+
+<span class="sd">        Signature stays ``(interface,)`` to match lynguine; the profile</span>
+<span class="sd">        is passed through to vongole's ``Compute``.</span>
+
 <span class="sd">        :param interface: The interface to be used.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span> <span class="o">=</span> <span class="n">interface</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
+        <span class="n">compute_profile</span> <span class="o">=</span> <span class="s2">"restricted"</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
+                <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
+            <span class="k">elif</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
+                <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">):</span>
+            <span class="k">pass</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_named_store_status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">llm_cache_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""CIP-0017: file facts for named stores plus a labelled LLM cache line."""</span>
@@ -1719,518 +1696,20 @@
     
     <span class="k">def</span><span class="w"> </span><span class="nf">_compute_functions_list</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Return the registry of available compute functions.</span>
-<span class="sd">        </span>
-<span class="sd">        This method extends the parent class implementation by adding referia-specific </span>
-<span class="sd">        compute functions to the function registry. Each registered function is available </span>
-<span class="sd">        for use in compute operations defined in interface configurations.</span>
-<span class="sd">        </span>
-<span class="sd">        :return: A list of dictionaries, each containing:</span>
-<span class="sd">                 </span>
-<span class="sd">                 * name (str): The name of the function to be used in config files</span>
-<span class="sd">                 * function (callable): The actual function to be called</span>
-<span class="sd">                 * default_args (dict): Default arguments for the function</span>
-<span class="sd">                 * docstr (str, optional): Documentation string for the function</span>
+<span class="sd">        Return the YAML-callable compute registry.</span>
+
+<span class="sd">        CIP-0028 Wave 3 / REQ-001B: no parallel referia YAML admission.</span>
+<span class="sd">        Registry is lynguine access ∪ vongole-admitted only (via</span>
+<span class="sd">        ``vongole.Compute``). Review-domain helpers remain as Python APIs</span>
+<span class="sd">        (imports and ``self._…`` methods); they are not YAML-callable.</span>
+
+<span class="sd">        :return: Parent registry entries only</span>
 <span class="sd">        :rtype: list of dict</span>
-<span class="sd">        </span>
-<span class="sd">        .. note::</span>
-<span class="sd">            Pure assessment seeds (``add``, ``word_count``, ``max``, …) are</span>
-<span class="sd">            served by ``vongole.Compute`` and must not be duplicated here.</span>
-<span class="sd">            This list is referia's review-domain / study surface only.</span>
-<span class="sd">            </span>
-<span class="sd">            Bound-method exceptions are listed in</span>
-<span class="sd">            ``_BOUND_METHOD_REGISTRY_EXCEPTIONS`` (removal: CIP-0028 / CIP-001E).</span>
-<span class="sd">            </span>
+
 <span class="sd">        .. seealso::</span>
 <span class="sd">            :meth:`vongole.assess.compute.Compute._compute_functions_list`</span>
 <span class="sd">        """</span>
-        <span class="n">local</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"fromisoformat"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return date in isoformat."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"strptime"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Returns date in strptime format."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"file_from_re"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">file_from_re</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return the first file name that matches a given pattern."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"files_from_re"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">files_from_re</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return the list of file names that matches a given pattern."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"pdf_extract_comments"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">pdf_extract_comments</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Extract comments from a PDF file."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"pdf_extract_text"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">pdf_extract_text</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Extract text content from a PDF file."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"named_entities"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">named_entities</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return named entities from a given text."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"histogram"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">histogram</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Create a histogram of a vector.."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"identity"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">identity</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Identity function for testing."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"most_recent_screen_shot"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">most_recent_screen_shot</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Most recent screenshot's filename."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"text_summarizer"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">text_summarizer</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return a summary of given text."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"sentence_split"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">sentence_split</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return a list from a text split into sentences."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"comment_list"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">comment_list</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Takes a list of paragraphs and returns comments  Return a list from a text split into sentences."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"map"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="k">lambda</span> <span class="n">entries</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">entries</span><span class="p">)),</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Run map on a list for a given function"</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"get_url_file"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">get_url_file</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Download a file with the given name."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"addmonth"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">addmonth</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Add month column based on source date field."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"addsupervisor"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">fillna</span><span class="p">,</span> <span class="c1"># FIXME: This is a hack</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"None"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"addyear"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">addyear</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Add year column and based on source date field."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"ascending"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">ascending</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Sort in ascending order"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"augmentcurrency"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">augmentcurrency</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Preprocessor to set integer type on columns."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-            <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"augmentmonth"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">augmentmonth</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Augment with a month column based on source date field."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"augmentyear"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">augmentyear</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Augment with a year column based on source date field."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"columncontains"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">columncontains</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Filter on whether column contains a given value"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"columnis"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">columnis</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Filter on whether item is equal to a given value"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"convert_datetime"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">convert_datetime</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Preprocessor to set datetime type on columns."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"convert_int"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">convert_int</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Preprocessor to set integer type on columns."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"convert_string"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">convert_string</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Preprocessor to set string type on columns."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"convert_year_iso"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">convert_year_iso</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Preprocessor to set string type on columns."</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"current"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">current</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Filter on whether item is current"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"descending"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">descending</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Sort in descending order"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"former"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">former</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Filter on whether item is current"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"onbool"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">onbool</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Filter on whether column is positive (or negative if inverted)"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"recent"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">recent</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Filter on year of item"</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"remove_nan"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">remove_nan</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Delete missing entries from dictionary"</span>
-            <span class="p">},</span>
-            <span class="c1"># CIP-0028 Wave 2: subject_grain_propose_split / name_focus /</span>
-            <span class="c1"># ensure_seed_names dropped from YAML (bucket C). Call</span>
-            <span class="c1"># self._subject_grain_* from notebooks / drivers instead.</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_confirm_split"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">subject_grain_confirm_split</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Confirm a pending split: swap overlay for per-topic "</span>
-                    <span class="s2">"planes; clear pending/undo. Genealogy already lives in "</span>
-                    <span class="s2">"topic_parent from Propose. Does not touch EM controls."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_undo_split"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">subject_grain_undo_split</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Undo a pending split: restore catalogue (including "</span>
-                    <span class="s2">"topic_parent) from split_undo; redraw at live σ²; "</span>
-                    <span class="s2">"never write EM / label controls."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"llm_extract_phrases"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">llm_extract_phrases</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"gpt-4o-mini"</span><span class="p">,</span>
-                    <span class="s2">"min_words"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
-                    <span class="s2">"max_words"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
-                    <span class="s2">"max_items"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
-                    <span class="s2">"temperature"</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">,</span>
-                    <span class="s2">"quote_support_threshold"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Extract short concern/benefit/condition phrases from "</span>
-                    <span class="s2">"chunk text. Writes extraction_payload and a list of "</span>
-                    <span class="s2">"phrase dicts for explode (CIP-0015). Optional "</span>
-                    <span class="s2">"quote_support_threshold drops unverified quotes and "</span>
-                    <span class="s2">"quotes taken from the bot question / facilitator."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"stamp_dialogue_doc_ids"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">stamp_dialogue_doc_ids</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Stamp conversation doc_id on unit dicts: "</span>
-                    <span class="s2">"</span><span class="si">{round}</span><span class="s2">::</span><span class="si">{participant_id}</span><span class="s2"> for chatbot, filename for "</span>
-                    <span class="s2">"workshops. Optionally drop units under min_unit_words."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"segment_dialogue_units"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">segment_dialogue_units</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"document_segment then stamp_dialogue_doc_ids so pack "</span>
-                    <span class="s2">"weights chatbot conversations, not Recollective dumps."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"split_paragraph_units"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">split_paragraph_units</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"only_candidates"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"min_chars"</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
-                    <span class="s2">"max_units"</span><span class="p">:</span> <span class="mi">12</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Split a mail body into paragraph unit dicts "</span>
-                    <span class="s2">"(unit_id, text, extract_text, unit_index) for "</span>
-                    <span class="s2">"input.explode (CIP-0014). Skips candidate=false "</span>
-                    <span class="s2">"when only_candidates is true."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"audit_unit_anonymisation"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">audit_unit_anonymisation</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Audit unit extract_text for residual contact PII. "</span>
-                    <span class="s2">"Returns (name_leak, email_leak, phone_leak, url_leak, "</span>
-                    <span class="s2">"expected_name_source, anonymise_ok); never residual "</span>
-                    <span class="s2">"substrings."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"llm_embed"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">llm_embed</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"text-embedding-3-large"</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Embed phrase text; write an L2-normalised float list "</span>
-                    <span class="s2">"(CIP-0015). Client injected; optional pca_dim on batches."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"llm_embed_extraction_phrases"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">llm_embed_extraction_phrases</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"text-embedding-3-large"</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Embed each dict in extraction_phrases on a chunk row "</span>
-                    <span class="s2">"(CIP-0015 listing). Writes embedding onto the dicts "</span>
-                    <span class="s2">"so explode copies vectors onto phrase rows."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_seed_fit"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">subject_grain_seed_fit</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"k"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-                    <span class="s2">"force_refit"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-                    <span class="s2">"sigma2_mode"</span><span class="p">:</span> <span class="s2">"fixed"</span><span class="p">,</span>
-                    <span class="s2">"em_accept"</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"k=1 MPPCA seed on a packed corpus row. Writes "</span>
-                    <span class="s2">"responsibilities and local U_q planes. Skip if "</span>
-                    <span class="s2">"responsibilities already present unless force_refit."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_vq_fit"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">subject_vq_fit</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_vq"</span><span class="p">:</span> <span class="mi">64</span><span class="p">,</span>
-                    <span class="s2">"force_refit"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"kmeans_init"</span><span class="p">:</span> <span class="s2">"k-means++"</span><span class="p">,</span>
-                    <span class="s2">"kmeans_n_init"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
-                    <span class="s2">"kmeans_max_iter"</span><span class="p">:</span> <span class="mi">300</span><span class="p">,</span>
-                    <span class="s2">"vq_walk_speed"</span><span class="p">:</span> <span class="mf">0.08</span><span class="p">,</span>
-                    <span class="s2">"vq_walk_frames"</span><span class="p">:</span> <span class="mi">48</span><span class="p">,</span>
-                    <span class="s2">"vq_walk_subspace"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
-                    <span class="s2">"vq_walk_linger"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"K-means vector quantisation of phrase embeddings "</span>
-                    <span class="s2">"(CIP-001A). Writes codebook centroids, masses, "</span>
-                    <span class="s2">"cluster_ids, and a Brownian projection-walk figure."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_fit"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">subject_grain_fit</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"cluster_method"</span><span class="p">:</span> <span class="s2">"mppca"</span><span class="p">,</span>
-                    <span class="s2">"n_clusters"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
-                    <span class="s2">"force_refit"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"sigma2_mode"</span><span class="p">:</span> <span class="s2">"fixed"</span><span class="p">,</span>
-                    <span class="s2">"em_accept"</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"kmeans_init"</span><span class="p">:</span> <span class="s2">"k-means++"</span><span class="p">,</span>
-                    <span class="s2">"kmeans_n_init"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
-                    <span class="s2">"kmeans_max_iter"</span><span class="p">:</span> <span class="mi">300</span><span class="p">,</span>
-                    <span class="s2">"agglo_linkage"</span><span class="p">:</span> <span class="s2">"average"</span><span class="p">,</span>
-                    <span class="s2">"agglo_metric"</span><span class="p">:</span> <span class="s2">"cosine"</span><span class="p">,</span>
-                    <span class="s2">"lens_weight"</span><span class="p">:</span> <span class="s2">"uniform"</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Fit grain catalogue for cluster_method (mppca, "</span>
-                    <span class="s2">"kmeans, agglomerative). Hard methods write one-hot R."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_reset"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">subject_grain_reset</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"cluster_method"</span><span class="p">:</span> <span class="s2">"mppca"</span><span class="p">,</span>
-                    <span class="s2">"n_clusters"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
-                    <span class="s2">"force_refit"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"k"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Refit grain: MPPCA returns to k=1; sklearn methods "</span>
-                    <span class="s2">"refit current n_clusters. Clears pending split."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"document_soft_topic_distributions"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">document_soft_topic_distributions</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"min_mass"</span><span class="p">:</span> <span class="mf">50.0</span><span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Sum phrase responsibilities per document into a "</span>
-                    <span class="s2">"row-stochastic histogram P (CIP-0016)."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"topic_means_from_responsibilities"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">topic_means_from_responsibilities</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"L2-normalised responsibility-weighted topic means."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"cosine_ground_cost"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">cosine_ground_cost</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"Cosine distance between topic means (zero diagonal)."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"emd_distance_matrix"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">emd_distance_matrix</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Pairwise EMD. Requires pip install 'referia[distance]'."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"classical_mds"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">classical_mds</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"n_components"</span><span class="p">:</span> <span class="mi">2</span><span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"Classical MDS on an EMD matrix."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"permanova"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">permanova</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"n_perm"</span><span class="p">:</span> <span class="mi">999</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"One-way PERMANOVA on a distance matrix."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"permdisp"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">permdisp</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"n_perm"</span><span class="p">:</span> <span class="mi">999</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"PERMDISP on a distance matrix."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"axis_correlates"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">axis_correlates</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"top"</span><span class="p">:</span> <span class="mi">5</span><span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"Pearson r of MDS axes with document topic shares."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="c1"># CIP-0028 Wave 2: remaining B relocated to vongole seeds</span>
-            <span class="c1"># (run_document_distance_analysis, run_format/basis_share_compare).</span>
-            <span class="c1"># Bucket C YAML names dropped (llm_classify_grounds, workshop</span>
-            <span class="c1"># rebuild / multiverse / reconstruction, ensure_seed_names).</span>
-            <span class="c1"># Python helpers self._run_* / self._llm_* remain callable.</span>
-        <span class="p">]</span>
-        <span class="n">filtered</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">entry</span>
-            <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">local</span>
-            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_VONGOLE_RELOCATED_SEEDS</span>
-        <span class="p">]</span>
-        <span class="n">llm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_llm_functions_list</span><span class="p">()</span> <span class="k">if</span> <span class="n">LLM_AVAILABLE</span> <span class="k">else</span> <span class="p">[]</span>
-        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span> <span class="o">+</span> <span class="n">filtered</span> <span class="o">+</span> <span class="n">llm</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_subject_grain_propose_split</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -2607,15 +2086,17 @@
     
     <span class="k">def</span><span class="w"> </span><span class="nf">_llm_functions_list</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Return the registry of LLM compute functions.</span>
-<span class="sd">        </span>
-<span class="sd">        These functions provide Large Language Model capabilities for text analysis,</span>
-<span class="sd">        generation, summarisation, and transformation. They require the LLM dependencies</span>
-<span class="sd">        to be installed (uv sync --extra llm --group dev) and appropriate API keys configured.</span>
-<span class="sd">        </span>
+<span class="sd">        Build LLM helper descriptors (Python API catalog).</span>
+
+<span class="sd">        CIP-0028 Wave 3 / REQ-001B: these entries are **not** appended to the</span>
+<span class="sd">        YAML-callable registry. Call helpers from notebooks/drivers or via</span>
+<span class="sd">        ``self`` methods; YAML only resolves lynguine access ∪ vongole-admitted</span>
+<span class="sd">        names. Requires LLM extras (``uv sync --extra llm --group dev``) and</span>
+<span class="sd">        API keys when invoked.</span>
+
 <span class="sd">        :return: A list of dictionaries, each containing:</span>
 <span class="sd">                 </span>
-<span class="sd">                 * name (str): The name of the function to be used in config files</span>
+<span class="sd">                 * name (str): Helper name (not YAML-callable under sole mode)</span>
 <span class="sd">                 * function (callable): The actual function to be called</span>
 <span class="sd">                 * default_args (dict): Default arguments for the function</span>
 <span class="sd">                 * docstr (str): Documentation string for the function</span>

@@ -894,8 +894,9 @@ lynguine engine via vongole and should not be reimplemented here.</p>
 <p class="rubric">Inheritance</p>
 <p><code class="docutils literal notranslate"><span class="pre">lynguine.Compute</span></code> → <code class="docutils literal notranslate"><span class="pre">vongole.Compute</span></code> → <code class="docutils literal notranslate"><span class="pre">referia.Compute</span></code>.</p>
 <p>Pure assessment seeds (<code class="docutils literal notranslate"><span class="pre">add</span></code>, <code class="docutils literal notranslate"><span class="pre">word_count</span></code>, …) come from vongole’s
-admitted registry. Referia adds review-domain and study orchestrators
-(intermediate surface until CIP-0007 Phase 5).</p>
+admitted registry. Referia review-domain helpers remain as Python APIs;
+YAML resolves only lynguine access ∪ vongole-admitted names
+(CIP-0028 Wave 3 / REQ-001B sole restricted).</p>
 <p class="rubric">Example</p>
 <p>Basic usage with an interface configuration:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">referia.config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
@@ -928,6 +929,11 @@ admitted registry. Referia adds review-domain and study orchestrators
 </dl>
 </div>
 <p>Initialize the compute object.</p>
+<p>CIP-0028 Wave 3 / REQ-001B: default <code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> is
+<code class="docutils literal notranslate"><span class="pre">restricted</span></code> (sole mode). Set <code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> on the
+interface to override (e.g. <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code>).</p>
+<p>Signature stays <code class="docutils literal notranslate"><span class="pre">(interface,)</span></code> to match lynguine; the profile
+is passed through to vongole’s <code class="docutils literal notranslate"><span class="pre">Compute</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>interface</strong> (<em>lynguine.config.interface.Interface</em>) – The interface to be used.</p>
