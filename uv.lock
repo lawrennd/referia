@@ -6147,10 +6147,12 @@ wheels = [
 
 [[package]]
 name = "vongole"
-version = "0.1.0a2"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#59389f0aef75f8aa11d28ac77312a42c855c5910" }
+version = "0.1.0a3"
+source = { git = "https://github.com/lawrennd/vongole.git?branch=main#ce9054b41b49ff2239cc47384ab0234e9129d87b" }
 dependencies = [
     { name = "lynguine" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "python-liquid" },
 ]
 
