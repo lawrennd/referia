@@ -59,3 +59,7 @@ Task created on CIP-0028 Accept.
 
 Implemented: default restricted; `_compute_functions_list` returns parent only;
 Wave 3 tripwires; example configs noted Python-only for former local YAML names.
+
+### 2026-12-05 (merged)
+
+PR #101 merged; CIP-0028 Closed.

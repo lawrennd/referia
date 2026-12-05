@@ -1,7 +1,7 @@
 ---
 id: "001B"
 title: "YAML-callable compute resolves only lynguine access ∪ vongole-admitted names; restricted is the sole profile"
-status: "Implemented"
+status: "Validated"
 priority: "High"
 created: "2026-12-05"
 last_updated: "2026-12-05"
@@ -59,4 +59,8 @@ Requirement filed on CIP-0028 Accept; status In Progress with Wave backlog.
 ### 2026-12-05 (Wave 3)
 
 CIP-0028 Wave 3 implemented: sole restricted default; no parallel referia YAML
-admission; tripwire tests green. Awaiting validation before Validated/Closed.
+admission; tripwire tests green.
+
+### 2026-12-05 (Validated)
+
+PR #101 merged to `main`; CIP-0028 Closed. Acceptance criteria verified.

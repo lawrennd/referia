@@ -60,7 +60,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0025](./cip0025.md): PDF term redaction in review — paper front matter as a term source (Proposed; REQ-001A redaction-only; apply → lynguine CIP-001A; extract optional HOW)
 - [CIP-0026](./cip0026.md): Refresh referia examples around `referia serve` and numeric compute (Implemented; REQ-0008 / REQ-0004 / REQ-0006)
 - [CIP-0027](./cip0027.md): Migrate developer packaging from Poetry to uv (Implemented; parallel to lynguine CIP-001B; REQ-000A)
-- [CIP-0028](./cip0028.md): Re-express bound YAML compute; make restricted the sole profile (In Progress; REQ-001B; lynguine CIP-001E / vongole CIP-0002)
+- [CIP-0028](./cip0028.md): Re-express bound YAML compute; make restricted the sole profile (Closed; REQ-001B; lynguine CIP-001E / vongole CIP-0002)
 
 ## Creating a Good CIP
 
