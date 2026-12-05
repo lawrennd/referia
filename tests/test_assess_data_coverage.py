@@ -385,21 +385,32 @@ class TestFinalizeAndSubseries:
 
 
 class TestComputePrePostHooks:
-    def test_compute_pre_calls_run(self):
+    def test_compute_pre_calls_run_with_precompute_key(self):
         cdf = _writable_frame()
         cdf._precompute = [{"function": "noop"}]
         cdf.compute = MagicMock()
         cdf.compute_pre()
         cdf.compute.run.assert_called_once()
         kwargs = cdf.compute.run.call_args.kwargs
-        assert kwargs["interface"]["compute"] == cdf._precompute
+        assert kwargs["interface"]["precompute"] == cdf._precompute
+        assert "compute" not in kwargs["interface"]
 
-    def test_compute_post_calls_run(self):
+    def test_compute_post_calls_run_with_postcompute_key(self):
         cdf = _writable_frame()
         cdf._postcompute = [{"function": "noop"}]
         cdf.compute = MagicMock()
         cdf.compute_post()
         cdf.compute.run.assert_called_once()
+        kwargs = cdf.compute.run.call_args.kwargs
+        assert kwargs["interface"]["postcompute"] == cdf._postcompute
+        assert "compute" not in kwargs["interface"]
+
+    def test_compute_pre_skips_empty_hooks(self):
+        cdf = _writable_frame()
+        cdf._precompute = []
+        cdf.compute = MagicMock()
+        cdf.compute_pre()
+        cdf.compute.run.assert_not_called()
 
     def test_preprocess_delegates(self):
         cdf = _writable_frame()

@@ -40,8 +40,23 @@ Here's the basic pattern for using the compute framework:
     # Load data
     data = CustomDataFrame.from_csv("reviews.csv")
     
-    # Run all computations on the data
-    compute.run_all(data, interface)
+    # Three-phase pipeline on every index (precompute → compute → postcompute)
+    compute.run_all(data)
+    # Focused row only: compute.run_pipeline(data)
+    # Single-phase batch of interface["compute"] only:
+    # compute.run_all(data, interface)
+
+Two concepts: UI hooks vs interface phases
+-----------------------------------------
+
+Keep these distinct (lynguine CIP-0011):
+
+- **Review UI hooks** — score items ``type: precompute`` / ``type: postcompute``
+  collected onto the data frame and run via ``CustomDataFrame.compute_pre`` /
+  ``compute_post`` (explicit phase keys into ``Compute.run``).
+- **Interface phases** — top-level YAML ``precompute:`` / ``compute:`` /
+  ``postcompute:`` stored on ``Compute`` and run via ``run_pipeline`` /
+  ``run_all`` (optionally ``pre=`` / ``post=`` wrappers).
 
 Core Methods (Inherited from lynguine)
 -----------------------------------
@@ -49,9 +64,12 @@ Core Methods (Inherited from lynguine)
 The following methods are inherited from lynguine:
 
 - ``prep``: Prepares a compute entry
-- ``run``: Runs a single computation
-- ``run_all``: Runs all computations on the data
-- ``preprocess``: Runs preprocessing steps on the data
+- ``run``: Runs a **single** phase list (pass one of ``precompute`` /
+  ``compute`` / ``postcompute``)
+- ``run_pipeline``: Runs stored pre → compute → post on the focused index
+- ``run_all``: Loops indices; omit ``interface`` for full pipeline, or pass
+  ``interface`` for compute-only, or use ``pre=`` / ``post=`` wrappers
+- ``preprocess``: Runs stored (or interface) ``precompute`` on the focused index
 
 .. code-block:: python
 
@@ -60,11 +78,11 @@ The following methods are inherited from lynguine:
     # Prepare a compute entry
     compute_entry = compute.prep(settings={"function": "word_count"}, data=data)
     
-    # Run a single computation
-    compute.run(data, compute_entry)
+    # Single-phase runner (explicit phase key)
+    compute.run(data, {"compute": [{"function": "word_count", "field": "wc"}]})
     
-    # Run all computations
-    compute.run_all(data, interface)
+    # Full three-phase pipeline over all indices
+    compute.run_all(data)
 
 Referia-Specific Extensions
 ------------------------

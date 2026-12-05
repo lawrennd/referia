@@ -21,15 +21,19 @@
 #        export OPENAI_API_KEY="your-key-here"
 #        export ANTHROPIC_API_KEY="your-key-here"
 #
-# Optional API illustration:
+# Optional API illustration (CIP-0011 phases):
 #   from referia.config.interface import Interface
 #   from referia.assess.compute import Compute
 #   from lynguine.assess.data import CustomDataFrame
 #
 #   interface = Interface.from_file("llm_integration_example.yml")
-#   compute = Compute(interface)
+#   compute = Compute(interface)  # stores precompute/compute/postcompute
 #   data = CustomDataFrame.from_csv("reviews.csv")
-#   compute.run_all(data, interface)
+#   # Three-phase on every index (omit interface to use stored _computes):
+#   compute.run_all(data)
+#   # Or focused-row pipeline: compute.run_pipeline(data)
+#   # Legacy single-phase batch of interface["compute"] only:
+#   # compute.run_all(data, interface)
 
 # Optional LLM configuration section
 llm:
@@ -110,7 +114,10 @@ compute:
 data:
   source: "reviews.csv"
 
-# You can also use LLM functions in postcompute for aggregations
+# Interface-level postcompute (engine phase, not review UI type: postcompute).
+# Dispatched by run_pipeline / run_all() after compute. column_args is
+# assess-only and writes to the focused row (CIP-0011). LLM names below still
+# fail closed under sole restricted unless admitted via vongole (CIP-0028).
 postcompute:
   - function: llm_complete
     field: overall_assessment
