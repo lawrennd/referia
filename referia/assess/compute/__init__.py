@@ -131,7 +131,8 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
 )
 
 # Intermediate (1) exceptions: bound methods / Compute-instance default_args.
-# Removal target: CIP-0007 Phase 5 / end state (2), no later than 2027-06-30.
+# Removal target: CIP-0007 Phase 5 / end state (2) via referia CIP-0028
+# (lynguine CIP-001E program); ≤ 4 weeks after Accept — not a far deferral.
 _BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset(
     {
         "liquid",  # default_args data=self (Compute instance binding)
@@ -886,7 +887,7 @@ class Compute(vongole.assess.compute.Compute):
             This list is referia's review-domain / study surface only.
             
             Bound-method exceptions are listed in
-            ``_BOUND_METHOD_REGISTRY_EXCEPTIONS`` (removal by Phase 5).
+            ``_BOUND_METHOD_REGISTRY_EXCEPTIONS`` (removal: CIP-0028 / CIP-001E).
             
         .. seealso::
             :meth:`vongole.assess.compute.Compute._compute_functions_list`
@@ -900,7 +901,7 @@ class Compute(vongole.assess.compute.Compute):
                 },
                 "docstr": (
                     "Render a liquid template. "
-                    "Bound-method exception (data=self); remove by Phase 5."
+                    "Bound-method exception (data=self); remove via CIP-0028."
                 ),
             },
             {
