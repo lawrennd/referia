@@ -360,7 +360,7 @@ def test_compute_functions_list(compute_instance):
     1. The method returns a properly structured list of functions
     2. Each function entry has the required fields (name, function, default_args)
     3. The functions are callable as expected
-    4. Referia-specific functions like 'liquid' and 'word_count' are included
+    4. Inherited access (render_liquid) and referia review helpers are present
     """
     functions_list = compute_instance._compute_functions_list()
     
@@ -375,11 +375,12 @@ def test_compute_functions_list(compute_instance):
         assert callable(func['function']), "Function entry should be callable"
         assert 'default_args' in func, "Each function should have default_args"
     
-    # Check for referia-specific functions
-    function_names = [func['name'] for func in functions_list]
-    referia_specific_functions = ['liquid', 'word_count', 'pdf_extract_comments']
-    for func_name in referia_specific_functions:
-        assert any(func['name'] == func_name for func in functions_list), f"Expected referia-specific function '{func_name}' in function list"
+    # Access collapse (CIP-0028 Wave 1): liquid retired; use render_liquid.
+    # word_count is vongole-admitted; pdf_extract_comments remains referia-local.
+    function_names = {func['name'] for func in functions_list}
+    assert "liquid" not in function_names
+    for func_name in ("render_liquid", "word_count", "pdf_extract_comments"):
+        assert func_name in function_names, f"Expected function '{func_name}' in function list"
 
 # Test copy_screen_capture method
 def test_copy_screen_capture(compute_instance, mocker):
