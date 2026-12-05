@@ -980,29 +980,17 @@
         <span class="s2">"run_question_type_stress"</span><span class="p">,</span>
         <span class="s2">"pipeline_dag_figure"</span><span class="p">,</span>
         <span class="s2">"pipeline_stage_params_md"</span><span class="p">,</span>
+        <span class="c1"># CIP-0028 Wave 2 / vongole CIP-0002 remaining B</span>
+        <span class="s2">"run_document_distance_analysis"</span><span class="p">,</span>
+        <span class="s2">"run_format_share_compare"</span><span class="p">,</span>
+        <span class="s2">"run_basis_share_compare"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
 
 <span class="c1"># Intermediate (1) exceptions: bound methods / Compute-instance default_args.</span>
-<span class="c1"># Removal target: CIP-0007 Phase 5 / end state (2) via referia CIP-0028</span>
-<span class="c1"># (lynguine CIP-001E program); ≤ 4 weeks after Accept — not a far deferral.</span>
-<span class="n">_BOUND_METHOD_REGISTRY_EXCEPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span>
-        <span class="s2">"subject_grain_propose_split"</span><span class="p">,</span>
-        <span class="s2">"subject_grain_name_focus_topic"</span><span class="p">,</span>
-        <span class="s2">"run_document_distance_analysis"</span><span class="p">,</span>
-        <span class="s2">"run_format_share_compare"</span><span class="p">,</span>
-        <span class="s2">"run_basis_share_compare"</span><span class="p">,</span>
-        <span class="s2">"llm_classify_grounds"</span><span class="p">,</span>
-        <span class="s2">"run_rebuild_speaker_turns"</span><span class="p">,</span>
-        <span class="s2">"run_stories_follow_stories"</span><span class="p">,</span>
-        <span class="s2">"run_analysis_multiverse"</span><span class="p">,</span>
-        <span class="s2">"run_kind_reconstruction"</span><span class="p">,</span>
-        <span class="s2">"run_basis_reconstruction"</span><span class="p">,</span>
-        <span class="s2">"run_lens_reconstruction"</span><span class="p">,</span>
-        <span class="s2">"subject_grain_ensure_seed_names"</span><span class="p">,</span>
-    <span class="p">}</span>
-<span class="p">)</span>
+<span class="c1"># CIP-0028 Wave 2 cleared remaining B + C from YAML; Wave 3 flips sole</span>
+<span class="c1"># restricted with this frozenset staying empty.</span>
+<span class="n">_BOUND_METHOD_REGISTRY_EXCEPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
 
 
 <div class="viewcode-block" id="Compute">
@@ -1993,25 +1981,9 @@
                 <span class="p">},</span>
                 <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Delete missing entries from dictionary"</span>
             <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_propose_split"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subject_grain_propose_split</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_children"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                    <span class="s2">"mass_threshold"</span><span class="p">:</span> <span class="mf">0.05</span><span class="p">,</span>
-                    <span class="s2">"em_accept"</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"label_model"</span><span class="p">:</span> <span class="s2">"stub"</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Propose a soft topic split: update catalogue geometry "</span>
-                    <span class="s2">"(topic_parent genealogy + derived topic_tree) and "</span>
-                    <span class="s2">"pending/undo; read σ² / em_accept as controls "</span>
-                    <span class="s2">"(never write). When label_model is not stub, also "</span>
-                    <span class="s2">"names provisional children via the configured LLM so "</span>
-                    <span class="s2">"the UI does not leave «Parent» → (unnamed t)."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
+            <span class="c1"># CIP-0028 Wave 2: subject_grain_propose_split / name_focus /</span>
+            <span class="c1"># ensure_seed_names dropped from YAML (bucket C). Call</span>
+            <span class="c1"># self._subject_grain_* from notebooks / drivers instead.</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_confirm_split"</span><span class="p">,</span>
                 <span class="s2">"function"</span><span class="p">:</span> <span class="n">subject_grain_confirm_split</span><span class="p">,</span>
@@ -2030,25 +2002,6 @@
                     <span class="s2">"Undo a pending split: restore catalogue (including "</span>
                     <span class="s2">"topic_parent) from split_undo; redraw at live σ²; "</span>
                     <span class="s2">"never write EM / label controls."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_name_focus_topic"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subject_grain_name_focus_topic</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_exemplars"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
-                    <span class="s2">"temperature"</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Name the focus topic and any provisional labels "</span>
-                    <span class="s2">"(Topic N seeds, '(unnamed…)' Propose placeholders): "</span>
-                    <span class="s2">"reads label_prompt / label_model; writes topic_labels, "</span>
-                    <span class="s2">"remaps topic_parent, clears seed ghost parents, "</span>
-                    <span class="s2">"refreshes topic_tree, and relabels a pending split "</span>
-                    <span class="s2">"plotly overlay (uq_spec / uq_by_topic). Uses the "</span>
-                    <span class="s2">"configured LLM when label_model is not stub. Also "</span>
-                    <span class="s2">"invoked automatically from Propose when label_model "</span>
-                    <span class="s2">"is not stub."</span>
                 <span class="p">),</span>
             <span class="p">},</span>
             <span class="p">{</span>
@@ -2265,186 +2218,11 @@
                 <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"top"</span><span class="p">:</span> <span class="mi">5</span><span class="p">},</span>
                 <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"Pearson r of MDS axes with document topic shares."</span><span class="p">,</span>
             <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_document_distance_analysis"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_document_distance_analysis</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"min_mass"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
-                    <span class="s2">"n_perm"</span><span class="p">:</span> <span class="mi">999</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"n_components"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Façade: P, topic means, EMD, MDS, tests, and Plotly "</span>
-                    <span class="s2">"specs on a packed corpus row (CIP-0016)."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_format_share_compare"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_format_share_compare</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"min_mass"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
-                    <span class="s2">"n_boot"</span><span class="p">:</span> <span class="mi">2000</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span>
-                    <span class="s2">"min_gap"</span><span class="p">:</span> <span class="mf">3.0</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Document-weighted type mix, lens shares, and JSD "</span>
-                    <span class="s2">"(CIP-001E). Paper Part A analogue on the current grain."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_basis_share_compare"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_basis_share_compare</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_boot"</span><span class="p">:</span> <span class="mi">2000</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">42</span><span class="p">,</span>
-                    <span class="s2">"min_gap"</span><span class="p">:</span> <span class="mf">3.0</span><span class="p">,</span>
-                    <span class="s2">"experience_bases"</span><span class="p">:</span> <span class="p">[</span>
-                        <span class="s2">"personal_experience"</span><span class="p">,</span>
-                        <span class="s2">"others_experience"</span><span class="p">,</span>
-                    <span class="p">],</span>
-                    <span class="s2">"professional_basis"</span><span class="p">:</span> <span class="s2">"professional_knowledge"</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Document-weighted Part B basis mix and experience / "</span>
-                    <span class="s2">"professional gaps (CIP-001E). Reads grounds.yml."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"llm_classify_grounds"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_llm_classify_grounds</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"gpt-4.1-mini"</span><span class="p">,</span>
-                    <span class="s2">"temperature"</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Classify the basis of each extracted point on a unit "</span>
-                    <span class="s2">"(CIP-001E Part B). Writes payload and a grounds list."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_rebuild_speaker_turns"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_rebuild_speaker_turns</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"labelled_min_share"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span>
-                    <span class="s2">"treat_speaker_1_as_facilitator"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Access: rebuild labelled workshop speaker turns "</span>
-                    <span class="s2">"(Jess Labels) into turns.yml (CIP-001E). Counts only "</span>
-                    <span class="s2">"in the markdown."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_stories_follow_stories"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_stories_follow_stories</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"lookbacks"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">5</span><span class="p">],</span>
-                    <span class="s2">"n_shuffles"</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"labelled_round"</span><span class="p">:</span> <span class="s2">"spring_2026"</span><span class="p">,</span>
-                    <span class="s2">"cross_unit_only"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Stories-follow-stories look-back shuffle test on "</span>
-                    <span class="s2">"01_turns speaker turns + main-run 07 codes "</span>
-                    <span class="s2">"(CIP-001E). No quote text in the output."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_analysis_multiverse"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_analysis_multiverse</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_jsd_shuffles"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"axis_definitions"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"axis_weightings"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"axis_exclusions"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"axis_thresholds"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"axis_rounds"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Experience-gap product over analysis choices on "</span>
-                    <span class="s2">"main-run 07 codes (CIP-001E/0023). Axis checkboxes "</span>
-                    <span class="s2">"select the product; not 1080 LLM jobs."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_kind_reconstruction"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_kind_reconstruction</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_folds"</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"logreg"</span><span class="p">,</span>
-                    <span class="s2">"ngram_min"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-                    <span class="s2">"ngram_max"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                    <span class="s2">"min_df"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                    <span class="s2">"max_features"</span><span class="p">:</span> <span class="mi">4000</span><span class="p">,</span>
-                    <span class="s2">"C"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
-                    <span class="s2">"verified_only"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Siding: 5-fold bag-of-words reconstruction of extract "</span>
-                    <span class="s2">"kind labels (CIP-001F). Not a pipeline stage."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_basis_reconstruction"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_basis_reconstruction</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_folds"</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"logreg"</span><span class="p">,</span>
-                    <span class="s2">"ngram_min"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-                    <span class="s2">"ngram_max"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                    <span class="s2">"min_df"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                    <span class="s2">"max_features"</span><span class="p">:</span> <span class="mi">4000</span><span class="p">,</span>
-                    <span class="s2">"C"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
-                    <span class="s2">"verified_only"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"label_mode"</span><span class="p">:</span> <span class="s2">"experience"</span><span class="p">,</span>
-                    <span class="s2">"text_source"</span><span class="p">:</span> <span class="s2">"quote_and_phrase"</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Siding: 5-fold bag-of-words reconstruction of Part B "</span>
-                    <span class="s2">"experience vs rest (CIP-001F). Seven-way bases remain "</span>
-                    <span class="s2">"an option via label_mode."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"run_lens_reconstruction"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_lens_reconstruction</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_folds"</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
-                    <span class="s2">"seed"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"logreg"</span><span class="p">,</span>
-                    <span class="s2">"ngram_min"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-                    <span class="s2">"ngram_max"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                    <span class="s2">"min_df"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-                    <span class="s2">"max_features"</span><span class="p">:</span> <span class="mi">4000</span><span class="p">,</span>
-                    <span class="s2">"C"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
-                    <span class="s2">"verified_only"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Siding: 5-fold bag-of-words reconstruction of hard "</span>
-                    <span class="s2">"grain lens (CIP-001F). Not a check of Name strings."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subject_grain_ensure_seed_names"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subject_grain_ensure_seed_names</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"n_exemplars"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
-                    <span class="s2">"temperature"</span><span class="p">:</span> <span class="mf">0.2</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"On load: if any topic_labels are still provisional "</span>
-                    <span class="s2">"(Topic N / (unnamed…)) and label_model is not stub, "</span>
-                    <span class="s2">"name them via the LLM. Idempotent when already named "</span>
-                    <span class="s2">"(no LLM call). Intended as review precompute so the "</span>
-                    <span class="s2">"k=1 seed is titled before the analyst starts."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
+            <span class="c1"># CIP-0028 Wave 2: remaining B relocated to vongole seeds</span>
+            <span class="c1"># (run_document_distance_analysis, run_format/basis_share_compare).</span>
+            <span class="c1"># Bucket C YAML names dropped (llm_classify_grounds, workshop</span>
+            <span class="c1"># rebuild / multiverse / reconstruction, ensure_seed_names).</span>
+            <span class="c1"># Python helpers self._run_* / self._llm_* remain callable.</span>
         <span class="p">]</span>
         <span class="n">filtered</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">entry</span>
