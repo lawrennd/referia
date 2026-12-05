@@ -1,4 +1,4 @@
-"""CIP-0007 Phase 4a / CIP-0028 Wave 1: referia inherits vongole; no local duplicates."""
+"""CIP-0007 Phase 4a / CIP-0028 Wave 1–2: referia inherits vongole; no local duplicates."""
 
 from __future__ import annotations
 
@@ -10,14 +10,33 @@ from referia.assess.compute import (
     _VONGOLE_RELOCATED_SEEDS,
 )
 
-# CIP-0028 Wave 1 thin B — must resolve via vongole, not local wrappers.
-_WAVE1_THIN_B = frozenset(
+# CIP-0028 Wave 1–2 B — must resolve via vongole, not local wrappers.
+_WAVE_B_RELOCATED = frozenset(
     {
         "named_store_status",
         "run_wordlist_floor",
         "run_question_type_stress",
         "pipeline_dag_figure",
         "pipeline_stage_params_md",
+        "run_document_distance_analysis",
+        "run_format_share_compare",
+        "run_basis_share_compare",
+    }
+)
+
+# CIP-0028 Wave 2 bucket C — dropped from YAML registry (Python helpers remain).
+_WAVE2_C_DROPPED = frozenset(
+    {
+        "llm_classify_grounds",
+        "run_rebuild_speaker_turns",
+        "run_stories_follow_stories",
+        "run_analysis_multiverse",
+        "run_kind_reconstruction",
+        "run_basis_reconstruction",
+        "run_lens_reconstruction",
+        "subject_grain_propose_split",
+        "subject_grain_name_focus_topic",
+        "subject_grain_ensure_seed_names",
     }
 )
 
@@ -43,9 +62,9 @@ def test_relocated_seeds_come_from_vongole_not_local_duplicate():
         assert "vongole" in doc, f"{name!r} should be vongole-admitted"
 
 
-def test_wave1_thin_b_not_in_bound_exceptions():
-    assert _WAVE1_THIN_B <= _VONGOLE_RELOCATED_SEEDS
-    assert not (_WAVE1_THIN_B & _BOUND_METHOD_REGISTRY_EXCEPTIONS)
+def test_wave_b_relocated_not_in_bound_exceptions():
+    assert _WAVE_B_RELOCATED <= _VONGOLE_RELOCATED_SEEDS
+    assert not (_WAVE_B_RELOCATED & _BOUND_METHOD_REGISTRY_EXCEPTIONS)
 
 
 def test_liquid_yaml_name_retired():
@@ -57,19 +76,10 @@ def test_liquid_yaml_name_retired():
     assert "render_liquid" in names  # lynguine access surface
 
 
-def test_bound_method_exceptions_are_listed():
-    """Intermediate (1): remaining bound methods listed until Wave 2/3."""
+def test_wave2_bound_exceptions_empty_and_c_dropped():
+    """Wave 2: frozenset empty; bucket C absent from YAML registry."""
+    assert _BOUND_METHOD_REGISTRY_EXCEPTIONS == frozenset()
     compute = Compute({"input": {}})
-    local_names = {
-        e["name"]
-        for e in compute._compute_functions_list()
-        if e["name"] not in _VONGOLE_RELOCATED_SEEDS
-        and "vongole-admitted" not in (e.get("docstr") or "")
-    }
-    for name in (
-        "run_analysis_multiverse",
-        "subject_grain_propose_split",
-        "subject_grain_ensure_seed_names",
-    ):
-        assert name in _BOUND_METHOD_REGISTRY_EXCEPTIONS
-        assert name in local_names
+    names = {e["name"] for e in compute._compute_functions_list()}
+    for name in _WAVE2_C_DROPPED:
+        assert name not in names, f"Wave 2 C name still YAML-registered: {name!r}"

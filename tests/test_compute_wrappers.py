@@ -277,11 +277,12 @@ def test_load_info_yaml_requires_declaration_and_caches(tmp_path: Path):
         assert compute._load_info_yaml_rows("turns.yml") == []
 
 
-def test_registry_includes_sequence_and_multiverse():
+def test_registry_wave2_sequence_multiverse_python_only():
+    """CIP-0028 Wave 2: C drivers off YAML; pipeline B still vongole-admitted."""
     names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
-    assert "run_rebuild_speaker_turns" in names
-    assert "run_stories_follow_stories" in names
-    assert "run_analysis_multiverse" in names
+    assert "run_rebuild_speaker_turns" not in names
+    assert "run_stories_follow_stories" not in names
+    assert "run_analysis_multiverse" not in names
     assert "pipeline_dag_figure" in names
     assert "pipeline_stage_params_md" in names
 

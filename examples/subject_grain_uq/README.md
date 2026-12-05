@@ -10,11 +10,13 @@ splitting a focus topic when the grain looks mixed, then confirm or undo.
 2. Fit or restore soft topic responsibilities and local \(U_q\) figure specs
    (`info/scores.yml`).
 3. In the viewer: change **Focus topic** (owns the local plane), click a
-   phrase to pin it in review, **Propose split**, then **Confirm** or **Undo**.
+   phrase to pin it in review, then **Confirm** or **Undo** a pending split.
 4. In review: adjust EM controls (σ², EM accept) and the label model / prompt.
-   With a non-`stub` model, **Propose split** names the new children in the
-   same click. The k=1 seed is titled on open (and at bake when an API key
-   is present). Use **Name topics** only to re-name.
+
+**CIP-0028 Wave 2.** Propose split, Name topics, and seed naming on open are
+bucket **C** — call `Compute._subject_grain_propose_split`,
+`_subject_grain_name_focus_topic`, and `_subject_grain_ensure_seed_names`
+from a notebook or `build_records.py`. Confirm / Undo remain YAML-callable.
 
 Assess state is question-agnostic geometry (soft mass and planes). Naming is
 labelling on top of that geometry (auto on Propose when the model is live).
@@ -57,15 +59,8 @@ when no key is present.
 The default topic-naming prompt (must keep `<<PHRASES>>`) is set on the
 `label_prompt` field in `_referia.yml`.
 
-**Seed naming on open.** A review `precompute` runs
-`subject_grain_ensure_seed_names` when the row loads: if labels are still
-provisional (`Topic 0`, …) and `label_model` is not `stub`, the LLM titles
-them from cluster phrases before you start. Already-named labels are left
-alone (no re-LLM). Bake does the same when `OPENAI_API_KEY` is set.
-
-**Propose names children when `label_model` is not `stub`** (needs
-`OPENAI_API_KEY`). Offline / `stub` keeps temporary
-`«Parent» → (unnamed t)` placeholders. **Name topics (focus + provisional)**
-re-titles on demand. After a soft split the parent topic is replaced by its
-children — seed parents like `Topic 0` are cleared from `topic_parent` so the
-UI does not keep showing a ghost `← Topic 0`.
+**Seed naming / Propose / Name** are Python-only after CIP-0028 Wave 2.
+Bake still titles the k=1 seed when `OPENAI_API_KEY` is set. After a soft
+split (via the Python helper) the parent topic is replaced by its children —
+seed parents like `Topic 0` are cleared from `topic_parent` so the UI does
+not keep showing a ghost `← Topic 0`.
