@@ -92,6 +92,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.from_flow"><code class="docutils literal notranslate"><span class="pre">Compute.from_flow()</span></code></a></li>
@@ -1000,8 +1001,6 @@
         <span class="k">return</span> <span class="n">compute_prep</span></div>
 
 
-<div class="viewcode-block" id="Compute.gca_">
-<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.gca_">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">gca_</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">field</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">{},</span> <span class="n">row_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">view_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">function_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">subseries_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">column_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">mode</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">separator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Args generator for compute functions.</span>
@@ -1045,12 +1044,9 @@
             <span class="s2">"function_args"</span> <span class="p">:</span> <span class="n">function_args</span><span class="p">,</span>
             <span class="s2">"args"</span> <span class="p">:</span> <span class="n">args</span><span class="p">,</span>
             <span class="s2">"default_args"</span> <span class="p">:</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"default_args"</span><span class="p">],</span>
-        <span class="p">}</span></div>
+        <span class="p">}</span>
 
 
-
-<div class="viewcode-block" id="Compute.gcf_">
-<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.gcf_">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">gcf_</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Function generator for compute functions.</span>
@@ -1171,8 +1167,7 @@
         <span class="n">compute_function</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
         <span class="k">if</span> <span class="s2">"docstr"</span> <span class="ow">in</span> <span class="n">list_function</span><span class="p">:</span>
             <span class="n">compute_function</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"docstr"</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">compute_function</span></div>
-
+        <span class="k">return</span> <span class="n">compute_function</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>

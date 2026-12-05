@@ -95,6 +95,7 @@
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.from_flow"><code class="docutils literal notranslate"><span class="pre">Compute.from_flow()</span></code></a></li>
@@ -853,26 +854,33 @@
 <p>Referia extends the lynguine framework through class inheritance. This page documents the key inheritance relationships to help developers understand which functionality is provided by lynguine vs. implemented specifically in referia.</p>
 <section id="compute-class">
 <h2>Compute Class<a class="headerlink" href="#compute-class" title="Link to this heading"></a></h2>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lynguine.assess.compute.Compute
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lynguine.assess.compute.Compute   # engine + access registry
     ↑
-    └── referia.assess.compute.Compute
+    └── vongole.assess.compute.Compute   # verified assessment seeds
+            ↑
+            └── referia.assess.compute.Compute   # review-domain + studies
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code> class inherits from <code class="docutils literal notranslate"><span class="pre">lynguine.assess.compute.Compute</span></code> and extends it with:</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code> class inherits from
+<code class="docutils literal notranslate"><span class="pre">vongole.assess.compute.Compute</span></code> (CIP-0007 Phase 4a) and extends it with:</p>
 <ul class="simple">
-<li><p>Additional computational functions specific to referia</p></li>
+<li><p>Review-domain and study orchestrator registrations (intermediate surface)</p></li>
 <li><p>Extended preprocessing capabilities</p></li>
 <li><p>Screen capture functionality</p></li>
 <li><p>Custom document processing methods</p></li>
 </ul>
+<p>Pure assessment seeds (<code class="docutils literal notranslate"><span class="pre">add</span></code>, <code class="docutils literal notranslate"><span class="pre">word_count</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, …) are admitted in
+vongole and must not be re-registered in referia.</p>
 <p>Inherited methods include:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">prep</span></code> - Prepares compute settings</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run</span></code> - Executes computations</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run_all</span></code> - Runs computations on all data</p></li>
-<li><p>Core computation infrastructure</p></li>
+<li><p>Core computation infrastructure (lynguine) and admitted seeds (vongole)</p></li>
 </ul>
-<p><strong>See also</strong>: <a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute" title="referia.assess.compute.Compute"><code class="xref py py-class docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.compute.Compute</span></code></p>
+<p><strong>See also</strong>: <a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute" title="referia.assess.compute.Compute"><code class="xref py py-class docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code></a>,
+<code class="xref py py-class docutils literal notranslate"><span class="pre">vongole.assess.compute.Compute</span></code>,
+<code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.compute.Compute</span></code></p>
 </section>
 <section id="data-classes">
 <h2>Data Classes<a class="headerlink" href="#data-classes" title="Link to this heading"></a></h2>

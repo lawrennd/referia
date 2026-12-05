@@ -95,6 +95,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.from_flow"><code class="docutils literal notranslate"><span class="pre">Compute.from_flow()</span></code></a></li>
@@ -879,24 +880,22 @@ Most of the core classes in this module inherit from lynguine’s assess module.
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">referia.assess.compute.</span></span><span class="sig-name descname"><span class="pre">Compute</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Compute</span></code></p>
 <p>Compute class for performing calculations and transformations on data.</p>
-<p>This class extends the lynguine.assess.compute.Compute base class and provides
-referia-specific computation functionality. It handles data processing, transformation,
-and analysis operations needed for review and assessment workflows.</p>
+<p>This class extends <code class="docutils literal notranslate"><span class="pre">vongole.assess.compute.Compute</span></code> (which itself extends
+lynguine’s engine) and provides referia-specific computation functionality
+for review and assessment workflows.</p>
 <p>The Compute class follows a three-phase processing model:</p>
 <ol class="arabic simple">
 <li><p><strong>Preprocessing</strong>: Prepare data for computation (from parent class)</p></li>
 <li><p><strong>Computation</strong>: Apply operations to data elements (from parent class)</p></li>
 <li><p><strong>Postprocessing</strong>: Finalize results after computation (from parent class)</p></li>
 </ol>
-<p>The primary computation methods (prep, run, run_all) are inherited from the lynguine
-parent class and should not be reimplemented here.</p>
+<p>The primary computation methods (prep, run, run_all) are inherited from the
+lynguine engine via vongole and should not be reimplemented here.</p>
 <p class="rubric">Inheritance</p>
-<p>This class inherits from lynguine.assess.compute.Compute and extends it with:</p>
-<ul class="simple">
-<li><p>Additional text analysis functions (word_count, text_summarizer, etc.)</p></li>
-<li><p>Referia-specific functionality like screen capture</p></li>
-<li><p>Extended preprocessing capabilities</p></li>
-</ul>
+<p><code class="docutils literal notranslate"><span class="pre">lynguine.Compute</span></code> → <code class="docutils literal notranslate"><span class="pre">vongole.Compute</span></code> → <code class="docutils literal notranslate"><span class="pre">referia.Compute</span></code>.</p>
+<p>Pure assessment seeds (<code class="docutils literal notranslate"><span class="pre">add</span></code>, <code class="docutils literal notranslate"><span class="pre">word_count</span></code>, …) come from vongole’s
+admitted registry. Referia adds review-domain and study orchestrators
+(intermediate surface until CIP-0007 Phase 5).</p>
 <p class="rubric">Example</p>
 <p>Basic usage with an interface configuration:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">referia.config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
@@ -920,7 +919,9 @@ parent class and should not be reimplemented here.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <dl class="simple">
-<dt><code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.compute.Compute</span></code></dt><dd><p>Parent class providing core computation logic</p>
+<dt><code class="xref py py-class docutils literal notranslate"><span class="pre">vongole.assess.compute.Compute</span></code></dt><dd><p>Parent class providing verified assessment registry</p>
+</dd>
+<dt><code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.compute.Compute</span></code></dt><dd><p>Engine providing core computation logic</p>
 </dd>
 <dt><code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.data.CustomDataFrame</span></code></dt><dd><p>Data class used with Compute</p>
 </dd>
@@ -1052,6 +1053,11 @@ to the liquid template environment.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="referia.assess.compute.Compute.compute_profile">
+<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">compute_profile</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#referia.assess.compute.Compute.compute_profile" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.computes">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">computes</span></span><a class="headerlink" href="#referia.assess.compute.Compute.computes" title="Link to this definition"></a></dt>
 <dd><p>Return the compute operations.</p>
@@ -1111,55 +1117,17 @@ which can be either an Interface object or a dictionary.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.gca_">
-<span class="sig-name descname"><span class="pre">gca_</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">function</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refresh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">function_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subseries_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">separator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.gca_"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.gca_" title="Link to this definition"></a></dt>
-<dd><p>Args generator for compute functions.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>function</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – The name of the function to be used.</p></li>
-<li><p><strong>field</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – The field to be used.</p></li>
-<li><p><strong>refresh</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Whether to refresh the field.</p></li>
-<li><p><strong>args</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The arguments to be used.</p></li>
-<li><p><strong>row_args</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The row arguments to be used.</p></li>
-<li><p><strong>view_args</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The view arguments to be used.</p></li>
-<li><p><strong>function_args</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The function arguments to be used.</p></li>
-<li><p><strong>subseries_args</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The subseries arguments to be used.</p></li>
-<li><p><strong>column_args</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The column arguments to be used.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The arguments to be used.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
-</dd>
-</dl>
+<span class="sig-name descname"><span class="pre">gca_</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">function</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refresh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">view_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">function_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subseries_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column_args</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">separator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/vongole/assess/compute.html#Compute.gca_"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.gca_" title="Link to this definition"></a></dt>
+<dd><p>Forward to lynguine <code class="docutils literal notranslate"><span class="pre">gca_</span></code>; annotate restricted lookups.</p>
+<p>Parameter list is bound to the installed lynguine engine via
+<code class="docutils literal notranslate"><span class="pre">__signature__</span></code> so referia/vongole stay aligned across lynguine
+versions (e.g. with or without <code class="docutils literal notranslate"><span class="pre">on_error</span></code>).</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.gcf_">
-<span class="sig-name descname"><span class="pre">gcf_</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">function</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.gcf_"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.gcf_" title="Link to this definition"></a></dt>
-<dd><p>Function generator for compute functions.</p>
-<p>Creates and returns a function to be used for computation based on the
-function name specified. The returned function will access values from
-the data object according to the argument specifications.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>function</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – The name of the function to be used.</p></li>
-<li><p><strong>data</strong> (<em>lynguine.assess.data.CustomDataFrame</em>) – The data object to be used in the function.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The compute function that will be executed.</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>function</p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the specified function is not found in the list of available functions.</p>
-</dd>
-</dl>
+<span class="sig-name descname"><span class="pre">gcf_</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">function</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/vongole/assess/compute.html#Compute.gcf_"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.gcf_" title="Link to this definition"></a></dt>
+<dd><p>Preserve lynguine’s <code class="docutils literal notranslate"><span class="pre">gcf_</span></code> signature; annotate restricted lookups.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -5818,6 +5786,8 @@ rankdir=TB;
 size=&quot;6.0, 8.0&quot;;
   &quot;Compute&quot; [fillcolor=white,fontname=&quot;Vera Sans, DejaVu Sans, Liberation Sans, Arial, Helvetica, sans&quot;,fontsize=10,height=0.5,margin=&quot;0.1,0.1&quot;,shape=box,style=&quot;setlinewidth(0.5),filled&quot;,tooltip=&quot;The Compute class handles computation operations on data frames.&quot;];
   &quot;Compute&quot; [URL=&quot;#referia.assess.compute.Compute&quot;,fillcolor=white,fontname=&quot;Vera Sans, DejaVu Sans, Liberation Sans, Arial, Helvetica, sans&quot;,fontsize=10,height=0.5,margin=&quot;0.1,0.1&quot;,shape=box,style=&quot;setlinewidth(0.5),filled&quot;,target=&quot;_top&quot;,tooltip=&quot;Compute class for performing calculations and transformations on data.&quot;];
+  &quot;Compute&quot; -&gt; &quot;Compute&quot; [arrowsize=0.5,style=&quot;setlinewidth(0.5)&quot;];
+  &quot;Compute&quot; [fillcolor=white,fontname=&quot;Vera Sans, DejaVu Sans, Liberation Sans, Arial, Helvetica, sans&quot;,fontsize=10,height=0.5,margin=&quot;0.1,0.1&quot;,shape=box,style=&quot;setlinewidth(0.5),filled&quot;,tooltip=&quot;Verified-registry compute engine with optional restricted profile.&quot;];
   &quot;Compute&quot; -&gt; &quot;Compute&quot; [arrowsize=0.5,style=&quot;setlinewidth(0.5)&quot;];
   &quot;CustomDataFrame&quot; [fillcolor=white,fontname=&quot;Vera Sans, DejaVu Sans, Liberation Sans, Arial, Helvetica, sans&quot;,fontsize=10,height=0.5,margin=&quot;0.1,0.1&quot;,shape=box,style=&quot;setlinewidth(0.5),filled&quot;,tooltip=&quot;Enhanced DataFrame for data-oriented architecture with typed column specifications.&quot;];
   &quot;DataObject&quot; -&gt; &quot;CustomDataFrame&quot; [arrowsize=0.5,style=&quot;setlinewidth(0.5)&quot;];

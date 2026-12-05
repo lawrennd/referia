@@ -92,6 +92,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.from_flow"><code class="docutils literal notranslate"><span class="pre">Compute.from_flow()</span></code></a></li>
@@ -856,17 +857,17 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">...config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">...util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_one_to_max</span><span class="p">,</span> <span class="n">return_shortest</span><span class="p">,</span> <span class="n">return_longest</span><span class="p">,</span> <span class="n">identity</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">identity</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_url_file</span><span class="p">,</span> <span class="n">remove_nan</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">CustomDataFrame</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">lynguine.assess.compute</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">vongole.assess.compute</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.dataframe</span><span class="w"> </span><span class="kn">import</span> <span class="n">addmonth</span><span class="p">,</span> <span class="n">fillna</span><span class="p">,</span> <span class="n">addyear</span><span class="p">,</span> <span class="n">ascending</span><span class="p">,</span> <span class="n">augmentcurrency</span><span class="p">,</span> <span class="n">augmentmonth</span><span class="p">,</span> <span class="n">augmentyear</span><span class="p">,</span> <span class="n">columncontains</span><span class="p">,</span> <span class="n">columnis</span><span class="p">,</span> <span class="n">convert_datetime</span><span class="p">,</span> <span class="n">convert_int</span><span class="p">,</span> <span class="n">convert_string</span><span class="p">,</span> <span class="n">convert_year_iso</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">descending</span><span class="p">,</span> <span class="n">former</span><span class="p">,</span> <span class="n">onbool</span><span class="p">,</span> <span class="n">recent</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">render_liquid</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">...util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">word_count</span><span class="p">,</span> <span class="n">text_summarizer</span><span class="p">,</span> <span class="n">paragraph_split</span><span class="p">,</span> <span class="n">list_lengths</span><span class="p">,</span> <span class="n">named_entities</span><span class="p">,</span> <span class="n">sentence_split</span><span class="p">,</span> <span class="n">comment_list</span><span class="p">,</span> <span class="n">pdf_extract_comments</span><span class="p">,</span> <span class="n">pdf_extract_text</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_summarizer</span><span class="p">,</span> <span class="n">named_entities</span><span class="p">,</span> <span class="n">sentence_split</span><span class="p">,</span> <span class="n">comment_list</span><span class="p">,</span> <span class="n">pdf_extract_comments</span><span class="p">,</span> <span class="n">pdf_extract_text</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.system</span><span class="w"> </span><span class="kn">import</span> <span class="n">most_recent_screen_shot</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">bar_plot</span><span class="p">,</span> <span class="n">histogram</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.files</span><span class="w"> </span><span class="kn">import</span> <span class="n">file_from_re</span><span class="p">,</span> <span class="n">files_from_re</span>
@@ -886,7 +887,6 @@
     <span class="n">stamp_dialogue_doc_ids</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.embed</span><span class="w"> </span><span class="kn">import</span> <span class="n">llm_embed</span><span class="p">,</span> <span class="n">llm_embed_extraction_phrases</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.numeric</span><span class="w"> </span><span class="kn">import</span> <span class="n">add</span><span class="p">,</span> <span class="n">subtract</span><span class="p">,</span> <span class="n">multiply</span><span class="p">,</span> <span class="n">gte</span><span class="p">,</span> <span class="n">lte</span><span class="p">,</span> <span class="n">matmul</span><span class="p">,</span> <span class="n">dot</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.compare</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">jsd</span><span class="p">,</span>
     <span class="n">run_basis_share_compare</span><span class="p">,</span>
@@ -957,15 +957,64 @@
     
 <span class="p">)</span>
 
+<span class="c1"># Seeds admitted to vongole (CIP-0007 Phase 2c). Must not be re-registered here.</span>
+<span class="n">_VONGOLE_RELOCATED_SEEDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"add"</span><span class="p">,</span>
+        <span class="s2">"subtract"</span><span class="p">,</span>
+        <span class="s2">"multiply"</span><span class="p">,</span>
+        <span class="s2">"gte"</span><span class="p">,</span>
+        <span class="s2">"lte"</span><span class="p">,</span>
+        <span class="s2">"matmul"</span><span class="p">,</span>
+        <span class="s2">"dot"</span><span class="p">,</span>
+        <span class="s2">"max"</span><span class="p">,</span>
+        <span class="s2">"len"</span><span class="p">,</span>
+        <span class="s2">"sum"</span><span class="p">,</span>
+        <span class="s2">"next_integer"</span><span class="p">,</span>
+        <span class="s2">"word_count"</span><span class="p">,</span>
+        <span class="s2">"paragraph_split"</span><span class="p">,</span>
+        <span class="s2">"return_longest"</span><span class="p">,</span>
+        <span class="s2">"return_shortest"</span><span class="p">,</span>
+        <span class="s2">"list_lengths"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+<span class="c1"># Intermediate (1) exceptions: bound methods / Compute-instance default_args.</span>
+<span class="c1"># Removal target: CIP-0007 Phase 5 / end state (2), no later than 2027-06-30.</span>
+<span class="n">_BOUND_METHOD_REGISTRY_EXCEPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"liquid"</span><span class="p">,</span>  <span class="c1"># default_args data=self (Compute instance binding)</span>
+        <span class="s2">"subject_grain_propose_split"</span><span class="p">,</span>
+        <span class="s2">"subject_grain_name_focus_topic"</span><span class="p">,</span>
+        <span class="s2">"run_document_distance_analysis"</span><span class="p">,</span>
+        <span class="s2">"run_format_share_compare"</span><span class="p">,</span>
+        <span class="s2">"run_basis_share_compare"</span><span class="p">,</span>
+        <span class="s2">"llm_classify_grounds"</span><span class="p">,</span>
+        <span class="s2">"run_question_type_stress"</span><span class="p">,</span>
+        <span class="s2">"run_wordlist_floor"</span><span class="p">,</span>
+        <span class="s2">"run_rebuild_speaker_turns"</span><span class="p">,</span>
+        <span class="s2">"run_stories_follow_stories"</span><span class="p">,</span>
+        <span class="s2">"run_analysis_multiverse"</span><span class="p">,</span>
+        <span class="s2">"pipeline_dag_figure"</span><span class="p">,</span>
+        <span class="s2">"pipeline_stage_params_md"</span><span class="p">,</span>
+        <span class="s2">"run_kind_reconstruction"</span><span class="p">,</span>
+        <span class="s2">"run_basis_reconstruction"</span><span class="p">,</span>
+        <span class="s2">"run_lens_reconstruction"</span><span class="p">,</span>
+        <span class="s2">"named_store_status"</span><span class="p">,</span>
+        <span class="s2">"subject_grain_ensure_seed_names"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+
 <div class="viewcode-block" id="Compute">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">Compute</span><span class="p">(</span><span class="n">lynguine</span><span class="o">.</span><span class="n">assess</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">Compute</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Compute</span><span class="p">(</span><span class="n">vongole</span><span class="o">.</span><span class="n">assess</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">Compute</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute class for performing calculations and transformations on data.</span>
 <span class="sd">    </span>
-<span class="sd">    This class extends the lynguine.assess.compute.Compute base class and provides</span>
-<span class="sd">    referia-specific computation functionality. It handles data processing, transformation,</span>
-<span class="sd">    and analysis operations needed for review and assessment workflows.</span>
+<span class="sd">    This class extends ``vongole.assess.compute.Compute`` (which itself extends</span>
+<span class="sd">    lynguine's engine) and provides referia-specific computation functionality</span>
+<span class="sd">    for review and assessment workflows.</span>
 <span class="sd">    </span>
 <span class="sd">    The Compute class follows a three-phase processing model:</span>
 <span class="sd">    </span>
@@ -973,16 +1022,16 @@
 <span class="sd">    2. **Computation**: Apply operations to data elements (from parent class)</span>
 <span class="sd">    3. **Postprocessing**: Finalize results after computation (from parent class)</span>
 <span class="sd">    </span>
-<span class="sd">    The primary computation methods (prep, run, run_all) are inherited from the lynguine</span>
-<span class="sd">    parent class and should not be reimplemented here.</span>
+<span class="sd">    The primary computation methods (prep, run, run_all) are inherited from the</span>
+<span class="sd">    lynguine engine via vongole and should not be reimplemented here.</span>
 <span class="sd">    </span>
 <span class="sd">    .. rubric:: Inheritance</span>
 <span class="sd">    </span>
-<span class="sd">    This class inherits from lynguine.assess.compute.Compute and extends it with:</span>
+<span class="sd">    ``lynguine.Compute`` → ``vongole.Compute`` → ``referia.Compute``.</span>
 <span class="sd">    </span>
-<span class="sd">    * Additional text analysis functions (word_count, text_summarizer, etc.)</span>
-<span class="sd">    * Referia-specific functionality like screen capture</span>
-<span class="sd">    * Extended preprocessing capabilities</span>
+<span class="sd">    Pure assessment seeds (``add``, ``word_count``, …) come from vongole's</span>
+<span class="sd">    admitted registry. Referia adds review-domain and study orchestrators</span>
+<span class="sd">    (intermediate surface until CIP-0007 Phase 5).</span>
 <span class="sd">    </span>
 <span class="sd">    .. rubric:: Example</span>
 <span class="sd">    </span>
@@ -1008,8 +1057,10 @@
 <span class="sd">        print(data)</span>
 <span class="sd">    </span>
 <span class="sd">    .. seealso::</span>
+<span class="sd">        :class:`vongole.assess.compute.Compute`</span>
+<span class="sd">            Parent class providing verified assessment registry</span>
 <span class="sd">        :class:`lynguine.assess.compute.Compute`</span>
-<span class="sd">            Parent class providing core computation logic</span>
+<span class="sd">            Engine providing core computation logic</span>
 <span class="sd">        :class:`lynguine.assess.data.CustomDataFrame`</span>
 <span class="sd">            Data class used with Compute</span>
 <span class="sd">    """</span>
@@ -1023,7 +1074,7 @@
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span> <span class="o">=</span> <span class="n">interface</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="o">=</span><span class="n">interface</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_named_store_status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">llm_cache_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""CIP-0017: file facts for named stores plus a labelled LLM cache line."""</span>
@@ -1696,27 +1747,27 @@
 <span class="sd">        :rtype: list of dict</span>
 <span class="sd">        </span>
 <span class="sd">        .. note::</span>
-<span class="sd">            The returned functions include:</span>
+<span class="sd">            Pure assessment seeds (``add``, ``word_count``, ``max``, …) are</span>
+<span class="sd">            served by ``vongole.Compute`` and must not be duplicated here.</span>
+<span class="sd">            This list is referia's review-domain / study surface only.</span>
 <span class="sd">            </span>
-<span class="sd">            * liquid: Template rendering using Liquid syntax</span>
-<span class="sd">            * word_count: Count words in text</span>
-<span class="sd">            * pdf_extract_comments: Extract comments from PDF files</span>
-<span class="sd">            * Plus various utility functions (max, len, sum, etc.)</span>
-<span class="sd">            </span>
-<span class="sd">            This function registry is used internally when processing compute specifications</span>
-<span class="sd">            from configuration files. Users typically don't call this method directly.</span>
+<span class="sd">            Bound-method exceptions are listed in</span>
+<span class="sd">            ``_BOUND_METHOD_REGISTRY_EXCEPTIONS`` (removal by Phase 5).</span>
 <span class="sd">            </span>
 <span class="sd">        .. seealso::</span>
-<span class="sd">            :meth:`lynguine.assess.compute.Compute._compute_functions_list` : Parent method providing base functions</span>
+<span class="sd">            :meth:`vongole.assess.compute.Compute._compute_functions_list`</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span> <span class="o">+</span> <span class="p">[</span>
+        <span class="n">local</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"liquid"</span><span class="p">,</span>
                 <span class="s2">"function"</span> <span class="p">:</span> <span class="n">render_liquid</span><span class="p">,</span>
                 <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
                     <span class="s2">"data"</span> <span class="p">:</span> <span class="bp">self</span><span class="p">,</span>
                 <span class="p">},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"Render a liquid template."</span><span class="p">,</span>
+                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
+                    <span class="s2">"Render a liquid template. "</span>
+                    <span class="s2">"Bound-method exception (data=self); remove by Phase 5."</span>
+                <span class="p">),</span>
             <span class="p">},</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"fromisoformat"</span><span class="p">,</span>
@@ -1729,89 +1780,6 @@
                 <span class="s2">"function"</span> <span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">strptime</span><span class="p">,</span>
                 <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
                 <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Returns date in strptime format."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"max"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="k">lambda</span> <span class="n">values</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">values</span><span class="p">),</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"len"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="k">lambda</span> <span class="n">values</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">),</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"sum"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"add"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">add</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Element-wise or scalar addition (a + b). "</span>
-                    <span class="s2">"Interim assessment compute pending vongole."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"subtract"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">subtract</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Element-wise or scalar subtraction (a - b). "</span>
-                    <span class="s2">"Interim assessment compute pending vongole."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"multiply"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">multiply</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Element-wise or scalar multiplication (a * b). "</span>
-                    <span class="s2">"Interim assessment compute pending vongole."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"gte"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">gte</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Whether value &gt;= threshold (scalar or element-wise). "</span>
-                    <span class="s2">"Interim assessment compute pending vongole."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"lte"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">lte</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Whether value &lt;= threshold (scalar or element-wise). "</span>
-                    <span class="s2">"Interim assessment compute pending vongole."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"matmul"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">matmul</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Matrix product (a @ b) for criteria×weights layouts. "</span>
-                    <span class="s2">"Interim assessment compute pending vongole."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"dot"</span><span class="p">,</span>
-                <span class="s2">"function"</span><span class="p">:</span> <span class="n">dot</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{},</span>
-                <span class="s2">"docstr"</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">"Dot product of two vectors (or last axes). "</span>
-                    <span class="s2">"Interim assessment compute pending vongole."</span>
-                <span class="p">),</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"next_integer"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">add_one_to_max</span><span class="p">,</span>
-                <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{},</span>
             <span class="p">},</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"file_from_re"</span><span class="p">,</span>
@@ -1849,27 +1817,6 @@
                 <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return named entities from a given text."</span><span class="p">,</span>
             <span class="p">},</span>
             <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"word_count"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">word_count</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return word count for a given text."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"return_longest"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">return_longest</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return the longest item in a list."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"return_shortest"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">return_shortest</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return the shortest item in a list."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"histogram"</span><span class="p">,</span>
                 <span class="s2">"function"</span> <span class="p">:</span> <span class="n">histogram</span><span class="p">,</span>
                 <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
@@ -1898,14 +1845,6 @@
                 <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return a summary of given text."</span><span class="p">,</span>
             <span class="p">},</span>
             <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"paragraph_split"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">paragraph_split</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">"sep"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">,</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return a list from a text split into paragraphs."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"sentence_split"</span><span class="p">,</span>
                 <span class="s2">"function"</span> <span class="p">:</span> <span class="n">sentence_split</span><span class="p">,</span>
                 <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
@@ -1918,13 +1857,6 @@
                 <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
                 <span class="p">},</span>
                 <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Takes a list of paragraphs and returns comments  Return a list from a text split into sentences."</span><span class="p">,</span>
-            <span class="p">},</span>
-            <span class="p">{</span>
-                <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"list_lengths"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">list_lengths</span><span class="p">,</span>
-                <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
-                <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return the a list of lengths for each item in a list."</span><span class="p">,</span>
             <span class="p">},</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"map"</span><span class="p">,</span>
@@ -2570,7 +2502,14 @@
                     <span class="s2">"k=1 seed is titled before the analyst starts."</span>
                 <span class="p">),</span>
             <span class="p">},</span>
-        <span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_llm_functions_list</span><span class="p">()</span> <span class="k">if</span> <span class="n">LLM_AVAILABLE</span> <span class="k">else</span> <span class="p">[])</span>
+        <span class="p">]</span>
+        <span class="n">filtered</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">entry</span>
+            <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">local</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_VONGOLE_RELOCATED_SEEDS</span>
+        <span class="p">]</span>
+        <span class="n">llm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_llm_functions_list</span><span class="p">()</span> <span class="k">if</span> <span class="n">LLM_AVAILABLE</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span> <span class="o">+</span> <span class="n">filtered</span> <span class="o">+</span> <span class="n">llm</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_subject_grain_propose_split</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -3452,7 +3391,7 @@
             <span class="p">},</span>
         <span class="p">]</span></div>
 
-                  
+
 </pre></div>
 
            </div>
