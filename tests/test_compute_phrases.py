@@ -155,14 +155,16 @@ def test_llm_extract_phrases_requires_prompt():
         raise AssertionError("expected ValueError")
 
 
-def test_llm_extract_phrases_registered():
+def test_llm_extract_phrases_not_yaml_registered():
+    """CIP-0028 Wave 3: phrase helpers are Python APIs, not YAML-callable."""
     names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
-    assert "llm_extract_phrases" in names
-    assert "llm_extract" in names
-    assert "segment_dialogue_units" in names
-    assert "stamp_dialogue_doc_ids" in names
+    assert "llm_extract_phrases" not in names
+    assert "llm_extract" not in names
+    assert "segment_dialogue_units" not in names
+    assert "stamp_dialogue_doc_ids" not in names
+    assert "audit_unit_anonymisation" not in names
+    # Parent surface still exposes paragraph split when admitted/access
     assert "split_paragraph_units" in names
-    assert "audit_unit_anonymisation" in names
 
 
 def test_split_paragraph_units_delegates_to_lynguine():

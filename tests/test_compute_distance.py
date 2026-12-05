@@ -214,10 +214,11 @@ def test_facade_heatmap_uses_ground_cost_and_emd(monkeypatch):
 
 
 def test_distance_functions_registered():
+    """Wave 3: vongole B stays YAML; soft/EMD helpers are Python-only."""
     names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
     assert "run_document_distance_analysis" in names
-    assert "document_soft_topic_distributions" in names
-    assert "emd_distance_matrix" in names
+    assert "document_soft_topic_distributions" not in names
+    assert "emd_distance_matrix" not in names
 
 
 def test_shape_errors():

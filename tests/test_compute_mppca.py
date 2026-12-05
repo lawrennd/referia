@@ -1487,12 +1487,13 @@ def test_subject_grain_seed_fit_skips_when_already_fit():
     assert focus == "T0"
 
 
-def test_subject_grain_seed_fit_registered():
+def test_subject_grain_seed_fit_not_yaml_registered():
+    """CIP-0028 Wave 3: grain fit/reset are Python APIs, not YAML-callable."""
     from referia.assess.compute import Compute
 
     names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
-    assert "subject_grain_seed_fit" in names
-    assert "subject_grain_reset" in names
+    assert "subject_grain_seed_fit" not in names
+    assert "subject_grain_reset" not in names
 
 
 def test_subject_grain_seed_fit_skip_generates_keys():

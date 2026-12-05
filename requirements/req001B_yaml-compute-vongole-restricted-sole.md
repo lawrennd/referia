@@ -1,7 +1,7 @@
 ---
 id: "001B"
 title: "YAML-callable compute resolves only lynguine access ∪ vongole-admitted names; restricted is the sole profile"
-status: "In Progress"
+status: "Implemented"
 priority: "High"
 created: "2026-12-05"
 last_updated: "2026-12-05"
@@ -35,11 +35,11 @@ Study-specific or interactive helpers may still exist as **Python APIs** for not
 
 ## Acceptance Criteria
 
-- [ ] YAML-callable assessment names resolve only via vongole admission ∪ lynguine access compute
-- [ ] Bound-method / `data=self` exception set for YAML admission is empty
-- [ ] Default `compute_profile` is `restricted` (no unrestricted default)
-- [ ] Unknown YAML compute names fail closed with a clear error
-- [ ] Study/orchestrator helpers that are not admitted remain usable from Python but not from YAML compute
+- [x] YAML-callable assessment names resolve only via vongole admission ∪ lynguine access compute
+- [x] Bound-method / `data=self` exception set for YAML admission is empty
+- [x] Default `compute_profile` is `restricted` (no unrestricted default)
+- [x] Unknown YAML compute names fail closed with a clear error
+- [x] Study/orchestrator helpers that are not admitted remain usable from Python but not from YAML compute
 
 ## Notes (Optional)
 
@@ -55,3 +55,8 @@ Implements the referia-side outcome of lynguine CIP-001E end state (2). HOW: [CI
 ### 2026-12-05
 
 Requirement filed on CIP-0028 Accept; status In Progress with Wave backlog.
+
+### 2026-12-05 (Wave 3)
+
+CIP-0028 Wave 3 implemented: sole restricted default; no parallel referia YAML
+admission; tripwire tests green. Awaiting validation before Validated/Closed.

@@ -1,7 +1,7 @@
 ---
 id: "2026-12-05_cip0028-wave3-sole-restricted"
 title: "CIP-0028 Wave 3: Sole restricted profile + empty exception frozenset"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-05"
 last_updated: "2026-12-05"
@@ -31,16 +31,17 @@ tags:
 
 ## Acceptance Criteria
 
-- [ ] Default profile is `restricted`
-- [ ] Exception frozenset empty
-- [ ] `tests/test_vongole_inheritance.py` (or successor) asserts end state (2)
-- [ ] Unknown YAML compute names raise clearly
-- [ ] REQ-001B acceptance criteria met; CIP-0028 ready for Implemented
+- [x] Default profile is `restricted`
+- [x] Exception frozenset empty
+- [x] `tests/test_vongole_inheritance.py` (or successor) asserts end state (2)
+- [x] Unknown YAML compute names raise clearly
+- [x] REQ-001B acceptance criteria met; CIP-0028 ready for Implemented
 
 ## Implementation Notes
 
 - Prefer changelog note over dual-path shims
 - Shims that reintroduce `data=self` are forbidden
+- Parallel local / LLM YAML list removed; helpers remain as Python APIs
 
 ## Related
 
@@ -53,3 +54,8 @@ tags:
 ### 2026-12-05
 
 Task created on CIP-0028 Accept.
+
+### 2026-12-05 (later)
+
+Implemented: default restricted; `_compute_functions_list` returns parent only;
+Wave 3 tripwires; example configs noted Python-only for former local YAML names.

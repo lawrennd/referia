@@ -1,10 +1,10 @@
 # Example: Using LLM to Auto-Generate Thesis Chapter Reviews
 #
-# Snippet (not a serveable --directory demo). Demonstrates llm_pdf_review
-# PopulateButtons for thesis chapters. Copy into a real review directory
-# with input data and PDFs, then:
-#   uv run referia serve --directory path/to/review
-# See examples/README.md for the serveable demos.
+# CIP-0028 Wave 3: llm_pdf_review / pdf_extract_comments are Python APIs
+# under sole restricted — not YAML-callable unless vongole-admitted.
+# Snippet (not a serveable --directory demo). Historical YAML shape below
+# will fail closed for those names; call helpers from a notebook/driver.
+# See examples/README.md for serveable demos.
 #
 # Setup:
 # 1. Install LLM dependencies: uv sync --extra llm --group dev
