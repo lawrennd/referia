@@ -9,7 +9,7 @@ live elsewhere (``referia.util.plotly_figures``, review config /
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Optional, Sequence
+from typing import Any, Mapping, Optional, Sequence
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -1269,15 +1269,17 @@ def subject_grain_seed_fit(
     seed: int = 0,
     row_weights=None,
     **_kwargs,
-):
-    """k=1 (or k) MPPCA seed on a packed corpus row (CIP-0015).
+) -> Mapping[str, Any]:
+    """k=1 (or k) MPPCA seed on a packed corpus row (CIP-0015 / CIP-0005).
 
     Skip-if-already-fit is a field check on ``responsibilities`` when
     ``force_refit`` is false **and** ``R`` rows match the current
     embeddings (CIP-001A codebook vs leftover phrase-level scores).
-    Returns
-    ``(responsibilities, uq_by_topic, uq_spec, topic_keys, topic_labels,
-    topic_parent, topic_tree, focus_topic)``.
+
+    Returns a name→value mapping::
+
+        responsibilities, uq_by_topic, uq_spec, topic_keys, topic_labels,
+        topic_parent, topic_tree, focus_topic
     """
     X = _as_embedding_matrix(embeddings)
     if X.ndim != 2:
@@ -1303,16 +1305,16 @@ def subject_grain_seed_fit(
             spec = uq_spec if isinstance(uq_spec, dict) else (
                 uq_map.get(focus) or next(iter(uq_map.values()), {})
             )
-            return (
-                responsibilities,
-                uq_map,
-                spec,
-                keys,
-                labels,
-                parent,
-                tree,
-                focus,
-            )
+            return {
+                "responsibilities": responsibilities,
+                "uq_by_topic": uq_map,
+                "uq_spec": spec,
+                "topic_keys": keys,
+                "topic_labels": labels,
+                "topic_parent": parent,
+                "topic_tree": tree,
+                "focus_topic": focus,
+            }
     k = int(k) if k is not None else 1
     max_iter = int(em_accept) if em_accept is not None else 40
     mode = str(sigma2_mode or "fixed").strip().lower()
@@ -1352,16 +1354,16 @@ def subject_grain_seed_fit(
         keys, labels, parent, focus, responsibilities=R
     )
     spec = uq_map.get(focus) or next(iter(uq_map.values()), {})
-    return (
-        R.tolist(),
-        uq_map,
-        spec,
-        keys,
-        labels,
-        parent,
-        tree,
-        focus,
-    )
+    return {
+        "responsibilities": R.tolist(),
+        "uq_by_topic": uq_map,
+        "uq_spec": spec,
+        "topic_keys": keys,
+        "topic_labels": labels,
+        "topic_parent": parent,
+        "topic_tree": tree,
+        "focus_topic": focus,
+    }
 
 
 def _topic_index(keys: Sequence[str], focus_topic: Any) -> int:
@@ -1422,7 +1424,7 @@ def subject_grain_propose_split(
     seed: int = 0,
     cluster_method: Any = "mppca",
     **_kwargs,
-) -> tuple:
+) -> Mapping[str, Any]:
     """Propose a soft split: apply geometry + overlay; leave Confirm/Undo open.
 
     Reads ``sigma2`` / ``em_accept`` as EM *controls* (does not write them).
@@ -1432,9 +1434,10 @@ def subject_grain_propose_split(
 
     Returns
     -------
-    tuple
-        ``(uq_spec, uq_by_topic, topic_keys, responsibilities, focus_topic,
-        topic_labels, topic_parent, topic_tree, pending_proposal, split_undo)``.
+    Mapping
+        ``uq_spec``, ``uq_by_topic``, ``topic_keys``, ``responsibilities``,
+        ``focus_topic``, ``topic_labels``, ``topic_parent``, ``topic_tree``,
+        ``pending_proposal``, ``split_undo``.
     """
     require_soft_method(cluster_method)
     X = _as_embedding_matrix(embeddings)
@@ -1594,42 +1597,53 @@ def subject_grain_propose_split(
         responsibilities=R_new,
         mass_threshold=float(mass_threshold),
     )
-    return (
-        proposed,
-        uq_by_topic,
-        keys_new,
-        R_new.tolist(),
-        focus_new,
-        labels_out,
-        parent_out,
-        tree,
-        pending_proposal,
-        split_undo,
-    )
+    return {
+        "uq_spec": proposed,
+        "uq_by_topic": uq_by_topic,
+        "topic_keys": keys_new,
+        "responsibilities": R_new.tolist(),
+        "focus_topic": focus_new,
+        "topic_labels": labels_out,
+        "topic_parent": parent_out,
+        "topic_tree": tree,
+        "pending_proposal": pending_proposal,
+        "split_undo": split_undo,
+    }
 
 
 def subject_grain_confirm_split(
     pending_proposal: Any = None,
-) -> tuple:
+) -> Mapping[str, Any]:
     """Seal a proposed split: overlay → per-topic planes; clear pending/undo.
 
     Does not touch EM controls.
 
     Returns
     -------
-    tuple
-        ``(uq_spec, uq_by_topic, pending_proposal, split_undo)``.
+    Mapping
+        ``uq_spec``, ``uq_by_topic``, ``pending_proposal``, ``split_undo``.
     """
+    empty = {
+        "uq_spec": None,
+        "uq_by_topic": None,
+        "pending_proposal": None,
+        "split_undo": None,
+    }
     if not isinstance(pending_proposal, dict) or not pending_proposal:
-        return (None, None, None, None)
+        return empty
     planes = pending_proposal.get("planes_after_accept")
     focus = pending_proposal.get("focus")
     if not isinstance(planes, dict) or not planes:
-        return (None, None, None, None)
+        return empty
     uq_spec = planes.get(focus) if focus is not None else None
     if uq_spec is None:
         uq_spec = next(iter(planes.values()), {})
-    return (uq_spec, planes, None, None)
+    return {
+        "uq_spec": uq_spec,
+        "uq_by_topic": planes,
+        "pending_proposal": None,
+        "split_undo": None,
+    }
 
 
 def subject_grain_undo_split(
@@ -1637,7 +1651,7 @@ def subject_grain_undo_split(
     embeddings: Any = None,
     phrases: Any = None,
     sigma2: Any = None,
-) -> tuple:
+) -> Mapping[str, Any]:
     """Reject a proposed split: restore catalogue geometry; clear pending/undo.
 
     Restores responsibilities / keys / labels / focus / ``topic_parent`` from
@@ -1647,10 +1661,8 @@ def subject_grain_undo_split(
 
     Returns
     -------
-    tuple
-        ``(uq_spec, uq_by_topic, topic_keys, responsibilities, focus_topic,
-        topic_labels, topic_parent, topic_tree, pending_proposal, split_undo)``
-        — last two cleared.
+    Mapping
+        Same keys as propose (``pending_proposal`` / ``split_undo`` cleared).
     """
     if not isinstance(split_undo, dict) or not split_undo:
         raise ValueError("No split_undo snapshot — nothing to reject.")
@@ -1683,15 +1695,15 @@ def subject_grain_undo_split(
     tree = format_topic_tree_markdown(
         keys, labels, parent_map, focus, responsibilities=R
     )
-    return (
-        uq_spec,
-        uq_by_topic,
-        keys,
-        R,
-        focus,
-        labels,
-        parent_map,
-        tree,
-        None,
-        None,
-    )
+    return {
+        "uq_spec": uq_spec,
+        "uq_by_topic": uq_by_topic,
+        "topic_keys": keys,
+        "responsibilities": R,
+        "focus_topic": focus,
+        "topic_labels": labels,
+        "topic_parent": parent_map,
+        "topic_tree": tree,
+        "pending_proposal": None,
+        "split_undo": None,
+    }

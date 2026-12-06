@@ -7,7 +7,7 @@ reads the centroids as its grain. Phrase-to-lens membership is QR.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Mapping
 
 import numpy as np
 
@@ -118,12 +118,13 @@ def subject_vq_fit(
     vq_walk_subspace: int = 8,
     vq_walk_linger: Any = True,
     **_kwargs,
-):
+) -> Mapping[str, Any]:
     """Fit a k-means codebook and a Brownian projection-walk figure.
 
-    Return order matches ``03_vq`` ``field:``:
-    cluster_ids, codebook_embeddings, codebook_phrases, vq_mass,
-    vq_spec, n_vq, vq_inertia, vq_n_phrases.
+    Returns a name→value mapping matching ``03_vq`` fields::
+
+        cluster_ids, codebook_embeddings, codebook_phrases, vq_mass,
+        vq_spec, n_vq, vq_inertia, vq_n_phrases
 
     Centroids are not written over input ``embeddings`` (phrase vectors).
     """
@@ -147,18 +148,20 @@ def subject_vq_fit(
             stored_phrases = (
                 codebook_phrases if codebook_phrases is not None else phrases
             )
-            return (
-                ids.tolist(),
-                np.asarray(codebook_embeddings).tolist(),
-                list(stored_phrases)
+            return {
+                "cluster_ids": ids.tolist(),
+                "codebook_embeddings": np.asarray(codebook_embeddings).tolist(),
+                "codebook_phrases": list(stored_phrases)
                 if not isinstance(stored_phrases, str)
                 else [stored_phrases],
-                np.asarray(vq_mass if vq_mass is not None else []).tolist(),
-                _spec_for_store(vq_spec),
-                int(m),
-                _as_float(vq_inertia, 0.0),
-                n,
-            )
+                "vq_mass": np.asarray(
+                    vq_mass if vq_mass is not None else []
+                ).tolist(),
+                "vq_spec": _spec_for_store(vq_spec),
+                "n_vq": int(m),
+                "vq_inertia": _as_float(vq_inertia, 0.0),
+                "vq_n_phrases": n,
+            }
 
     packed = fit_kmeans(
         X,
@@ -205,13 +208,13 @@ def subject_vq_fit(
         seed=_as_int(seed, 0),
     ) or {}
 
-    return (
-        labels.tolist(),
-        l2_normalize_rows(centres).tolist(),
-        exemplars,
-        mass.tolist(),
-        _spec_for_store(spec),
-        int(m),
-        float(packed.get("inertia", 0.0)),
-        n,
-    )
+    return {
+        "cluster_ids": labels.tolist(),
+        "codebook_embeddings": l2_normalize_rows(centres).tolist(),
+        "codebook_phrases": exemplars,
+        "vq_mass": mass.tolist(),
+        "vq_spec": _spec_for_store(spec),
+        "n_vq": int(m),
+        "vq_inertia": float(packed.get("inertia", 0.0)),
+        "vq_n_phrases": n,
+    }

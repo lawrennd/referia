@@ -595,9 +595,9 @@ def test_subject_grain_propose_split_accepts_missing_sigma2():
         topic_parent={"T0": None},
         seed=4,
     )
-    keys = packed[2]
+    keys = packed["topic_keys"]
     assert len(keys) == 2
-    pending = packed[8]
+    pending = packed["pending_proposal"]
     assert pending["kind"] == "split"
 
 
@@ -624,18 +624,16 @@ def test_propose_split_grows_k_and_rebuilds_planes():
         topic_parent={"T0": None, "T1": None},
         seed=3,
     )
-    (
-        uq_spec,
-        uq_by_topic,
-        keys,
-        R_list,
-        focus,
-        labels,
-        parent_map,
-        tree,
-        pending,
-        undo,
-    ) = packed
+    uq_spec = packed["uq_spec"]
+    uq_by_topic = packed["uq_by_topic"]
+    keys = packed["topic_keys"]
+    R_list = packed["responsibilities"]
+    focus = packed["focus_topic"]
+    labels = packed["topic_labels"]
+    parent_map = packed["topic_parent"]
+    tree = packed["topic_tree"]
+    pending = packed["pending_proposal"]
+    undo = packed["split_undo"]
     assert keys == ["T0", "T1", "T2"]
     assert focus in keys
     assert uq_spec is not None and "data" in uq_spec
@@ -668,9 +666,11 @@ def test_propose_split_grows_k_and_rebuilds_planes():
     assert isinstance(undo, dict) and undo["topic_keys"] == ["T0", "T1"]
     assert undo.get("topic_parent") == {"T0": None, "T1": None}
     assert "sigma2" not in undo  # controls must not live in the undo snap
-    sealed_spec, sealed_map, cleared_pending, cleared_undo = (
-        subject_grain_confirm_split(pending)
-    )
+    sealed = subject_grain_confirm_split(pending)
+    sealed_spec = sealed["uq_spec"]
+    sealed_map = sealed["uq_by_topic"]
+    cleared_pending = sealed["pending_proposal"]
+    cleared_undo = sealed["split_undo"]
     assert cleared_pending is None and cleared_undo is None
     assert sealed_spec is not None and "data" in sealed_spec
     # After confirm, child planes are single-topic (one solid ellipse), not overlay.
@@ -683,12 +683,12 @@ def test_propose_split_grows_k_and_rebuilds_planes():
     restored = subject_grain_undo_split(
         undo, embeddings=X.tolist(), phrases=phrases, sigma2=0.12
     )
-    assert restored[2] == ["T0", "T1"]
-    assert restored[6] == {"T0": None, "T1": None}
-    assert isinstance(restored[7], str) and "T0" in restored[7]
-    assert restored[8] is None and restored[9] is None
-    # Undo returns 10 catalogue fields — never a sigma2 write slot.
-    assert len(restored) == 10
+    assert restored["topic_keys"] == ["T0", "T1"]
+    assert restored["topic_parent"] == {"T0": None, "T1": None}
+    assert isinstance(restored["topic_tree"], str) and "T0" in restored["topic_tree"]
+    assert restored["pending_proposal"] is None and restored["split_undo"] is None
+    # Undo returns catalogue fields — never a sigma2 write slot.
+    assert "sigma2" not in restored
 
 
 def test_format_topic_tree_markdown_nests_children():
@@ -732,7 +732,7 @@ def test_undo_split_does_not_return_sigma2_and_redraws_at_live_sigma2():
         em_accept=12,
         seed=5,
     )
-    undo = packed[9]
+    undo = packed["split_undo"]
     live_sigma2 = 0.25
     restored = subject_grain_undo_split(
         undo,
@@ -740,18 +740,16 @@ def test_undo_split_does_not_return_sigma2_and_redraws_at_live_sigma2():
         phrases=phrases,
         sigma2=live_sigma2,
     )
-    (
-        uq_spec,
-        uq_by_topic,
-        keys,
-        R,
-        focus,
-        labels,
-        parent_map,
-        tree,
-        pend,
-        snap,
-    ) = restored
+    uq_spec = restored["uq_spec"]
+    uq_by_topic = restored["uq_by_topic"]
+    keys = restored["topic_keys"]
+    R = restored["responsibilities"]
+    focus = restored["focus_topic"]
+    labels = restored["topic_labels"]
+    parent_map = restored["topic_parent"]
+    tree = restored["topic_tree"]
+    pend = restored["pending_proposal"]
+    snap = restored["split_undo"]
     assert pend is None and snap is None
     assert keys == ["T0", "T1"]
     assert len(R) == len(X)
@@ -1115,9 +1113,9 @@ def test_propose_does_not_nest_provisional_parent():
         topic_parent={"T0": None},
         seed=17,
     )
-    labels = packed[5]
-    pending = packed[8]
-    uq_spec = packed[0]
+    labels = packed["topic_labels"]
+    pending = packed["pending_proposal"]
+    uq_spec = packed["uq_spec"]
     for lab in labels.values():
         assert "««" not in str(lab)
         # Exactly one arrow-unnamed suffix per child placeholder.
@@ -1162,8 +1160,8 @@ def test_propose_via_compute_names_children_when_not_stub(monkeypatch):
         label_model="gpt-4o-mini",
         label_prompt=_TEST_LABEL_PROMPT,
     )
-    labels = packed[5]
-    uq_spec = packed[0]
+    labels = packed["topic_labels"]
+    uq_spec = packed["uq_spec"]
     assert labels["T0"] == "Cycle lanes"
     assert labels["T1"] == "Bike parking"
     assert not any("(unnamed" in str(v) for v in labels.values())
@@ -1193,7 +1191,7 @@ def test_propose_via_compute_stub_keeps_unnamed():
         seed=23,
         label_model="stub",
     )
-    labels = packed[5]
+    labels = packed["topic_labels"]
     assert any("(unnamed" in str(v) for v in labels.values())
 
 
@@ -1457,8 +1455,14 @@ def test_subject_grain_seed_fit_k1_rows_sum_to_one():
         force_refit=True,
         seed=0,
     )
-    R, uq_by_topic, uq_spec, keys, labels, parent, tree, focus = packed
-    R = np.asarray(R, float)
+    R = np.asarray(packed["responsibilities"], float)
+    uq_by_topic = packed["uq_by_topic"]
+    uq_spec = packed["uq_spec"]
+    keys = packed["topic_keys"]
+    labels = packed["topic_labels"]
+    parent = packed["topic_parent"]
+    tree = packed["topic_tree"]
+    focus = packed["focus_topic"]
     assert R.shape == (12, 1)
     assert np.allclose(R.sum(axis=1), 1.0)
     assert keys == ["T0"]
@@ -1480,7 +1484,10 @@ def test_subject_grain_seed_fit_skips_when_already_fit():
         topic_labels={"T0": "Privacy"},
         force_refit=False,
     )
-    R, _, _, keys, labels, _, _, focus = packed
+    R = packed["responsibilities"]
+    keys = packed["topic_keys"]
+    labels = packed["topic_labels"]
+    focus = packed["focus_topic"]
     assert R == existing_R
     assert keys == ["T0"]
     assert labels["T0"] == "Privacy"
@@ -1506,7 +1513,13 @@ def test_subject_grain_seed_fit_skip_generates_keys():
         force_refit=False,
         focus_topic="T0",
     )
-    _, uq_map, spec, keys, labels, parent, tree, focus = packed
+    uq_map = packed["uq_by_topic"]
+    spec = packed["uq_spec"]
+    keys = packed["topic_keys"]
+    labels = packed["topic_labels"]
+    parent = packed["topic_parent"]
+    tree = packed["topic_tree"]
+    focus = packed["focus_topic"]
     assert keys == ["T0"]
     assert labels["T0"] == "Topic 0"
     assert parent["T0"] is None
@@ -1543,7 +1556,10 @@ def test_subject_grain_seed_fit_profile_and_defaults(monkeypatch):
         force_refit=True,
         k=None,
     )
-    R, uq_map, spec, keys, *_ = packed
+    R = packed["responsibilities"]
+    uq_map = packed["uq_by_topic"]
+    spec = packed["uq_spec"]
+    keys = packed["topic_keys"]
     assert np.asarray(R).shape == (2, 1)
     assert keys == ["T0"]
     assert spec["sigma2"] == 0.2
@@ -1564,7 +1580,7 @@ def test_subject_grain_seed_fit_profile_and_defaults(monkeypatch):
         force_refit=True,
         k=1,
     )
-    assert packed[3] == ["T0"]
+    assert packed["topic_keys"] == ["T0"]
 
 
 def test_subject_grain_seed_fit_invalid_responsibilities_refits(monkeypatch):
@@ -1587,7 +1603,7 @@ def test_subject_grain_seed_fit_invalid_responsibilities_refits(monkeypatch):
         k=1,
         sigma2=0.05,
     )
-    assert packed[3] == ["T0"]
+    assert packed["topic_keys"] == ["T0"]
     packed = subject_grain_seed_fit(
         embeddings=[[1.0, 0.0], [0.0, 1.0]],
         responsibilities="not-an-array",
@@ -1595,8 +1611,8 @@ def test_subject_grain_seed_fit_invalid_responsibilities_refits(monkeypatch):
         k=1,
         sigma2=0.05,
     )
-    assert packed[3] == ["T0"]
-    assert packed[2] == {"ok": True}
+    assert packed["topic_keys"] == ["T0"]
+    assert packed["uq_spec"] == {"ok": True}
 
 
 def test_subject_grain_seed_fit_skip_uses_existing_tree():
@@ -1609,8 +1625,8 @@ def test_subject_grain_seed_fit_skip_uses_existing_tree():
         uq_spec="not-a-dict",
         force_refit=False,
     )
-    assert packed[6] == "kept-tree"
-    assert packed[2] == {"from": "map"}
+    assert packed["topic_tree"] == "kept-tree"
+    assert packed["uq_spec"] == {"from": "map"}
     empty_map = subject_grain_seed_fit(
         embeddings=[[1.0, 0.0]],
         responsibilities=[[1.0]],
@@ -1619,4 +1635,4 @@ def test_subject_grain_seed_fit_skip_uses_existing_tree():
         uq_spec=None,
         topic_tree="t",
     )
-    assert empty_map[2] == {}
+    assert empty_map["uq_spec"] == {}

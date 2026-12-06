@@ -55,7 +55,13 @@ def test_subject_vq_fit_codebook_shapes():
         vq_walk_frames=6,
         vq_walk_subspace=4,
     )
-    ids, cents, exemplars, mass, spec, m, inertia, n = out
+    ids = out["cluster_ids"]
+    cents = out["codebook_embeddings"]
+    exemplars = out["codebook_phrases"]
+    mass = out["vq_mass"]
+    spec = out["vq_spec"]
+    m = out["n_vq"]
+    n = out["vq_n_phrases"]
     assert n == 40
     assert m == 5
     assert len(ids) == 40
@@ -147,7 +153,7 @@ def test_grain_skip_requires_matching_row_count():
         kmeans_n_init=2,
         seed=0,
     )
-    R = np.asarray(out[0], float)
+    R = np.asarray(out["responsibilities"], float)
     assert R.shape[0] == 10
     assert R.shape[1] == 2
 
@@ -235,9 +241,9 @@ def test_subject_vq_fit_nan_n_vq_uses_default():
         vq_walk_subspace=None,
         vq_walk_linger=np.nan,
     )
-    assert out[5] == 12
-    assert len(out[0]) == 12
-    parsed = parse_figure_spec(out[4])
+    assert out["n_vq"] == 12
+    assert len(out["cluster_ids"]) == 12
+    parsed = parse_figure_spec(out["vq_spec"])
     assert parsed is not None
     assert parsed["frames"]
 
@@ -256,51 +262,51 @@ def test_subject_vq_fit_skip_accepts_dict_or_json_spec():
         vq_walk_frames=4,
         vq_walk_subspace=3,
     )
-    parsed = parse_figure_spec(first[4])
+    parsed = parse_figure_spec(first["vq_spec"])
     skipped_json = subject_vq_fit(
         X,
         phrases=phrases,
         n_vq="",
         force_refit=False,
-        cluster_ids=first[0],
-        codebook_embeddings=first[1],
-        codebook_phrases=first[2],
-        vq_mass=first[3],
-        vq_spec=first[4],
+        cluster_ids=first["cluster_ids"],
+        codebook_embeddings=first["codebook_embeddings"],
+        codebook_phrases=first["codebook_phrases"],
+        vq_mass=first["vq_mass"],
+        vq_spec=first["vq_spec"],
         vq_inertia=np.nan,
     )
-    assert skipped_json[0] == first[0]
-    assert skipped_json[4] == first[4]
+    assert skipped_json["cluster_ids"] == first["cluster_ids"]
+    assert skipped_json["vq_spec"] == first["vq_spec"]
     skipped_dict = subject_vq_fit(
         X,
         phrases=phrases,
         n_vq=3,
         force_refit=False,
-        cluster_ids=first[0],
-        codebook_embeddings=first[1],
-        codebook_phrases=first[2],
-        vq_mass=first[3],
+        cluster_ids=first["cluster_ids"],
+        codebook_embeddings=first["codebook_embeddings"],
+        codebook_phrases=first["codebook_phrases"],
+        vq_mass=first["vq_mass"],
         vq_spec=parsed,
         vq_inertia="",
     )
-    assert skipped_dict[0] == first[0]
-    assert parse_figure_spec(skipped_dict[4])["frames"]
+    assert skipped_dict["cluster_ids"] == first["cluster_ids"]
+    assert parse_figure_spec(skipped_dict["vq_spec"])["frames"]
     refit = subject_vq_fit(
         X,
         phrases=phrases,
         n_vq=3,
         force_refit=False,
-        cluster_ids=first[0],
-        codebook_embeddings=first[1],
-        codebook_phrases=first[2],
-        vq_mass=first[3],
+        cluster_ids=first["cluster_ids"],
+        codebook_embeddings=first["codebook_embeddings"],
+        codebook_phrases=first["codebook_phrases"],
+        vq_mass=first["vq_mass"],
         vq_spec="{not json",
         seed=0,
         kmeans_n_init=2,
         vq_walk_frames=4,
         vq_walk_subspace=3,
     )
-    assert parse_figure_spec(refit[4]) is not None
+    assert parse_figure_spec(refit["vq_spec"]) is not None
 
 
 def test_subject_vq_fit_guards_and_skip(monkeypatch):
@@ -325,15 +331,15 @@ def test_subject_vq_fit_guards_and_skip(monkeypatch):
         phrases="only",
         n_vq=4,
         force_refit=False,
-        cluster_ids=first[0],
-        codebook_embeddings=first[1],
-        codebook_phrases=first[2],
-        vq_mass=first[3],
-        vq_spec=first[4],
-        vq_inertia=first[6],
+        cluster_ids=first["cluster_ids"],
+        codebook_embeddings=first["codebook_embeddings"],
+        codebook_phrases=first["codebook_phrases"],
+        vq_mass=first["vq_mass"],
+        vq_spec=first["vq_spec"],
+        vq_inertia=first["vq_inertia"],
     )
-    assert skipped[0] == first[0]
-    assert skipped[4] is first[4]
+    assert skipped["cluster_ids"] == first["cluster_ids"]
+    assert skipped["vq_spec"] is first["vq_spec"]
 
     def _no_centres(embeddings, n_clusters, **_kwargs):
         n = np.asarray(embeddings).shape[0]
@@ -346,8 +352,8 @@ def test_subject_vq_fit_guards_and_skip(monkeypatch):
     rebuilt = subject_vq_fit(
         X, phrases=[f"p{i}" for i in range(16)], n_vq=3, force_refit=True
     )
-    assert rebuilt[2].count("—") == 2
-    np.testing.assert_allclose(rebuilt[3], [16.0, 0.0, 0.0])
+    assert rebuilt["codebook_phrases"].count("—") == 2
+    np.testing.assert_allclose(rebuilt["vq_mass"], [16.0, 0.0, 0.0])
 
 
 def test_vq_walk_returns_none_and_covers_edges():
@@ -423,7 +429,7 @@ def test_lens_weight_mass_on_kmeans_and_mppca():
         kmeans_n_init=2,
         seed=0,
     )
-    assert np.asarray(kmeans_out[0]).shape == (14, 2)
+    assert np.asarray(kmeans_out["responsibilities"]).shape == (14, 2)
     mppca_out = subject_grain_fit(
         X,
         phrases=[f"p{i}" for i in range(14)],
@@ -435,7 +441,7 @@ def test_lens_weight_mass_on_kmeans_and_mppca():
         em_accept=3,
         seed=0,
     )
-    R = np.asarray(mppca_out[0], float)
+    R = np.asarray(mppca_out["responsibilities"], float)
     np.testing.assert_allclose(R.sum(axis=1), 1.0, rtol=1e-5)
 
 

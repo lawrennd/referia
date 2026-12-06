@@ -105,7 +105,7 @@ def test_dispatch_mppca_stays_soft():
         seed=0,
         sigma2=0.2,
     )
-    R = np.asarray(out[0], float)
+    R = np.asarray(out["responsibilities"], float)
     assert R.shape == (24, 2)
     np.testing.assert_allclose(R.sum(axis=1), 1.0, rtol=1e-5)
     assert np.any((R > 0.05) & (R < 0.95))
@@ -123,10 +123,10 @@ def test_dispatch_kmeans_writes_one_hot_r():
         seed=0,
         kmeans_n_init=2,
     )
-    R = np.asarray(out[0], float)
+    R = np.asarray(out["responsibilities"], float)
     assert R.shape[1] == 3
     assert set(np.unique(np.round(R))) <= {0.0, 1.0}
-    spec = out[2]
+    spec = out["uq_spec"]
     assert spec and "data" in spec
     assert any("phrase" in (pt.get("customdata") or [{}])[0] for pt in spec["data"] if pt.get("customdata"))
 
@@ -183,7 +183,7 @@ def test_seed_fit_still_skips_when_r_present():
         responsibilities=R,
         force_refit=False,
     )
-    np.testing.assert_array_equal(out[0], R)
+    np.testing.assert_array_equal(out["responsibilities"], R)
 
 
 def test_one_hot_exemplars_cap_at_n_top():
@@ -215,10 +215,10 @@ def test_dispatch_agglomerative_includes_dendrogram():
         agglo_linkage="average",
         agglo_metric="cosine",
     )
-    R = np.asarray(out[0], float)
+    R = np.asarray(out["responsibilities"], float)
     assert R.shape == (12, 3)
     assert set(np.unique(np.round(R))) <= {0.0, 1.0}
-    figure_map = out[1]
+    figure_map = out["uq_by_topic"]
     assert "_dendrogram" in figure_map
     assert any(key.startswith("T") for key in figure_map)
 
@@ -232,7 +232,7 @@ def test_grain_fit_skips_when_r_present():
         force_refit=False,
         responsibilities=R,
     )
-    np.testing.assert_array_equal(out[0], R)
+    np.testing.assert_array_equal(out["responsibilities"], R)
 
 
 def test_subject_grain_reset_hard_and_soft():
@@ -242,13 +242,13 @@ def test_subject_grain_reset_hard_and_soft():
     kmeans_out = subject_grain_reset(
         X, phrases=phrases, cluster_method="kmeans", n_clusters=2
     )
-    assert np.asarray(kmeans_out[0]).shape[1] == 2
-    assert kmeans_out[-3] is None and kmeans_out[-2] is None
-    assert kmeans_out[-1] == ""
+    assert np.asarray(kmeans_out["responsibilities"]).shape[1] == 2
+    assert kmeans_out["pending_proposal"] is None and kmeans_out["split_undo"] is None
+    assert kmeans_out["selected"] == ""
     mppca_out = subject_grain_reset(
         X, phrases=phrases, cluster_method="mppca", k=99, n_clusters=8
     )
-    assert np.asarray(mppca_out[0]).shape[1] == 1
+    assert np.asarray(mppca_out["responsibilities"]).shape[1] == 1
 
 
 def test_require_soft_method_allows_mppca_only():
@@ -268,13 +268,16 @@ def test_pack_catalogue_defaults_and_unknown_focus():
         topic_labels="not-a-dict",
         focus_topic="missing",
     )
-    keys, labels, parent, _tree, focus = packed[3], packed[4], packed[5], packed[6], packed[7]
+    keys = packed["topic_keys"]
+    labels = packed["topic_labels"]
+    parent = packed["topic_parent"]
+    focus = packed["focus_topic"]
     assert keys == ["T0", "T1"]
     assert labels["T0"].startswith("Topic")
     assert parent["T0"] is None
     assert focus == "T0"
     empty = _pack_catalogue(np.zeros((2, 3)), R, None, figure_map={})
-    assert empty[2] == {}
+    assert empty["uq_spec"] == {}
 
 
 def test_hard_figure_map_without_dendrogram():

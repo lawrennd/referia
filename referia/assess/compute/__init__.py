@@ -873,32 +873,22 @@ class Compute(vongole.assess.compute.Compute):
         runs :meth:`_subject_grain_name_focus_topic` so Focus / Topics /
         the Plotly overlay show real titles immediately after Propose.
         """
-        packed = subject_grain_propose_split(
-            embeddings,
-            responsibilities,
-            phrases=phrases,
-            focus_topic=focus_topic,
-            sigma2=sigma2,
-            em_accept=em_accept,
-            mass_threshold=mass_threshold,
-            n_children=n_children,
-            topic_labels=topic_labels,
-            topic_parent=topic_parent,
-            seed=seed,
-            cluster_method=cluster_method,
+        packed = dict(
+            subject_grain_propose_split(
+                embeddings,
+                responsibilities,
+                phrases=phrases,
+                focus_topic=focus_topic,
+                sigma2=sigma2,
+                em_accept=em_accept,
+                mass_threshold=mass_threshold,
+                n_children=n_children,
+                topic_labels=topic_labels,
+                topic_parent=topic_parent,
+                seed=seed,
+                cluster_method=cluster_method,
+            )
         )
-        (
-            uq_spec,
-            uq_by_topic,
-            keys,
-            R_list,
-            focus,
-            labels,
-            parent,
-            tree,
-            pending,
-            undo,
-        ) = packed
         model = str(label_model or "stub").strip().lower()
         if model in ("", "stub", "none", "off"):
             log.info(
@@ -914,32 +904,31 @@ class Compute(vongole.assess.compute.Compute):
         labels, parent, tree, uq_spec, uq_by_topic, pending = (
             self._subject_grain_name_focus_topic(
                 phrases=phrases,
-                responsibilities=R_list,
-                focus_topic=focus,
-                topic_labels=labels,
-                topic_parent=parent,
-                topic_keys=keys,
+                responsibilities=packed["responsibilities"],
+                focus_topic=packed["focus_topic"],
+                topic_labels=packed["topic_labels"],
+                topic_parent=packed["topic_parent"],
+                topic_keys=packed["topic_keys"],
                 label_prompt=label_prompt,
                 label_model=label_model,
-                pending_proposal=pending,
-                uq_spec=uq_spec,
-                uq_by_topic=uq_by_topic,
+                pending_proposal=packed["pending_proposal"],
+                uq_spec=packed["uq_spec"],
+                uq_by_topic=packed["uq_by_topic"],
                 n_exemplars=n_exemplars,
                 temperature=temperature,
             )
         )
-        return (
-            uq_spec,
-            uq_by_topic,
-            keys,
-            R_list,
-            focus,
-            labels,
-            parent,
-            tree,
-            pending,
-            undo,
+        packed.update(
+            {
+                "uq_spec": uq_spec,
+                "uq_by_topic": uq_by_topic,
+                "topic_labels": labels,
+                "topic_parent": parent,
+                "topic_tree": tree,
+                "pending_proposal": pending,
+            }
         )
+        return packed
 
     def _subject_grain_ensure_seed_names(
         self,

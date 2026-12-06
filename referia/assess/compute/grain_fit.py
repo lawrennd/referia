@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
 
 import numpy as np
 
@@ -78,7 +78,7 @@ def _pack_catalogue(
     topic_labels: Any = None,
     topic_parent: Any = None,
     focus_topic: Any = None,
-) -> tuple:
+) -> dict[str, Any]:
     keys = topic_keys(R.shape[1])
     labels = (
         dict(topic_labels)
@@ -95,16 +95,16 @@ def _pack_catalogue(
         keys, labels, parent, focus, responsibilities=R
     )
     spec = figure_map.get(focus) or next(iter(figure_map.values()), {})
-    return (
-        R.tolist(),
-        figure_map,
-        spec,
-        keys,
-        labels,
-        parent,
-        tree,
-        focus,
-    )
+    return {
+        "responsibilities": R.tolist(),
+        "uq_by_topic": figure_map,
+        "uq_spec": spec,
+        "topic_keys": keys,
+        "topic_labels": labels,
+        "topic_parent": parent,
+        "topic_tree": tree,
+        "focus_topic": focus,
+    }
 
 
 def _hard_figure_map(
@@ -269,7 +269,7 @@ def subject_grain_reset(
     cluster_method: str = "mppca",
     n_clusters: int = 8,
     **kwargs,
-):
+) -> Mapping[str, Any]:
     """Refit: MPPCA returns to k=1; hard methods refit current ``n_clusters``."""
     method = str(cluster_method or "mppca").strip().lower()
     extra = dict(kwargs)
@@ -279,15 +279,19 @@ def subject_grain_reset(
         k_use = 1
     else:
         k_use = int(n_clusters) if n_clusters is not None else 8
-    out = subject_grain_fit(
-        embeddings,
-        phrases=phrases,
-        cluster_method=method,
-        n_clusters=k_use,
-        k=k_use,
-        force_refit=True,
-        **extra,
+    out = dict(
+        subject_grain_fit(
+            embeddings,
+            phrases=phrases,
+            cluster_method=method,
+            n_clusters=k_use,
+            k=k_use,
+            force_refit=True,
+            **extra,
+        )
     )
     pending, undo = _empty_pending()
-    selected = ""
-    return (*out, pending, undo, selected)
+    out["pending_proposal"] = pending
+    out["split_undo"] = undo
+    out["selected"] = ""
+    return out

@@ -267,20 +267,25 @@ def embed_phrases(
 
 def _write_yaml(phrases: list[str], X: np.ndarray, *, title: str, source: str) -> None:
     INFO.mkdir(parents=True, exist_ok=True)
-    # CIP-0015 seed fit replaces the Assess half of this bake.
-    R, uq_by_topic, uq_spec, keys, topic_labels, topic_parent, topic_tree, focus0 = (
-        subject_grain_seed_fit(
-            embeddings=X.tolist(),
-            phrases=phrases,
-            sigma2=0.05,
-            sigma2_mode="fixed",
-            em_accept=50,
-            k=1,
-            force_refit=True,
-            seed=7,
-        )
+    # CIP-0015 / CIP-0005 seed fit — Mapping returns (named multi-output).
+    seeded = subject_grain_seed_fit(
+        embeddings=X.tolist(),
+        phrases=phrases,
+        sigma2=0.05,
+        sigma2_mode="fixed",
+        em_accept=50,
+        k=1,
+        force_refit=True,
+        seed=7,
     )
-    R = np.asarray(R, float)
+    R = np.asarray(seeded["responsibilities"], float)
+    uq_by_topic = seeded["uq_by_topic"]
+    uq_spec = seeded["uq_spec"]
+    keys = seeded["topic_keys"]
+    topic_labels = seeded["topic_labels"]
+    topic_parent = seeded["topic_parent"]
+    topic_tree = seeded["topic_tree"]
+    focus0 = seeded["focus_topic"]
     sigma2 = 0.05
     records = [
         {
