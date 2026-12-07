@@ -61,7 +61,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0026](./cip0026.md): Refresh referia examples around `referia serve` and numeric compute (Implemented; REQ-0008 / REQ-0004 / REQ-0006)
 - [CIP-0027](./cip0027.md): Migrate developer packaging from Poetry to uv (Implemented; parallel to lynguine CIP-001B; REQ-000A)
 - [CIP-0028](./cip0028.md): Re-express bound YAML compute; make restricted the sole profile (Closed; REQ-001B; lynguine CIP-001E / vongole CIP-0002)
-- [CIP-0029](./cip0029.md): CIP-0021 Phase 3 — inherit lynguine.Compute; compose vongole by registry (In Progress)
+- [CIP-0029](./cip0029.md): CIP-0021 Phase 3 — inherit lynguine.Compute; compose vongole by registry (Closed)
 
 ## Creating a Good CIP
 
