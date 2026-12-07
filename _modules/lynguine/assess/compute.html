@@ -92,6 +92,8 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
@@ -102,7 +104,9 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.resolve_arg_types"><code class="docutils literal notranslate"><span class="pre">Compute.resolve_arg_types()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_all"><code class="docutils literal notranslate"><span class="pre">Compute.run_all()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_pipeline"><code class="docutils literal notranslate"><span class="pre">Compute.run_pipeline()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger"><code class="docutils literal notranslate"><span class="pre">Compute.setup_logger()</span></code></a></li>
 </ul>
 </li>
@@ -849,6 +853,13 @@
   <h1>Source code for lynguine.assess.compute</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">is_dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">liquid</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">lq</span>
 
@@ -873,7 +884,315 @@
 <span class="p">)</span>
 
 <span class="n">cntxt</span> <span class="o">=</span> <span class="n">Context</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"lynguine"</span><span class="p">)</span>
-           
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_on_error_mode</span><span class="p">(</span><span class="n">compute</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How ``run`` treats a failure of this compute entry.</span>
+
+<span class="sd">    ``raise`` (the default) aborts the rest of the list. ``empty`` logs the</span>
+<span class="sd">    exception, records a notice with the function name only, stores an empty</span>
+<span class="sd">    mapping, and continues. The notice is for the caller; it does not include</span>
+<span class="sd">    the exception text.</span>
+<span class="sd">    """</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"on_error"</span><span class="p">,</span> <span class="s2">"raise"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mode</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"raise"</span>
+    <span class="n">mode</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"raise"</span><span class="p">,</span> <span class="s2">"empty"</span><span class="p">}:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"on_error must be 'raise' or 'empty', got </span><span class="si">{</span><span class="n">mode</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">mode</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_mapping_from_multi_return</span><span class="p">(</span><span class="n">new_vals</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a name→value mapping for named multi-output, or ``None``.</span>
+
+<span class="sd">    Accepts plain ``Mapping``, dataclasses, and ``namedtuple``-style</span>
+<span class="sd">    ``_asdict()`` objects. Extra keys are the caller's concern (ignored later).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">new_vals</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">new_vals</span>
+    <span class="k">if</span> <span class="n">is_dataclass</span><span class="p">(</span><span class="n">new_vals</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">new_vals</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="n">new_vals</span><span class="p">)</span>
+    <span class="n">asdict_fn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">new_vals</span><span class="p">,</span> <span class="s2">"_asdict"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">asdict_fn</span><span class="p">):</span>
+        <span class="n">mapped</span> <span class="o">=</span> <span class="n">asdict_fn</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mapped</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">mapped</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unpack_multi_output</span><span class="p">(</span><span class="n">fname</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">columns</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">new_vals</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Order multi-field returns for writeback (CIP-001F Capability 1).</span>
+
+<span class="sd">    * Mapping / dataclass / namedtuple → assign by **name**; missing</span>
+<span class="sd">      configured names (except ``_``) error; extra keys ignored.</span>
+<span class="sd">    * tuple / list → positional zip (legacy behaviour).</span>
+<span class="sd">    """</span>
+    <span class="n">mapped</span> <span class="o">=</span> <span class="n">_mapping_from_multi_return</span><span class="p">(</span><span class="n">new_vals</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mapped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">columns</span> <span class="k">if</span> <span class="n">c</span> <span class="o">!=</span> <span class="s2">"_"</span> <span class="ow">and</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mapped</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+            <span class="n">provided</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">mapped</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'Multiple columns provided for return values of "</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="s1">" '</span>
+                <span class="sa">f</span><span class="s2">"but Mapping/dataclass return is missing field(s) "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">missing</span><span class="si">!r}</span><span class="s2"> (provided keys: </span><span class="si">{</span><span class="n">provided</span><span class="si">}</span><span class="s2">)."</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">mapped</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">if</span> <span class="n">c</span> <span class="o">!=</span> <span class="s2">"_"</span> <span class="k">else</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">]</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">new_vals</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">new_vals</span><span class="p">)</span>
+
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s1">'Multiple columns provided for return values of "</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="s1">" but '</span>
+        <span class="sa">f</span><span class="s2">"return value is neither a Mapping/dataclass/namedtuple nor a "</span>
+        <span class="sa">f</span><span class="s2">"tuple/list (got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">new_vals</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)."</span>
+    <span class="p">)</span>
+
+
+<span class="n">_BOOL_TRUE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"1"</span><span class="p">,</span> <span class="s2">"true"</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">,</span> <span class="s2">"on"</span><span class="p">})</span>
+<span class="n">_BOOL_FALSE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"0"</span><span class="p">,</span> <span class="s2">"false"</span><span class="p">,</span> <span class="s2">"no"</span><span class="p">,</span> <span class="s2">"off"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_missing_for_coercion</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``None`` / scalar NA pass through coercion unchanged (store empties)."""</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">isna</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_coerce_compute_arg</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">type_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Coerce one resolved compute argument (CIP-001F Capability 3).</span>
+
+<span class="sd">    Missing values (``None`` / scalar NA) are returned unchanged. Already-correct</span>
+<span class="sd">    types pass through. Empty strings and unparseable values raise ``ValueError``.</span>
+<span class="sd">    ``mapping`` / ``sequence`` require already-structured values (no JSON parse).</span>
+<span class="sd">    """</span>
+    <span class="n">declared</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">type_name</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">_is_missing_for_coercion</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">value</span>
+
+    <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"int"</span><span class="p">,</span> <span class="s2">"integer"</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to int from non-integral "</span>
+                    <span class="sa">f</span><span class="s2">"float </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to int from empty string."</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to int from </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+                    <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="ow">or</span> <span class="n">f</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to int from </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+                    <span class="p">)</span>
+                <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to int from type "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"float"</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">)):</span>
+            <span class="n">f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to float from non-finite </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="n">f</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to float from empty string."</span>
+                <span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to float from </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to float from non-finite </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="n">f</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to float from type "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"bool"</span><span class="p">,</span> <span class="s2">"boolean"</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">value</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">_BOOL_TRUE</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="k">if</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">_BOOL_FALSE</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to bool from empty string."</span>
+                <span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to bool from </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to bool from type "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"str"</span><span class="p">,</span> <span class="s2">"string"</span><span class="p">}:</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"matrix"</span><span class="p">,</span> <span class="s2">"array"</span><span class="p">}:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Cannot coerce argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> to </span><span class="si">{</span><span class="n">declared</span><span class="si">}</span><span class="s2"> from "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+
+    <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"mapping"</span><span class="p">,</span> <span class="s2">"dict"</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">value</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> declared as mapping must already be a Mapping "</span>
+            <span class="sa">f</span><span class="s2">"(got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">); JSON string parsing is not enabled."</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"sequence"</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"tuple"</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> declared as sequence must already be a "</span>
+                <span class="sa">f</span><span class="s2">"list/tuple (got str/bytes); refusing to treat text as a sequence."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">value</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> declared as sequence must already be a Sequence "</span>
+            <span class="sa">f</span><span class="s2">"(got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">); JSON string parsing is not enabled."</span>
+        <span class="p">)</span>
+
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Unknown arg type </span><span class="si">{</span><span class="n">type_name</span><span class="si">!r}</span><span class="s2"> for compute argument </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">."</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_merge_arg_types</span><span class="p">(</span>
+    <span class="n">hook_types</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">yaml_types</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Combine hook types with YAML ``arg_types`` (YAML keys win)."""</span>
+    <span class="n">merged</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">hook_types</span><span class="p">:</span>
+        <span class="n">merged</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">hook_types</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
+    <span class="k">if</span> <span class="n">yaml_types</span><span class="p">:</span>
+        <span class="n">merged</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">yaml_types</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
+    <span class="k">return</span> <span class="n">merged</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_coerce_compute_kwargs</span><span class="p">(</span>
+    <span class="n">kwargs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">type_map</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return a copy of ``kwargs`` with declared names coerced."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">type_map</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">declared</span> <span class="ow">in</span> <span class="n">type_map</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">_coerce_compute_arg</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">out</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">declared</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_memo_inputs_enabled</span><span class="p">(</span><span class="n">compute</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether this entry opts into CIP-001F input-hash memoisation."""</span>
+    <span class="k">if</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"skip_if_inputs_unchanged"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">memo</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"memo"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">memo</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="n">memo</span> <span class="o">==</span> <span class="s2">"inputs"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">memo</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">memo</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"inputs"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_memo_index_key</span><span class="p">(</span><span class="n">index</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Stable memo dict key for a focused index value."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">index</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="nb">hash</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">index</span>
+    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_jsonable_for_memo</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Convert a resolved kwarg into a JSON-stable form for hashing."""</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"__nonfinite__"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)}</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">)):</span>
+        <span class="n">item</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"__nonfinite__"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">)}</span>
+        <span class="k">return</span> <span class="n">item</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"__ndarray__"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"dtype"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
+            <span class="s2">"shape"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span>
+            <span class="s2">"data"</span><span class="p">:</span> <span class="n">value</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span>
+        <span class="p">}</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">_jsonable_for_memo</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kv</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">kv</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+        <span class="p">}</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">_jsonable_for_memo</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">_is_missing_for_coercion</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"__repr__"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="s2">"__type__"</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_input_memo_digest</span><span class="p">(</span><span class="n">fname</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""SHA-256 digest of function identity + resolved/coerced kwargs."""</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"function"</span><span class="p">:</span> <span class="n">fname</span><span class="p">,</span>
+        <span class="s2">"args"</span><span class="p">:</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">_jsonable_for_memo</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="n">k</span><span class="p">])</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">)},</span>
+    <span class="p">}</span>
+    <span class="n">blob</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">blob</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
 
 <span class="k">class</span><span class="w"> </span><span class="nc">Compute</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""</span>
@@ -893,16 +1212,53 @@
 <span class="sd">        logger: Logger instance for logging messages.</span>
 <span class="sd">    """</span>
     
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">load_seed_components</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">minimum_evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"L1"</span><span class="p">,</span>
+    <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the compute object.</span>
 
 <span class="sd">        Creates a new Compute object with the specified interface, setting up</span>
 <span class="sd">        computation operations, liquid environment, and logger.</span>
 
+<span class="sd">        CIP-0021: ``compute_profile`` ``restricted`` / ``unrestricted`` composes</span>
+<span class="sd">        the vongole registry onto this engine (no ``vongole.Compute`` subclass</span>
+<span class="sd">        required). ``access`` keeps lynguine access names only.</span>
+
 <span class="sd">        :param interface: The interface to be used for computation operations.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
+<span class="sd">        :param compute_profile: Optional override; else read from interface.</span>
+<span class="sd">        :param load_seed_components: Load vongole seeds when composing registry.</span>
+<span class="sd">        :param minimum_evidence: Minimum vongole evidence level for admissions.</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span>
+            <span class="n">PROFILE_UNRESTRICTED</span><span class="p">,</span>
+            <span class="n">VALID_PROFILES</span><span class="p">,</span>
+            <span class="n">profile_from_interface</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">profile</span> <span class="o">=</span> <span class="n">profile_from_interface</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">profile</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VALID_PROFILES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Unknown compute_profile </span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">; "</span>
+                <span class="sa">f</span><span class="s2">"expected one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">VALID_PROFILES</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_compute_profile</span> <span class="o">=</span> <span class="n">profile</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_minimum_evidence</span> <span class="o">=</span> <span class="n">minimum_evidence</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_compose_registry</span> <span class="o">=</span> <span class="n">profile</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span>
+            <span class="n">PROFILE_UNRESTRICTED</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compose_registry</span> <span class="ow">and</span> <span class="n">load_seed_components</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.seeds</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_seeds</span>
+
+            <span class="n">load_seeds</span><span class="p">()</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_computes</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">comptype</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"precompute"</span><span class="p">,</span> <span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"postcompute"</span><span class="p">]:</span>
@@ -916,8 +1272,45 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">_computes</span><span class="p">[</span><span class="n">comptype</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">load_liquid</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">add_liquid_filters</span><span class="p">()</span>
+        <span class="c1"># Filled by the most recent ``run`` when an entry uses ``on_error: empty``.</span>
+        <span class="c1"># Each item is ``{"function": name, "index": index}`` — no exception text.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">on_error_notices</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="c1"># Session-local input-hash memo (CIP-001F): keyed by</span>
+        <span class="c1"># ``(index, function_name, field_tuple)`` → digest string.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">setup_logger</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_publish_access_namespace</span><span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_profile</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Active compute profile (``access`` / ``restricted`` / ``unrestricted``)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_profile</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_publish_access_namespace</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Refresh vongole's access namespace (CIP-0021).</span>
+
+<span class="sd">        Best-effort if an older vongole without ``set_access_namespace`` is</span>
+<span class="sd">        installed.</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_access_namespace</span>
+        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">entry</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_access_compute_functions_list</span><span class="p">()</span>
+        <span class="p">]</span>
+        <span class="n">set_access_namespace</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_restricted_lookup_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_registry</span>
+
+        <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Function </span><span class="si">{</span><span class="n">function</span><span class="si">!r}</span><span class="s2"> is not available under "</span>
+            <span class="sa">f</span><span class="s2">"compute_profile=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_compute_profile</span><span class="si">!r}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"(lynguine access ∪ vongole-admitted only; "</span>
+            <span class="sa">f</span><span class="s2">"registry_size=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">get_registry</span><span class="p">())</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
 
 <div class="viewcode-block" id="Compute.setup_logger">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger">[docs]</a>
@@ -973,6 +1366,25 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_computes</span><span class="p">[</span><span class="s2">"postcompute"</span><span class="p">]</span>
     
         
+<div class="viewcode-block" id="Compute.resolve_arg_types">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.resolve_arg_types">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">resolve_arg_types</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fname</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return declared argument types for ``fname``, or ``None``.</span>
+
+<span class="sd">        When composing the vongole registry (CIP-0021), read ``Spec.inputs``</span>
+<span class="sd">        for admitted names. Otherwise return ``None`` so no coercion runs</span>
+<span class="sd">        unless the YAML entry supplies ``arg_types`` (CIP-001F Capability 3).</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compose_registry"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_registry</span>
+
+        <span class="n">entry</span> <span class="o">=</span> <span class="n">get_registry</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fname</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">inputs</span><span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="Compute.prep">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.prep">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">prep</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">settings</span> <span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span> <span class="ow">or</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
@@ -1001,7 +1413,9 @@
         <span class="k">return</span> <span class="n">compute_prep</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">gca_</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">field</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">{},</span> <span class="n">row_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">view_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">function_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">subseries_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">column_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">mode</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">separator</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<div class="viewcode-block" id="Compute.gca_">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.gca_">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">gca_</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">field</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">{},</span> <span class="n">row_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">view_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">function_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">subseries_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">column_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">mode</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">separator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">on_error</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">arg_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">skip_if_inputs_unchanged</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">memo</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Args generator for compute functions.</span>
 
@@ -1023,6 +1437,12 @@
 <span class="sd">        :type subseries_args: dict</span>
 <span class="sd">        :param column_args: The column arguments to be used.</span>
 <span class="sd">        :type column_args: dict</span>
+<span class="sd">        :param mode: Write mode for the compute entry (accepted and ignored here).</span>
+<span class="sd">        :param separator: Append/prepend separator (accepted and ignored here).</span>
+<span class="sd">        :param on_error: Per-entry error mode (accepted and ignored here; handled in ``run``).</span>
+<span class="sd">        :param arg_types: Optional name→type map; overrides ``resolve_arg_types``.</span>
+<span class="sd">        :param skip_if_inputs_unchanged: Reserved for CIP-001F memo (ignored here).</span>
+<span class="sd">        :param memo: Reserved synonym for input memo (ignored here).</span>
 <span class="sd">        :return: The arguments to be used.</span>
 <span class="sd">        :rtype: dict</span>
 <span class="sd">        """</span>
@@ -1033,9 +1453,19 @@
                 <span class="n">found_function</span> <span class="o">=</span> <span class="kc">True</span>
                 <span class="k">break</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">found_function</span><span class="p">:</span>
-            <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Function </span><span class="se">\"</span><span class="si">{</span><span class="n">function</span><span class="si">}</span><span class="se">\"</span><span class="s2"> not found in list_functions."</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span> <span class="n">missing_component_hint</span>
+
+            <span class="n">errmsg</span> <span class="o">=</span> <span class="n">missing_component_hint</span><span class="p">(</span><span class="n">function</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+            <span class="n">exc</span> <span class="o">=</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_restricted_lookup_error</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="k">raise</span> <span class="n">exc</span>
+        <span class="k">if</span> <span class="n">arg_types</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arg_types</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"arg_types must be a mapping of argument name to type string, "</span>
+                <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">arg_types</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"subseries_args"</span> <span class="p">:</span> <span class="n">subseries_args</span><span class="p">,</span>
             <span class="s2">"column_args"</span> <span class="p">:</span> <span class="n">column_args</span><span class="p">,</span>
@@ -1044,9 +1474,13 @@
             <span class="s2">"function_args"</span> <span class="p">:</span> <span class="n">function_args</span><span class="p">,</span>
             <span class="s2">"args"</span> <span class="p">:</span> <span class="n">args</span><span class="p">,</span>
             <span class="s2">"default_args"</span> <span class="p">:</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"default_args"</span><span class="p">],</span>
-        <span class="p">}</span>
+            <span class="s2">"arg_types"</span> <span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">arg_types</span><span class="p">)</span> <span class="k">if</span> <span class="n">arg_types</span> <span class="k">else</span> <span class="p">{},</span>
+        <span class="p">}</span></div>
 
 
+
+<div class="viewcode-block" id="Compute.gcf_">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.gcf_">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">gcf_</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Function generator for compute functions.</span>
@@ -1065,59 +1499,34 @@
 <span class="sd">        """</span>
         <span class="n">list_function</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span> <span class="k">if</span> <span class="n">f</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="n">function</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">list_function</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Function </span><span class="se">\"</span><span class="si">{</span><span class="n">function</span><span class="si">}</span><span class="se">\"</span><span class="s2"> not found in list_functions."</span><span class="p">)</span>
-        
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span> <span class="n">missing_component_hint</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">compute_function</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">{},</span> <span class="n">subseries_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">column_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">row_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">view_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">function_args</span> <span class="o">=</span> <span class="p">{},</span> <span class="n">default_args</span><span class="o">=</span><span class="p">{}):</span>
-<span class="w">            </span><span class="sd">"""</span>
-<span class="sd">            Compute a function using arguments found in subseries, columns, or the same row.</span>
-<span class="sd">            </span>
-<span class="sd">            This function applies the computation with arguments that can come from</span>
-<span class="sd">            different sources in the data frame:</span>
-<span class="sd">            - subseries: Values from a sub-series specified by a column and value</span>
-<span class="sd">            - columns: Values from entire columns</span>
-<span class="sd">            - rows: Values from the current row</span>
-<span class="sd">            - direct args: Values provided directly in the args dictionary</span>
-<span class="sd">            - function args: Values produced by other compute functions</span>
-<span class="sd">            </span>
-<span class="sd">            :param data: The data frame to operate on.</span>
-<span class="sd">            :type data: lynguine.assess.data.CustomDataFrame</span>
-<span class="sd">            :param args: Direct arguments to be used in the function, defaults to {}.</span>
-<span class="sd">            :type args: dict, optional</span>
-<span class="sd">            :param subseries_args: Arguments to extract from subseries, defaults to {}.</span>
-<span class="sd">            :type subseries_args: dict, optional</span>
-<span class="sd">            :param column_args: Arguments to extract from columns, defaults to {}.</span>
-<span class="sd">            :type column_args: dict, optional</span>
-<span class="sd">            :param row_args: Arguments to extract from the current row, defaults to {}.</span>
-<span class="sd">            :type row_args: dict, optional</span>
-<span class="sd">            :param view_args: Arguments for view operations, defaults to {}.</span>
-<span class="sd">            :type view_args: dict, optional</span>
-<span class="sd">            :param function_args: Arguments that are themselves functions, defaults to {}.</span>
-<span class="sd">            :type function_args: dict, optional</span>
-<span class="sd">            :param default_args: Default arguments for the function, defaults to {}.</span>
-<span class="sd">            :type default_args: dict, optional</span>
-<span class="sd">            :return: The result of the computation.</span>
-<span class="sd">            :rtype: Any</span>
-<span class="sd">            """</span>
+            <span class="n">exc</span> <span class="o">=</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">missing_component_hint</span><span class="p">(</span><span class="n">function</span><span class="p">))</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_restricted_lookup_error</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+            <span class="k">raise</span> <span class="n">exc</span>
 
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">resolve_kwargs</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">{},</span> <span class="n">subseries_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">column_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">row_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">view_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">function_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">default_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">arg_types</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">"""Resolve and coerce kwargs without calling the underlying function."""</span>
             <span class="n">kwargs</span> <span class="o">=</span> <span class="n">default_args</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
             <span class="n">kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">args</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">function_args</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gcf_</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">column_args</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                <span class="k">if</span> <span class="n">otherdf</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">orig_col</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
-                    <span class="n">data</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+                <span class="n">orig_col</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
+                <span class="n">data</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No key </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> already column_args found in kwargs."</span><span class="p">)</span>
                 <span class="n">kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_column_values</span><span class="p">()</span>
-                <span class="n">data</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">orig_col</span><span class="p">)</span>
-                
+                <span class="k">if</span> <span class="n">orig_col</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">data</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">orig_col</span><span class="p">)</span>
+
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">subseries_args</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">orig_col</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
                 <span class="n">data</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No key </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> from subseries_args already found in kwargs."</span><span class="p">)</span>   
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No key </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> from subseries_args already found in kwargs."</span><span class="p">)</span>
                 <span class="n">kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_subseries_values</span><span class="p">()</span>
                 <span class="n">data</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">orig_col</span><span class="p">)</span>
 
@@ -1126,7 +1535,7 @@
                 <span class="n">orig_col</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
                 <span class="n">kwargs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">view_to_value</span><span class="p">(</span><span class="n">view</span><span class="p">)</span>
                 <span class="n">data</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">orig_col</span><span class="p">)</span>
-                
+
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">row_args</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No key </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> from row_args already found in kwargs."</span><span class="p">)</span>
@@ -1158,6 +1567,59 @@
                         <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Invalid column name '</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">' in row_args for key '</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">'. Available columns: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span><span class="si">}</span><span class="s2">. If '</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">' is meant to be a parameter value, it should not be in row_args."</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+            <span class="n">type_map</span> <span class="o">=</span> <span class="n">_merge_arg_types</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">resolve_arg_types</span><span class="p">(</span><span class="n">list_function</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]),</span>
+                <span class="n">arg_types</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">type_map</span><span class="p">:</span>
+                <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_coerce_compute_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">type_map</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">kwargs</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">compute_function</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">{},</span> <span class="n">subseries_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">column_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">row_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">view_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">function_args</span> <span class="o">=</span> <span class="p">{},</span> <span class="n">default_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">arg_types</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">"""</span>
+<span class="sd">            Compute a function using arguments found in subseries, columns, or the same row.</span>
+<span class="sd">            </span>
+<span class="sd">            This function applies the computation with arguments that can come from</span>
+<span class="sd">            different sources in the data frame:</span>
+<span class="sd">            - subseries: Values from a sub-series specified by a column and value</span>
+<span class="sd">            - columns: Values from entire columns</span>
+<span class="sd">            - rows: Values from the current row</span>
+<span class="sd">            - direct args: Values provided directly in the args dictionary</span>
+<span class="sd">            - function args: Values produced by other compute functions</span>
+<span class="sd">            </span>
+<span class="sd">            :param data: The data frame to operate on.</span>
+<span class="sd">            :type data: lynguine.assess.data.CustomDataFrame</span>
+<span class="sd">            :param args: Direct arguments to be used in the function, defaults to {}.</span>
+<span class="sd">            :type args: dict, optional</span>
+<span class="sd">            :param subseries_args: Arguments to extract from subseries, defaults to {}.</span>
+<span class="sd">            :type subseries_args: dict, optional</span>
+<span class="sd">            :param column_args: Arguments to extract from columns, defaults to {}.</span>
+<span class="sd">            :type column_args: dict, optional</span>
+<span class="sd">            :param row_args: Arguments to extract from the current row, defaults to {}.</span>
+<span class="sd">            :type row_args: dict, optional</span>
+<span class="sd">            :param view_args: Arguments for view operations, defaults to {}.</span>
+<span class="sd">            :type view_args: dict, optional</span>
+<span class="sd">            :param function_args: Arguments that are themselves functions, defaults to {}.</span>
+<span class="sd">            :type function_args: dict, optional</span>
+<span class="sd">            :param default_args: Default arguments for the function, defaults to {}.</span>
+<span class="sd">            :type default_args: dict, optional</span>
+<span class="sd">            :param arg_types: YAML type map; overrides ``resolve_arg_types`` (CIP-001F).</span>
+<span class="sd">            :type arg_types: dict, optional</span>
+<span class="sd">            :return: The result of the computation.</span>
+<span class="sd">            :rtype: Any</span>
+<span class="sd">            """</span>
+
+            <span class="n">kwargs</span> <span class="o">=</span> <span class="n">resolve_kwargs</span><span class="p">(</span>
+                <span class="n">data</span><span class="p">,</span>
+                <span class="n">args</span><span class="o">=</span><span class="n">args</span><span class="p">,</span>
+                <span class="n">subseries_args</span><span class="o">=</span><span class="n">subseries_args</span><span class="p">,</span>
+                <span class="n">column_args</span><span class="o">=</span><span class="n">column_args</span><span class="p">,</span>
+                <span class="n">row_args</span><span class="o">=</span><span class="n">row_args</span><span class="p">,</span>
+                <span class="n">view_args</span><span class="o">=</span><span class="n">view_args</span><span class="p">,</span>
+                <span class="n">function_args</span><span class="o">=</span><span class="n">function_args</span><span class="p">,</span>
+                <span class="n">default_args</span><span class="o">=</span><span class="n">default_args</span><span class="p">,</span>
+                <span class="n">arg_types</span><span class="o">=</span><span class="n">arg_types</span><span class="p">,</span>
+            <span class="p">)</span>
             <span class="c1"># kwargs.update(remove_nan(data.mapping(args)))</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The keyword arguments for the compute function are </span><span class="si">{</span><span class="n">kwargs</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
             <span class="k">if</span> <span class="s2">"context"</span> <span class="ow">in</span> <span class="n">list_function</span> <span class="ow">and</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"context"</span><span class="p">]:</span><span class="c1"># if the compute context is required</span>
@@ -1167,42 +1629,72 @@
         <span class="n">compute_function</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
         <span class="k">if</span> <span class="s2">"docstr"</span> <span class="ow">in</span> <span class="n">list_function</span><span class="p">:</span>
             <span class="n">compute_function</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"docstr"</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">compute_function</span>
+        <span class="n">compute_function</span><span class="o">.</span><span class="n">resolve_kwargs</span> <span class="o">=</span> <span class="n">resolve_kwargs</span>
+        <span class="k">return</span> <span class="n">compute_function</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Run the compute operations on the data.</span>
-<span class="sd">        </span>
-<span class="sd">        This method executes the compute operations specified in the interface on the data.</span>
-<span class="sd">        First it runs any precompute operations, then the main compute operations,</span>
-<span class="sd">        and finally any postcompute operations.</span>
-<span class="sd">        </span>
+<span class="sd">        Run a **single** compute-phase list on the focused index.</span>
+
+<span class="sd">        Pass exactly one of ``precompute``, ``compute``, or ``postcompute`` in</span>
+<span class="sd">        ``interface``. Stored ``_computes`` lists are ignored here — use</span>
+<span class="sd">        ``run_pipeline`` (or ``run_all(..., pre=, post=)``) for three-phase</span>
+<span class="sd">        dispatch (CIP-0011). Review UI hooks should pass their list under the</span>
+<span class="sd">        matching phase key (``precompute`` / ``postcompute``), not rename into</span>
+<span class="sd">        ``compute``.</span>
+
 <span class="sd">        For each compute operation, it:</span>
 <span class="sd">        1. Prepares the operation with the settings and data</span>
 <span class="sd">        2. Gets the current value for the target field</span>
 <span class="sd">        3. Determines whether to compute (based on refresh flag and existing value)</span>
 <span class="sd">        4. Computes the new value and sets it in the data frame</span>
-<span class="sd">        </span>
+
 <span class="sd">        :param data: The data to be processed.</span>
 <span class="sd">        :type data: lynguine.assess.data.CustomDataFrame</span>
-<span class="sd">        :param interface: The interface defining the compute operations.</span>
+<span class="sd">        :param interface: Mapping with exactly one phase list key.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
 <span class="sd">        :return: None</span>
-<span class="sd">        :raises ValueError: If a compute operation is missing required fields.</span>
+<span class="sd">        :raises ValueError: If a compute operation is missing required fields,</span>
+<span class="sd">            or if more than one phase key is present.</span>
 <span class="sd">        """</span>
 
-        <span class="k">if</span> <span class="s2">"compute"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
-            <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Interface does not contain a compute section."</span>
+        <span class="n">phase_keys</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">key</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"precompute"</span><span class="p">,</span> <span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"postcompute"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">interface</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">phase_keys</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Compute.run accepts exactly one phase key "</span>
+                <span class="sa">f</span><span class="s2">"(precompute/compute/postcompute); got </span><span class="si">{</span><span class="n">phase_keys</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">phase_keys</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">"Interface does not contain a compute phase section "</span>
+                <span class="s2">"(precompute, compute, or postcompute)."</span>
+            <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
             <span class="k">return</span>
 
-        <span class="n">computes</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"compute"</span><span class="p">]</span>
+        <span class="n">computes</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="n">phase_keys</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">computes</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
             <span class="n">computes</span> <span class="o">=</span> <span class="p">[</span><span class="n">computes</span><span class="p">]</span>
 
         <span class="n">index</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span>
-        
+        <span class="bp">self</span><span class="o">.</span><span class="n">on_error_notices</span> <span class="o">=</span> <span class="p">[]</span>
+
         <span class="k">for</span> <span class="n">compute</span> <span class="ow">in</span> <span class="n">computes</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"function"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">:</span>
+                <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Compute entry has no function associated with it."</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+            <span class="n">on_error</span> <span class="o">=</span> <span class="n">_on_error_mode</span><span class="p">(</span><span class="n">compute</span><span class="p">)</span>
+            <span class="n">memo_on</span> <span class="o">=</span> <span class="n">_memo_inputs_enabled</span><span class="p">(</span><span class="n">compute</span><span class="p">)</span>
+            <span class="n">force_write</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">pending_digest</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">memo_key</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">compute_succeeded</span> <span class="o">=</span> <span class="kc">False</span>
             <span class="c1"># Some computes return multiple outputs, in which case field is a list of columns</span>
             <span class="n">multi_output</span> <span class="o">=</span> <span class="kc">False</span> 
             <span class="n">column_output</span> <span class="o">=</span> <span class="kc">False</span>
@@ -1221,54 +1713,112 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">refresh</span> <span class="o">=</span> <span class="kc">False</span>
                 
-            <span class="n">compute_prep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prep</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
-            <span class="n">fname</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">]</span><span class="o">.</span><span class="vm">__name__</span>
-            <span class="n">fargs</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"args"</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="c1"># No fields to update, just run the compute</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running compute function </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with no field(s) stored for index=</span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with refresh=</span><span class="se">\"</span><span class="si">{</span><span class="n">refresh</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and arguments </span><span class="se">\"</span><span class="si">{</span><span class="n">fargs</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-                <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
-                <span class="k">continue</span>
-            
-            <span class="c1"># Get mode parameter early to determine if we need to run compute</span>
-            <span class="n">mode</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
-            
-            <span class="c1"># If we're not refreshing, need to determine which columns aren't set so they can be refreshed.</span>
-            <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span><span class="p">:</span>
-                <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
-                        <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
-                        <span class="k">continue</span>
-                    <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="s2">"_"</span><span class="p">:</span> <span class="c1"># If the column is called "_" then ignore that argument</span>
-                        <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-                        <span class="k">continue</span>
-                    <span class="n">val</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_value_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="n">isna</span><span class="p">(</span><span class="n">val</span><span class="p">):</span> 
-                        <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span> <span class="c1"># The value is missing.</span>
-                    <span class="k">else</span><span class="p">:</span>
-                        <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="c1"># When refreshing, treat all columns as if they need updating</span>
-                <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+            <span class="n">fname</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"function"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">compute_prep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prep</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+                <span class="n">fname</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">]</span><span class="o">.</span><span class="vm">__name__</span>
+                <span class="n">fargs</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"args"</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="c1"># No fields to update, just run the compute</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running compute function </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with no field(s) stored for index=</span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with refresh=</span><span class="se">\"</span><span class="si">{</span><span class="n">refresh</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and arguments </span><span class="se">\"</span><span class="si">{</span><span class="n">fargs</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
+                    <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
+                    <span class="k">continue</span>
 
-            <span class="c1"># Append/prepend modes must always run to read existing content</span>
-            <span class="n">should_run</span> <span class="o">=</span> <span class="n">refresh</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">)</span> <span class="ow">or</span> <span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"append"</span><span class="p">,</span> <span class="s2">"prepend"</span><span class="p">]</span>
-            
-            <span class="k">if</span> <span class="n">should_run</span><span class="p">:</span>
-                <span class="c1"># Compute the function and get the new values  </span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running compute function </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> storing in field(s) </span><span class="se">\"</span><span class="si">{</span><span class="n">columns</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with index=</span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with refresh=</span><span class="se">\"</span><span class="si">{</span><span class="n">refresh</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and arguments </span><span class="se">\"</span><span class="si">{</span><span class="n">fargs</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-                    
-                <span class="n">new_vals</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="k">continue</span>
+                <span class="c1"># Get mode parameter early to determine if we need to run compute</span>
+                <span class="n">mode</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
+                <span class="n">accumulating</span> <span class="o">=</span> <span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"append"</span><span class="p">,</span> <span class="s2">"prepend"</span><span class="p">]</span>
+
+                <span class="c1"># If we're not refreshing, need to determine which columns aren't set so they can be refreshed.</span>
+                <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span><span class="p">:</span>
+                    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                            <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+                            <span class="k">continue</span>
+                        <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="s2">"_"</span><span class="p">:</span> <span class="c1"># If the column is called "_" then ignore that argument</span>
+                            <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+                            <span class="k">continue</span>
+                        <span class="n">val</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_value_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+                        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="n">isna</span><span class="p">(</span><span class="n">val</span><span class="p">):</span>
+                            <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span> <span class="c1"># The value is missing.</span>
+                        <span class="k">else</span><span class="p">:</span>
+                            <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="c1"># When refreshing, treat all columns as if they need updating</span>
+                    <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+
+                <span class="c1"># Soft-fill skip, append/prepend always run, or memo may still need</span>
+                <span class="c1"># to compare digests when outputs are already present (CIP-001F).</span>
+                <span class="n">should_run</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">refresh</span>
+                    <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">)</span>
+                    <span class="ow">or</span> <span class="n">accumulating</span>
+                    <span class="ow">or</span> <span class="p">(</span><span class="n">memo_on</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">accumulating</span><span class="p">)</span>
+                <span class="p">)</span>
+
+                <span class="k">if</span> <span class="n">should_run</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">memo_on</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">accumulating</span><span class="p">:</span>
+                        <span class="n">resolve_kwargs</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+                            <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">],</span> <span class="s2">"resolve_kwargs"</span><span class="p">,</span> <span class="kc">None</span>
+                        <span class="p">)</span>
+                        <span class="k">if</span> <span class="n">resolve_kwargs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                            <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_kwargs</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
+                            <span class="n">pending_digest</span> <span class="o">=</span> <span class="n">_input_memo_digest</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
+                            <span class="n">memo_key</span> <span class="o">=</span> <span class="p">(</span>
+                                <span class="n">_memo_index_key</span><span class="p">(</span><span class="n">index</span><span class="p">),</span>
+                                <span class="n">fname</span><span class="p">,</span>
+                                <span class="nb">tuple</span><span class="p">(</span><span class="n">columns</span><span class="p">),</span>
+                            <span class="p">)</span>
+                            <span class="k">if</span> <span class="p">(</span>
+                                <span class="ow">not</span> <span class="n">refresh</span>
+                                <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">)</span>
+                                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">memo_key</span><span class="p">)</span> <span class="o">==</span> <span class="n">pending_digest</span>
+                            <span class="p">):</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                                    <span class="s2">"Skipping compute function </span><span class="se">\"</span><span class="si">%s</span><span class="se">\"</span><span class="s2"> at index=</span><span class="se">\"</span><span class="si">%s</span><span class="se">\"</span><span class="s2"> "</span>
+                                    <span class="s2">"(input memo unchanged)."</span><span class="p">,</span>
+                                    <span class="n">fname</span><span class="p">,</span>
+                                    <span class="n">index</span><span class="p">,</span>
+                                <span class="p">)</span>
+                                <span class="k">continue</span>
+                            <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">):</span>
+                                <span class="c1"># Inputs changed while outputs are present — must write.</span>
+                                <span class="n">force_write</span> <span class="o">=</span> <span class="kc">True</span>
+
+                    <span class="c1"># Compute the function and get the new values</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running compute function </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> storing in field(s) </span><span class="se">\"</span><span class="si">{</span><span class="n">columns</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with index=</span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with refresh=</span><span class="se">\"</span><span class="si">{</span><span class="n">refresh</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and arguments </span><span class="se">\"</span><span class="si">{</span><span class="n">fargs</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
+
+                    <span class="n">new_vals</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
+                    <span class="n">compute_succeeded</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="k">continue</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">on_error</span> <span class="o">!=</span> <span class="s2">"empty"</span><span class="p">:</span>
+                    <span class="k">raise</span>
+                <span class="c1"># Lynguine's Logger.error accepts only message % args (no exc_info).</span>
+                <span class="c1"># Log the exception class only — message text can contain paths.</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                    <span class="s2">"Compute function </span><span class="si">%s</span><span class="s2"> failed at index </span><span class="si">%s</span><span class="s2"> (</span><span class="si">%s</span><span class="s2">); storing an empty value and continuing."</span><span class="p">,</span>
+                    <span class="n">fname</span><span class="p">,</span>
+                    <span class="n">index</span><span class="p">,</span>
+                    <span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">on_error_notices</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"function"</span><span class="p">:</span> <span class="n">fname</span><span class="p">,</span> <span class="s2">"index"</span><span class="p">:</span> <span class="n">index</span><span class="p">})</span>
+                <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="c1"># ``{}`` is not a missing value, so ``refresh: false`` will not</span>
+                <span class="c1"># run this entry again. A tuple keeps multi-output unpacking.</span>
+                <span class="n">new_vals</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">({}</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">)</span> <span class="k">if</span> <span class="n">multi_output</span> <span class="k">else</span> <span class="p">{}</span>
+                <span class="n">mode</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
+                <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+                <span class="n">compute_succeeded</span> <span class="o">=</span> <span class="kc">False</span>
+                <span class="n">pending_digest</span> <span class="o">=</span> <span class="kc">None</span>
                    
             <span class="k">if</span> <span class="n">multi_output</span><span class="p">:</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">new_vals</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
-                    <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Multiple columns provided for return values of </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> but return value given is not a tuple."</span>
-                    <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-            
-                <span class="n">new_vals</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">new_vals</span><span class="p">]</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">new_vals</span> <span class="o">=</span> <span class="n">_unpack_multi_output</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span> <span class="n">columns</span><span class="p">,</span> <span class="n">new_vals</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">unpack_exc</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">unpack_exc</span><span class="p">))</span>
+                    <span class="k">raise</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">new_vals</span> <span class="o">=</span> <span class="p">[</span><span class="n">new_vals</span><span class="p">]</span>
 
@@ -1283,7 +1833,8 @@
                 <span class="n">should_write</span> <span class="o">=</span> <span class="p">(</span>
                     <span class="p">(</span><span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"append"</span><span class="p">,</span> <span class="s2">"prepend"</span><span class="p">])</span> <span class="ow">or</span>  <span class="c1"># Accumulating modes always write</span>
                     <span class="n">refresh</span> <span class="ow">or</span>                           <span class="c1"># Explicit refresh requested</span>
-                    <span class="n">missing_val</span>                          <span class="c1"># Field is empty</span>
+                    <span class="n">missing_val</span> <span class="ow">or</span>                       <span class="c1"># Field is empty</span>
+                    <span class="n">force_write</span>                          <span class="c1"># Memo miss with present outputs</span>
                 <span class="p">)</span>
                 
                 <span class="k">if</span> <span class="n">should_write</span> <span class="ow">and</span> <span class="n">data</span><span class="o">.</span><span class="n">ismutable</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
@@ -1313,37 +1864,73 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Setting column </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> in data structure to value </span><span class="se">\"</span><span class="si">{</span><span class="n">new_val</span><span class="si">}</span><span class="se">\"</span><span class="s2"> from compute (mode: </span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>
                     <span class="n">data</span><span class="o">.</span><span class="n">set_value_column</span><span class="p">(</span><span class="n">new_val</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>
 
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">compute_succeeded</span>
+                <span class="ow">and</span> <span class="n">pending_digest</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">memo_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="p">[</span><span class="n">memo_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">pending_digest</span>
+
         
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">preprocess</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">preprocess</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Run preprocessing operations on the data.</span>
-<span class="sd">        </span>
-<span class="sd">        Executes the precompute operations specified in the interface on the data.</span>
-<span class="sd">        These operations are run before the main compute operations.</span>
-<span class="sd">        </span>
-<span class="sd">        Similar to run(), but only processes the 'precompute' operations.</span>
-<span class="sd">        </span>
+<span class="sd">        Run stored (or interface) ``precompute`` operations on the focused index.</span>
+
+<span class="sd">        Delegates to ``run`` with the precompute list under ``interface["compute"]``</span>
+<span class="sd">        so writeback matches the main assess path (CIP-0011).</span>
+
 <span class="sd">        :param data: The data to be preprocessed.</span>
 <span class="sd">        :type data: lynguine.assess.data.CustomDataFrame</span>
-<span class="sd">        :param interface: The interface defining the precompute operations.</span>
-<span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
+<span class="sd">        :param interface: Optional interface; if it has ``precompute``, that list</span>
+<span class="sd">            is used, otherwise ``self.precomputes``.</span>
+<span class="sd">        :type interface: lynguine.config.interface.Interface or dict or None</span>
 <span class="sd">        :return: None</span>
-<span class="sd">        :raises ValueError: If a precompute operation is missing required fields.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="s2">"compute"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
-            <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Interface does not contain a compute section."</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"precompute"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
+            <span class="n">computes</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"precompute"</span><span class="p">]</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">computes</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"compute"</span><span class="p">]</span>
-            <span class="k">for</span> <span class="n">compute</span> <span class="ow">in</span> <span class="n">computes</span><span class="p">:</span>
-                <span class="n">compute_prep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prep</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
-                <span class="n">fargs</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"args"</span><span class="p">]</span>
-                <span class="k">if</span> <span class="s2">"field"</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">:</span>
-                    <span class="n">data</span><span class="p">[</span><span class="n">compute</span><span class="p">[</span><span class="s2">"field"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
+            <span class="n">computes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_computes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"precompute"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">computes</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"No precompute operations to run."</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">computes</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="n">computes</span> <span class="o">=</span> <span class="p">[</span><span class="n">computes</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">{</span><span class="s2">"precompute"</span><span class="p">:</span> <span class="n">computes</span><span class="p">})</span>
+
+<div class="viewcode-block" id="Compute.run_pipeline">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.run_pipeline">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run_pipeline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Run stored ``precompute`` → ``compute`` → ``postcompute`` on the focused index.</span>
+
+<span class="sd">        Each phase is dispatched through ``run`` under its own phase key so</span>
+<span class="sd">        ``column_args`` / writeback behaviour stay consistent (CIP-0011).</span>
+
+<span class="sd">        :param data: The data to process (focused row).</span>
+<span class="sd">        :type data: lynguine.assess.data.CustomDataFrame</span>
+<span class="sd">        :return: None</span>
+<span class="sd">        """</span>
+        <span class="k">for</span> <span class="n">phase</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"precompute"</span><span class="p">,</span> <span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"postcompute"</span><span class="p">):</span>
+            <span class="n">computes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_computes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">computes</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">{</span><span class="n">phase</span><span class="p">:</span> <span class="n">computes</span><span class="p">})</span></div>
+
+
+<div class="viewcode-block" id="Compute.compute_pre">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_pre</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compatibility: ``run_all`` with ``pre=True`` (precompute + compute)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">pre</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">post</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Compute.compute_post">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_post</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compatibility: ``run_all`` with ``post=True`` (compute + postcompute)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">run_all</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">pre</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">post</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">run_onchange</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">index</span> <span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">column</span> <span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -1366,18 +1953,29 @@
         
 <div class="viewcode-block" id="Compute.run_all">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.run_all">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">run_all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run_all</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">data</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span>
+        <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">pre</span> <span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">post</span> <span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Run compute operations on all indices in the data frame.</span>
-<span class="sd">        </span>
-<span class="sd">        Iterates through all indices in the data frame and runs the compute</span>
-<span class="sd">        operations for each index. This is useful for batch processing the</span>
-<span class="sd">        entire data set.</span>
-<span class="sd">        </span>
+
+<span class="sd">        When ``pre`` or ``post`` is true, builds a phase list from stored</span>
+<span class="sd">        ``_computes`` (old referia shape: optional precompute, always compute,</span>
+<span class="sd">        optional postcompute) and runs it per index. When both flags are false</span>
+<span class="sd">        and ``interface`` is given, runs that interface's ``compute`` list only</span>
+<span class="sd">        (legacy single-phase batch). When both flags are false and ``interface``</span>
+<span class="sd">        is omitted, runs ``run_pipeline`` per index.</span>
+
 <span class="sd">        :param data: The data to process.</span>
 <span class="sd">        :type data: lynguine.assess.data.CustomDataFrame</span>
-<span class="sd">        :param interface: The interface defining the compute operations.</span>
-<span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
+<span class="sd">        :param interface: Optional single-phase interface for the legacy path.</span>
+<span class="sd">        :type interface: lynguine.config.interface.Interface or dict or None</span>
+<span class="sd">        :param pre: Include stored ``precompute`` entries.</span>
+<span class="sd">        :param post: Include stored ``postcompute`` entries.</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
 
@@ -1386,28 +1984,26 @@
         <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running all computations for index </span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
             <span class="n">data</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">pre</span> <span class="ow">or</span> <span class="n">post</span><span class="p">:</span>
+                <span class="n">ops</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="k">if</span> <span class="n">pre</span><span class="p">:</span>
+                    <span class="n">ops</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_computes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"precompute"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+                <span class="n">ops</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_computes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"compute"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+                <span class="k">if</span> <span class="n">post</span><span class="p">:</span>
+                    <span class="n">ops</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_computes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"postcompute"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+                <span class="k">if</span> <span class="n">ops</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="p">{</span><span class="s2">"compute"</span><span class="p">:</span> <span class="n">ops</span><span class="p">})</span>
+            <span class="k">elif</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">run_pipeline</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Resetting index to </span><span class="si">{</span><span class="n">current_index</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="n">data</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">current_index</span><span class="p">)</span></div>
 
         
-    <span class="k">def</span><span class="w"> </span><span class="nf">_compute_functions_list</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        List of available compute functions.</span>
-<span class="sd">        </span>
-<span class="sd">        Returns a list of dictionaries, each containing information about an available</span>
-<span class="sd">        compute function, including its name, default arguments, and the actual function</span>
-<span class="sd">        object.</span>
-<span class="sd">        </span>
-<span class="sd">        Each dictionary has the following structure:</span>
-<span class="sd">        - 'name': The name of the function</span>
-<span class="sd">        - 'function': The actual function object</span>
-<span class="sd">        - 'default_args': Default arguments for the function</span>
-<span class="sd">        </span>
-<span class="sd">        :return: List of available compute functions.</span>
-<span class="sd">        :rtype: list[dict]</span>
-<span class="sd">        """</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_access_compute_functions_list</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Lynguine access-only compute entries (CIP-0021 access namespace)."""</span>
         <span class="k">return</span> <span class="p">[</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"render_liquid"</span><span class="p">,</span>
@@ -1514,6 +2110,26 @@
                 <span class="p">),</span>
             <span class="p">},</span>
         <span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_compute_functions_list</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        List of available compute functions.</span>
+
+<span class="sd">        Access profile: lynguine access names only. Restricted / unrestricted</span>
+<span class="sd">        (CIP-0021): access names plus vongole-admitted components.</span>
+
+<span class="sd">        :return: List of available compute functions.</span>
+<span class="sd">        :rtype: list[dict]</span>
+<span class="sd">        """</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_access_compute_functions_list</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compose_registry"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">base</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">admitted_compute_entries</span>
+
+        <span class="n">admitted</span> <span class="o">=</span> <span class="n">admitted_compute_entries</span><span class="p">(</span>
+            <span class="n">minimum_level</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_minimum_evidence"</span><span class="p">,</span> <span class="s2">"L1"</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">base</span><span class="p">)</span> <span class="o">+</span> <span class="n">admitted</span>
     
 <div class="viewcode-block" id="Compute.filter">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.filter">[docs]</a>
@@ -1591,21 +2207,22 @@
 <div class="viewcode-block" id="Compute.from_flow">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.from_flow">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">interface</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Create a Compute instance from an interface.</span>
-<span class="sd">        </span>
+
 <span class="sd">        Factory method to create a Compute instance from an interface specification,</span>
 <span class="sd">        which can be either an Interface object or a dictionary.</span>
-<span class="sd">        </span>
+
 <span class="sd">        :param interface: The interface to create the Compute from.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
+<span class="sd">        :param compute_profile: Optional profile override (CIP-0021).</span>
 <span class="sd">        :return: A new Compute instance.</span>
 <span class="sd">        :rtype: Compute</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Interface</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Interface must be a dictionary or of type Interface."</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span></div>
 
        
     <span class="c1"># Render a string output</span>

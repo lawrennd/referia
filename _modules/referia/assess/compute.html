@@ -92,6 +92,8 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
@@ -102,7 +104,9 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.resolve_arg_types"><code class="docutils literal notranslate"><span class="pre">Compute.resolve_arg_types()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_all"><code class="docutils literal notranslate"><span class="pre">Compute.run_all()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_pipeline"><code class="docutils literal notranslate"><span class="pre">Compute.run_pipeline()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger"><code class="docutils literal notranslate"><span class="pre">Compute.setup_logger()</span></code></a></li>
 </ul>
 </li>
@@ -849,9 +853,9 @@
   <h1>Source code for referia.assess.compute</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.compute</span><span class="w"> </span><span class="kn">import</span> <span class="n">Compute</span> <span class="k">as</span> <span class="n">LynguineCompute</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.config.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">vongole.assess.compute</span>
 
 <span class="c1"># Re-exports for callers / unittest.mock patch paths (not YAML-callable).</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
@@ -956,89 +960,105 @@
 
 <div class="viewcode-block" id="Compute">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute">[docs]</a>
-<span class="k">class</span><span class="w"> </span><span class="nc">Compute</span><span class="p">(</span><span class="n">vongole</span><span class="o">.</span><span class="n">assess</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">Compute</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Compute</span><span class="p">(</span><span class="n">LynguineCompute</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Compute class for performing calculations and transformations on data.</span>
-<span class="sd">    </span>
-<span class="sd">    This class extends ``vongole.assess.compute.Compute`` (which itself extends</span>
-<span class="sd">    lynguine's engine) and provides referia-specific computation functionality</span>
-<span class="sd">    for review and assessment workflows.</span>
-<span class="sd">    </span>
+
+<span class="sd">    This class extends lynguine's engine and provides referia-specific</span>
+<span class="sd">    computation functionality for review and assessment workflows.</span>
+<span class="sd">    Vongole admissions are composed by profile (CIP-0021 Phase 2/3), not</span>
+<span class="sd">    by inheriting ``vongole.Compute``.</span>
+
 <span class="sd">    The Compute class follows a three-phase processing model:</span>
-<span class="sd">    </span>
+
 <span class="sd">    1. **Preprocessing**: Prepare data for computation (from parent class)</span>
 <span class="sd">    2. **Computation**: Apply operations to data elements (from parent class)</span>
 <span class="sd">    3. **Postprocessing**: Finalize results after computation (from parent class)</span>
-<span class="sd">    </span>
+
 <span class="sd">    The primary computation methods (prep, run, run_all) are inherited from the</span>
-<span class="sd">    lynguine engine via vongole and should not be reimplemented here.</span>
-<span class="sd">    </span>
+<span class="sd">    lynguine engine and should not be reimplemented here.</span>
+
 <span class="sd">    .. rubric:: Inheritance</span>
-<span class="sd">    </span>
-<span class="sd">    ``lynguine.Compute`` → ``vongole.Compute`` → ``referia.Compute``.</span>
-<span class="sd">    </span>
+
+<span class="sd">    ``lynguine.Compute`` → ``referia.Compute`` (vongole registry by composition).</span>
+
 <span class="sd">    Pure assessment seeds (``add``, ``word_count``, …) come from vongole's</span>
 <span class="sd">    admitted registry. Referia review-domain helpers remain as Python APIs;</span>
 <span class="sd">    YAML resolves only lynguine access ∪ vongole-admitted names</span>
 <span class="sd">    (CIP-0028 Wave 3 / REQ-001B sole restricted).</span>
-<span class="sd">    </span>
+
 <span class="sd">    .. rubric:: Example</span>
-<span class="sd">    </span>
+
 <span class="sd">    Basic usage with an interface configuration:</span>
-<span class="sd">    </span>
+
 <span class="sd">    .. code-block:: python</span>
-<span class="sd">    </span>
+
 <span class="sd">        from referia.config.interface import Interface</span>
 <span class="sd">        from referia.assess.compute import Compute</span>
 <span class="sd">        from lynguine.assess.data import CustomDataFrame</span>
-<span class="sd">        </span>
+
 <span class="sd">        # Create compute instance</span>
 <span class="sd">        interface = Interface(config_file="path/to/config.yml")</span>
 <span class="sd">        compute = Compute(interface)</span>
-<span class="sd">        </span>
+
 <span class="sd">        # Create data</span>
 <span class="sd">        data = CustomDataFrame({"text": ["Sample text for analysis"]})</span>
-<span class="sd">        </span>
+
 <span class="sd">        # Run computations</span>
 <span class="sd">        compute.run_all(data)</span>
-<span class="sd">        </span>
+
 <span class="sd">        # Access results</span>
 <span class="sd">        print(data)</span>
-<span class="sd">    </span>
+
 <span class="sd">    .. seealso::</span>
-<span class="sd">        :class:`vongole.assess.compute.Compute`</span>
-<span class="sd">            Parent class providing verified assessment registry</span>
 <span class="sd">        :class:`lynguine.assess.compute.Compute`</span>
-<span class="sd">            Engine providing core computation logic</span>
+<span class="sd">            Engine providing core computation logic and registry composition</span>
 <span class="sd">        :class:`lynguine.assess.data.CustomDataFrame`</span>
 <span class="sd">            Data class used with Compute</span>
 <span class="sd">    """</span>
-    
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="p">):</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">load_seed_components</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">minimum_evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"L1"</span><span class="p">,</span>
+    <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the compute object.</span>
 
 <span class="sd">        CIP-0028 Wave 3 / REQ-001B: default ``compute_profile`` is</span>
 <span class="sd">        ``restricted`` (sole mode). Set ``compute_profile`` on the</span>
-<span class="sd">        interface to override (e.g. ``unrestricted``).</span>
+<span class="sd">        interface or pass it explicitly to override (e.g. ``unrestricted``).</span>
 
-<span class="sd">        Signature stays ``(interface,)`` to match lynguine; the profile</span>
-<span class="sd">        is passed through to vongole's ``Compute``.</span>
+<span class="sd">        CIP-0029 / lynguine CIP-0021 Phase 3: inherit lynguine's engine</span>
+<span class="sd">        directly; vongole seeds compose when the profile is restricted or</span>
+<span class="sd">        unrestricted.</span>
 
 <span class="sd">        :param interface: The interface to be used.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface</span>
+<span class="sd">        :param compute_profile: Optional profile override.</span>
+<span class="sd">        :param load_seed_components: Load vongole seeds when composing.</span>
+<span class="sd">        :param minimum_evidence: Minimum vongole evidence level for admissions.</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span> <span class="o">=</span> <span class="n">interface</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="n">compute_profile</span> <span class="o">=</span> <span class="s2">"restricted"</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
-                <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
-            <span class="k">elif</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
-                <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">):</span>
-            <span class="k">pass</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">compute_profile</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">compute_profile</span> <span class="o">=</span> <span class="s2">"restricted"</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
+                    <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
+                <span class="k">elif</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
+                    <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">):</span>
+                <span class="k">pass</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">interface</span><span class="p">,</span>
+            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+            <span class="n">load_seed_components</span><span class="o">=</span><span class="n">load_seed_components</span><span class="p">,</span>
+            <span class="n">minimum_evidence</span><span class="o">=</span><span class="n">minimum_evidence</span><span class="p">,</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_named_store_status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">llm_cache_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""CIP-0017: file facts for named stores plus a labelled LLM cache line."""</span>
@@ -1699,15 +1719,16 @@
 <span class="sd">        Return the YAML-callable compute registry.</span>
 
 <span class="sd">        CIP-0028 Wave 3 / REQ-001B: no parallel referia YAML admission.</span>
-<span class="sd">        Registry is lynguine access ∪ vongole-admitted only (via</span>
-<span class="sd">        ``vongole.Compute``). Review-domain helpers remain as Python APIs</span>
-<span class="sd">        (imports and ``self._…`` methods); they are not YAML-callable.</span>
+<span class="sd">        Registry is lynguine access ∪ vongole-admitted only (composed on</span>
+<span class="sd">        ``lynguine.Compute`` under restricted/unrestricted). Review-domain</span>
+<span class="sd">        helpers remain as Python APIs (imports and ``self._…`` methods);</span>
+<span class="sd">        they are not YAML-callable.</span>
 
 <span class="sd">        :return: Parent registry entries only</span>
 <span class="sd">        :rtype: list of dict</span>
 
 <span class="sd">        .. seealso::</span>
-<span class="sd">            :meth:`vongole.assess.compute.Compute._compute_functions_list`</span>
+<span class="sd">            :meth:`lynguine.assess.compute.Compute._compute_functions_list`</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span>
 

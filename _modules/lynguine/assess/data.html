@@ -92,6 +92,8 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
@@ -102,7 +104,9 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.resolve_arg_types"><code class="docutils literal notranslate"><span class="pre">Compute.resolve_arg_types()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_all"><code class="docutils literal notranslate"><span class="pre">Compute.run_all()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_pipeline"><code class="docutils literal notranslate"><span class="pre">Compute.run_pipeline()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger"><code class="docutils literal notranslate"><span class="pre">Compute.setup_logger()</span></code></a></li>
 </ul>
 </li>
@@ -1167,6 +1171,24 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is not a series column, type is </span><span class="se">\"</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="se">\"</span><span class="s2"> returning </span><span class="se">\"</span><span class="s2">None</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
             <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_column_values</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return all values in the focused column (for assess ``column_args``).</span>
+
+<span class="sd">        Unlike ``get_subseries_values`` (series partition / focused parent), this</span>
+<span class="sd">        returns the full column Series from the underlying store so postcompute</span>
+<span class="sd">        aggregates can see values written by earlier compute entries.</span>
+<span class="sd">        """</span>
+        <span class="n">column</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">typ</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_col_source</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span> <span class="ow">or</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'No column "</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s1">" available in store type "</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="s1">" for get_column_values.'</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">][</span><span class="n">column</span><span class="p">]</span>
         
     <span class="k">def</span><span class="w"> </span><span class="nf">get_index</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -2105,25 +2127,72 @@
             <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No data written, implying no data of type </span><span class="se">\"</span><span class="s2">output</span><span class="se">\"</span><span class="s2"> found, data in CustomDataFrame are </span><span class="se">\"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">)</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
 
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">compute_from_flow</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Compute</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_from_flow</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">,</span>
+        <span class="n">compute</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_cls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Compute</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Construct a compute object from an interface object.</span>
+<span class="sd">        Resolve a Compute engine from an instance, config, or interface.</span>
 
-<span class="sd">        :param interface: Interface object.</span>
+<span class="sd">        CIP-0007 / CIP-0021: callers may pass an existing engine or</span>
+<span class="sd">        ``compute_cls``. Otherwise ``resolve_compute_cls`` returns the</span>
+<span class="sd">        lynguine engine and ``compute_profile`` / ``interface["compute_profile"]``</span>
+<span class="sd">        is applied in ``Compute.__init__`` (registry composition for</span>
+<span class="sd">        ``restricted`` / ``unrestricted``).</span>
+
+<span class="sd">        :param interface: Interface object used when constructing from config.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict.</span>
+<span class="sd">        :param compute: Existing Compute, or a dict/Interface compute config.</span>
+<span class="sd">        :param compute_cls: Optional Compute subclass for construction.</span>
+<span class="sd">        :param compute_profile: Optional profile override (``access``,</span>
+<span class="sd">            ``restricted``, ``unrestricted``).</span>
 <span class="sd">        :return: A compute object.</span>
 <span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_compute_cls</span>
+
+        <span class="k">if</span> <span class="n">compute</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="n">Compute</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">compute</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Interface</span><span class="p">)):</span>
+                <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_compute_cls</span><span class="p">(</span>
+                    <span class="n">compute</span><span class="p">,</span>
+                    <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span><span class="p">,</span>
+                    <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">return</span> <span class="n">resolved</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span>
+                    <span class="n">compute</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span>
+                <span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"compute must be a Compute instance, dict, or Interface."</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Interface</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Interface must be a dictionary or of type Interface."</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Compute</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
+        <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_compute_cls</span><span class="p">(</span>
+            <span class="n">interface</span><span class="p">,</span>
+            <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span><span class="p">,</span>
+            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">resolved</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span>
 
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">interface</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">,</span>
+        <span class="n">compute</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_cls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Construct a CustomDataFrame from a interface object.</span>
 
 <span class="sd">        :param interface: Interface object.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict.</span>
+<span class="sd">        :param compute: Optional Compute instance or compute config (CIP-0007 DI).</span>
+<span class="sd">        :param compute_cls: Optional Compute subclass when building from interface.</span>
+<span class="sd">        :param compute_profile: Optional profile override (CIP-0007 Phase 3).</span>
 <span class="sd">        :return: A CustomDataFrame object.</span>
 <span class="sd">        """</span>
 
@@ -2141,7 +2210,12 @@
         <span class="n">load_plugins</span><span class="p">(</span><span class="n">plugins_from_mapping</span><span class="p">(</span><span class="n">interface</span><span class="p">))</span>
                 
         <span class="c1"># Initialize compute from the interface so it can be used below.</span>
-        <span class="n">compute</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">compute_from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
+        <span class="n">compute</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">compute_from_flow</span><span class="p">(</span>
+            <span class="n">interface</span><span class="p">,</span>
+            <span class="n">compute</span><span class="o">=</span><span class="n">compute</span><span class="p">,</span>
+            <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span><span class="p">,</span>
+            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">cdf</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">({},</span> <span class="n">compute</span><span class="o">=</span><span class="n">compute</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="n">interface</span><span class="p">)</span>
 
         <span class="n">found_data</span> <span class="o">=</span> <span class="kc">False</span>
@@ -4608,15 +4682,34 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">update_from_pandas</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_extract_compute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Compute</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_extract_compute</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">:</span> <span class="n">Interface</span><span class="p">,</span>
+        <span class="n">compute_cls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Compute</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Extract the compute object.</span>
+<span class="sd">        Build a Compute engine from an interface or compute config.</span>
 
-<span class="sd">        :param interface: The interface to the compute object.</span>
+<span class="sd">        CIP-0007: returns the engine itself (not ``.computes``). Callers that</span>
+<span class="sd">        need the entry list use ``engine.computes``. Profile selection uses</span>
+<span class="sd">        :func:`lynguine.assess.select.resolve_compute_cls` when ``compute_cls``</span>
+<span class="sd">        is omitted.</span>
+
+<span class="sd">        :param interface: The interface / compute config.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
+<span class="sd">        :param compute_cls: Optional Compute subclass (CIP-0007 DI).</span>
+<span class="sd">        :param compute_profile: Optional profile override.</span>
 <span class="sd">        :returns: The compute object.</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Compute</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span><span class="o">.</span><span class="n">computes</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_compute_cls</span>
+
+        <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_compute_cls</span><span class="p">(</span>
+            <span class="n">interface</span><span class="p">,</span>
+            <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span><span class="p">,</span>
+            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">resolved</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span>
     
     <span class="k">def</span><span class="w"> </span><span class="nf">_finalize_df</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">df</span> <span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">interface</span> <span class="p">:</span> <span class="n">Interface</span><span class="p">,</span> <span class="n">strict_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"CustomDataFrame"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>

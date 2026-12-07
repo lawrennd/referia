@@ -92,6 +92,8 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
@@ -102,7 +104,9 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.resolve_arg_types"><code class="docutils literal notranslate"><span class="pre">Compute.resolve_arg_types()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_all"><code class="docutils literal notranslate"><span class="pre">Compute.run_all()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_pipeline"><code class="docutils literal notranslate"><span class="pre">Compute.run_pipeline()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger"><code class="docutils literal notranslate"><span class="pre">Compute.setup_logger()</span></code></a></li>
 </ul>
 </li>
@@ -1124,31 +1128,48 @@
 <div class="viewcode-block" id="CustomDataFrame.from_flow">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.from_flow">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">interface</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">,</span>
+        <span class="n">compute</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_cls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Construct a CustomDataFrame from an interface object.</span>
-<span class="sd">        </span>
+
 <span class="sd">        This override ensures proper timing: explicit interface mappings are applied</span>
 <span class="sd">        BEFORE column name augmentation, preventing conflicts between identity mappings</span>
 <span class="sd">        and explicit interface mappings.</span>
-<span class="sd">        </span>
+
 <span class="sd">        CIP-0005 Implementation: This method calls the parent from_flow() first (which</span>
 <span class="sd">        applies explicit interface mappings), then augments column names for any columns</span>
 <span class="sd">        that don't have explicit mappings.</span>
-<span class="sd">        </span>
+
+<span class="sd">        CIP-0029 / lynguine CIP-0007 DI: forward ``compute`` / ``compute_cls`` /</span>
+<span class="sd">        ``compute_profile``. Default engine is referia's ``Compute`` (restricted).</span>
+
 <span class="sd">        :param interface: Interface object.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict.</span>
+<span class="sd">        :param compute: Optional Compute instance or compute config.</span>
+<span class="sd">        :param compute_cls: Optional Compute subclass when building from interface.</span>
+<span class="sd">        :param compute_profile: Optional profile override.</span>
 <span class="sd">        :return: A CustomDataFrame object.</span>
 <span class="sd">        :rtype: CustomDataFrame</span>
 <span class="sd">        """</span>
         <span class="c1"># Call parent from_flow to process the interface (applies explicit mappings)</span>
-        <span class="n">cdf</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
-        
+        <span class="n">cdf</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span>
+            <span class="n">interface</span><span class="p">,</span>
+            <span class="n">compute</span><span class="o">=</span><span class="n">compute</span><span class="p">,</span>
+            <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span> <span class="k">if</span> <span class="n">compute_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Compute</span><span class="p">,</span>
+            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+        <span class="p">)</span>
+
         <span class="c1"># Now augment column names for any columns that don't have explicit mappings</span>
         <span class="c1"># This happens AFTER interface mappings are applied, so no conflicts</span>
         <span class="k">for</span> <span class="n">typ</span> <span class="ow">in</span> <span class="n">cdf</span><span class="o">.</span><span class="n">_d</span><span class="p">:</span>
             <span class="n">cdf</span><span class="o">.</span><span class="n">_augment_column_names</span><span class="p">(</span><span class="n">cdf</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">])</span>
-        
+
         <span class="k">return</span> <span class="n">cdf</span></div>
 
                         
@@ -2411,17 +2432,34 @@
 <div class="viewcode-block" id="CustomDataFrame.compute_from_flow">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.compute_from_flow">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">compute_from_flow</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Compute</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_from_flow</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">,</span>
+        <span class="n">compute</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_cls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Compute</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Construct a compute object from an interface object.</span>
+<span class="sd">        Resolve a Compute engine from an instance, config, or interface.</span>
+
+<span class="sd">        CIP-0029 / lynguine CIP-0007 DI: accept the same kwargs as</span>
+<span class="sd">        ``lynguine.assess.data.CustomDataFrame.compute_from_flow``. Default</span>
+<span class="sd">        ``compute_cls`` is referia's ``Compute`` so the app shell keeps its</span>
+<span class="sd">        restricted default without going through the vongole shim.</span>
 
 <span class="sd">        :param interface: Interface object.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict.</span>
-<span class="sd">        :return: A referia.assess.compute.Compute object.</span>
+<span class="sd">        :param compute: Existing Compute, or a dict/Interface compute config.</span>
+<span class="sd">        :param compute_cls: Optional Compute subclass for construction.</span>
+<span class="sd">        :param compute_profile: Optional profile override.</span>
+<span class="sd">        :return: A referia.assess.compute.Compute object (unless overridden).</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Interface</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Interface must be a dictionary or of type Interface."</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Compute</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">compute_from_flow</span><span class="p">(</span>
+            <span class="n">interface</span><span class="p">,</span>
+            <span class="n">compute</span><span class="o">=</span><span class="n">compute</span><span class="p">,</span>
+            <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span> <span class="k">if</span> <span class="n">compute_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Compute</span><span class="p">,</span>
+            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+        <span class="p">)</span></div>
 </div>
 
            

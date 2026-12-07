@@ -92,6 +92,8 @@
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.computes"><code class="docutils literal notranslate"><span class="pre">Compute.computes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.filter"><code class="docutils literal notranslate"><span class="pre">Compute.filter()</span></code></a></li>
@@ -102,7 +104,9 @@
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.resolve_arg_types"><code class="docutils literal notranslate"><span class="pre">Compute.resolve_arg_types()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run_all"><code class="docutils literal notranslate"><span class="pre">Compute.run_all()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run_pipeline"><code class="docutils literal notranslate"><span class="pre">Compute.run_pipeline()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.setup_logger"><code class="docutils literal notranslate"><span class="pre">Compute.setup_logger()</span></code></a></li>
 </ul>
 </li>
@@ -1007,10 +1011,10 @@
 </li>
       <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.columns">columns (referia.assess.data.CustomDataFrame property)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="modules/util.html#referia.util.widgets.Combobox">Combobox() (in module referia.util.widgets)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="modules/util.html#referia.util.text.comment_list">comment_list() (in module referia.util.text)</a>
 </li>
       <li><a href="modules/assess.html#referia.assess.compute.Compute">Compute (class in referia.assess.compute)</a>
@@ -1023,10 +1027,18 @@
 </li>
       <li><a href="modules/assess.html#referia.assess.review.Reviewer.compute_onchange">compute_onchange() (referia.assess.review.Reviewer method)</a>
 </li>
-      <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.compute_post">compute_post() (referia.assess.data.CustomDataFrame method)</a>
+      <li><a href="modules/assess.html#referia.assess.compute.Compute.compute_post">compute_post() (referia.assess.compute.Compute method)</a>
+
+      <ul>
+        <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.compute_post">(referia.assess.data.CustomDataFrame method)</a>
 </li>
-      <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.compute_pre">compute_pre() (referia.assess.data.CustomDataFrame method)</a>
+      </ul></li>
+      <li><a href="modules/assess.html#referia.assess.compute.Compute.compute_pre">compute_pre() (referia.assess.compute.Compute method)</a>
+
+      <ul>
+        <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.compute_pre">(referia.assess.data.CustomDataFrame method)</a>
 </li>
+      </ul></li>
       <li><a href="modules/assess.html#referia.assess.compute.Compute.compute_profile">compute_profile (referia.assess.compute.Compute property)</a>
 </li>
       <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.compute_to_tmpname">compute_to_tmpname() (referia.assess.data.CustomDataFrame method)</a>
@@ -2030,6 +2042,8 @@
         <li><a href="modules/util.html#referia.util.widgets.ScreenCapture.reset_value">(referia.util.widgets.ScreenCapture method)</a>
 </li>
       </ul></li>
+      <li><a href="modules/assess.html#referia.assess.compute.Compute.resolve_arg_types">resolve_arg_types() (referia.assess.compute.Compute method)</a>
+</li>
       <li><a href="modules/util.html#referia.util.misc.return_longest">return_longest() (in module referia.util.misc)</a>
 </li>
       <li><a href="modules/util.html#referia.util.misc.return_shortest">return_shortest() (in module referia.util.misc)</a>
@@ -2045,6 +2059,8 @@
       <li><a href="modules/assess.html#referia.assess.compute.Compute.run_all">run_all() (referia.assess.compute.Compute method)</a>
 </li>
       <li><a href="modules/assess.html#referia.assess.compute.Compute.run_onchange">run_onchange() (referia.assess.compute.Compute method)</a>
+</li>
+      <li><a href="modules/assess.html#referia.assess.compute.Compute.run_pipeline">run_pipeline() (referia.assess.compute.Compute method)</a>
 </li>
   </ul></td>
 </tr></table>
