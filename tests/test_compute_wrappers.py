@@ -278,9 +278,12 @@ def test_load_info_yaml_requires_declaration_and_caches(tmp_path: Path):
 
 
 def test_registry_wave2_sequence_multiverse_python_only():
-    """CIP-0028 Wave 2: C drivers off YAML; pipeline B still vongole-admitted."""
+    """CIP-0028 Wave 2: remaining C drivers off YAML; pipeline B admitted.
+
+    ``run_rebuild_speaker_turns`` is vongole CIP-0006 Wave 1 (YAML-callable).
+    """
     names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
-    assert "run_rebuild_speaker_turns" not in names
+    assert "run_rebuild_speaker_turns" in names
     assert "run_stories_follow_stories" not in names
     assert "run_analysis_multiverse" not in names
     assert "pipeline_dag_figure" in names

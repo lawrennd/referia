@@ -2641,7 +2641,7 @@ wheels = [
 [[package]]
 name = "lynguine"
 version = "0.1.2"
-source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#d69a5e890d34381ccb14b4acfdbf3d213bcf15ee" }
+source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#73c2ba357b1448013c64aa49385093058b22a9e6" }
 dependencies = [
     { name = "anyascii" },
     { name = "bibtexparser" },
@@ -2663,6 +2663,7 @@ dependencies = [
     { name = "python-liquid" },
     { name = "pyyaml" },
     { name = "pyzmq" },
+    { name = "vongole" },
     { name = "wget" },
     { name = "xlsxwriter" },
 ]
@@ -6147,13 +6148,11 @@ wheels = [
 
 [[package]]
 name = "vongole"
-version = "0.1.0a3"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#ce9054b41b49ff2239cc47384ab0234e9129d87b" }
+version = "0.1.0a8"
+source = { git = "https://github.com/lawrennd/vongole.git?branch=main#d81bfb37674669d2835ea286e8c38ae39ad5b9fb" }
 dependencies = [
-    { name = "lynguine" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "python-liquid" },
 ]
 
 [[package]]

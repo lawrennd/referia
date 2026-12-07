@@ -268,31 +268,48 @@ class CustomDataFrame(data.CustomDataFrame):
         self._column_name_map[column] = name
 
     @classmethod
-    def from_flow(cls, interface):
+    def from_flow(
+        cls,
+        interface,
+        compute=None,
+        compute_cls=None,
+        compute_profile=None,
+    ):
         """
         Construct a CustomDataFrame from an interface object.
-        
+
         This override ensures proper timing: explicit interface mappings are applied
         BEFORE column name augmentation, preventing conflicts between identity mappings
         and explicit interface mappings.
-        
+
         CIP-0005 Implementation: This method calls the parent from_flow() first (which
         applies explicit interface mappings), then augments column names for any columns
         that don't have explicit mappings.
-        
+
+        CIP-0029 / lynguine CIP-0007 DI: forward ``compute`` / ``compute_cls`` /
+        ``compute_profile``. Default engine is referia's ``Compute`` (restricted).
+
         :param interface: Interface object.
         :type interface: lynguine.config.interface.Interface or dict.
+        :param compute: Optional Compute instance or compute config.
+        :param compute_cls: Optional Compute subclass when building from interface.
+        :param compute_profile: Optional profile override.
         :return: A CustomDataFrame object.
         :rtype: CustomDataFrame
         """
         # Call parent from_flow to process the interface (applies explicit mappings)
-        cdf = super().from_flow(interface)
-        
+        cdf = super().from_flow(
+            interface,
+            compute=compute,
+            compute_cls=compute_cls if compute_cls is not None else Compute,
+            compute_profile=compute_profile,
+        )
+
         # Now augment column names for any columns that don't have explicit mappings
         # This happens AFTER interface mappings are applied, so no conflicts
         for typ in cdf._d:
             cdf._augment_column_names(cdf._d[typ])
-        
+
         return cdf
                         
     @property
@@ -1477,15 +1494,32 @@ class CustomDataFrame(data.CustomDataFrame):
             df[column] = df[column].astype("object")
 
     @classmethod
-    def compute_from_flow(cls, interface) -> Compute:
+    def compute_from_flow(
+        cls,
+        interface,
+        compute=None,
+        compute_cls=None,
+        compute_profile=None,
+    ) -> Compute:
         """
-        Construct a compute object from an interface object.
+        Resolve a Compute engine from an instance, config, or interface.
+
+        CIP-0029 / lynguine CIP-0007 DI: accept the same kwargs as
+        ``lynguine.assess.data.CustomDataFrame.compute_from_flow``. Default
+        ``compute_cls`` is referia's ``Compute`` so the app shell keeps its
+        restricted default without going through the vongole shim.
 
         :param interface: Interface object.
         :type interface: lynguine.config.interface.Interface or dict.
-        :return: A referia.assess.compute.Compute object.
+        :param compute: Existing Compute, or a dict/Interface compute config.
+        :param compute_cls: Optional Compute subclass for construction.
+        :param compute_profile: Optional profile override.
+        :return: A referia.assess.compute.Compute object (unless overridden).
         """
-        if not isinstance(interface, (dict, Interface)):
-            raise ValueError("Interface must be a dictionary or of type Interface.")
-        return Compute.from_flow(interface)
+        return super().compute_from_flow(
+            interface,
+            compute=compute,
+            compute_cls=compute_cls if compute_cls is not None else Compute,
+            compute_profile=compute_profile,
+        )
            

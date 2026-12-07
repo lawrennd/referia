@@ -40,7 +40,7 @@ dependencies = [
     "pypdftk",
     "pdfannots",
     "lynguine[documents,parquet]",
-    "vongole>=0.1.0a2",
+    "vongole>=0.1.0a8",
     "gspread-pandas; sys_platform == 'darwin'",
     "appscript; sys_platform == 'darwin'",
     "fastapi",
