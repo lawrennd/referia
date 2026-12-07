@@ -155,19 +155,19 @@ def test_llm_extract_phrases_requires_prompt():
         raise AssertionError("expected ValueError")
 
 
-def test_llm_extract_phrases_not_yaml_registered():
-    """``llm_extract_phrases`` and dialogue segment helpers stay Python-only.
+def test_llm_extract_phrases_yaml_registered_via_vongole():
+    """CIP-0006 Wave 2: extract + segment are vongole-admitted YAML names.
 
-    ``llm_extract`` is vongole Wave D admitted (YAML-callable).
+    ``stamp_dialogue_doc_ids`` and ``audit_unit_anonymisation`` stay helpers.
     """
     entries = {
         e["name"]: e for e in Compute({"input": {}})._compute_functions_list()
     }
     names = set(entries)
-    assert "llm_extract_phrases" not in names
+    assert "llm_extract_phrases" in names
+    assert "segment_dialogue_units" in names
     assert "llm_extract" in names
-    assert "vongole" in (entries["llm_extract"].get("docstr") or "").lower()
-    assert "segment_dialogue_units" not in names
+    assert "vongole" in (entries["llm_extract_phrases"].get("docstr") or "").lower()
     assert "stamp_dialogue_doc_ids" not in names
     assert "audit_unit_anonymisation" not in names
     # Parent surface still exposes paragraph split when admitted/access

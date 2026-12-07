@@ -40,7 +40,7 @@ dependencies = [
     "pypdftk",
     "pdfannots",
     "lynguine[documents,parquet]",
-    "vongole>=0.1.0a8",
+    "vongole>=0.1.0a9",
     "gspread-pandas; sys_platform == 'darwin'",
     "appscript; sys_platform == 'darwin'",
     "fastapi",
@@ -90,7 +90,8 @@ docs = [
 
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }
-vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "main" }
+# CIP-0006 Wave 2 (0.1.0a9); retarget to main after vongole#25 merges.
+vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "cip0006-wave2-extract-segment" }
 
 [tool.hatch.metadata]
 # Required for the spaCy model URL pin in project.dependencies.
