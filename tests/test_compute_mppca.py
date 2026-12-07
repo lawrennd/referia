@@ -1494,13 +1494,18 @@ def test_subject_grain_seed_fit_skips_when_already_fit():
     assert focus == "T0"
 
 
-def test_subject_grain_seed_fit_not_yaml_registered():
-    """CIP-0028 Wave 3: grain fit/reset are Python APIs, not YAML-callable."""
+def test_subject_grain_seed_fit_yaml_registered_via_vongole():
+    """vongole Wave E admits grain fit/reset onto the restricted YAML surface."""
     from referia.assess.compute import Compute
 
-    names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
-    assert "subject_grain_seed_fit" not in names
-    assert "subject_grain_reset" not in names
+    entries = {
+        e["name"]: e for e in Compute({"input": {}})._compute_functions_list()
+    }
+    assert "subject_grain_seed_fit" in entries
+    assert "subject_grain_reset" in entries
+    assert "vongole" in (
+        entries["subject_grain_seed_fit"].get("docstr") or ""
+    ).lower()
 
 
 def test_subject_grain_seed_fit_skip_generates_keys():

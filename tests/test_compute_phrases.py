@@ -156,10 +156,17 @@ def test_llm_extract_phrases_requires_prompt():
 
 
 def test_llm_extract_phrases_not_yaml_registered():
-    """CIP-0028 Wave 3: phrase helpers are Python APIs, not YAML-callable."""
-    names = {e["name"] for e in Compute({"input": {}})._compute_functions_list()}
+    """``llm_extract_phrases`` and dialogue segment helpers stay Python-only.
+
+    ``llm_extract`` is vongole Wave D admitted (YAML-callable).
+    """
+    entries = {
+        e["name"]: e for e in Compute({"input": {}})._compute_functions_list()
+    }
+    names = set(entries)
     assert "llm_extract_phrases" not in names
-    assert "llm_extract" not in names
+    assert "llm_extract" in names
+    assert "vongole" in (entries["llm_extract"].get("docstr") or "").lower()
     assert "segment_dialogue_units" not in names
     assert "stamp_dialogue_doc_ids" not in names
     assert "audit_unit_anonymisation" not in names
