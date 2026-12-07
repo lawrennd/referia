@@ -26,21 +26,27 @@ _WAVE_B_RELOCATED = frozenset(
     }
 )
 
-# Still Python-only on the composed surface (not vongole-admitted yet).
+# Still Python-only on the composed surface (not vongole-admitted).
 _STILL_PYTHON_ONLY = frozenset(
     {
         "run_stories_follow_stories",
         "run_analysis_multiverse",
         "subject_grain_name_focus_topic",
         "subject_grain_ensure_seed_names",
-        "llm_extract_phrases",
-        "segment_dialogue_units",
         "stamp_dialogue_doc_ids",
         "audit_unit_anonymisation",
         "document_soft_topic_distributions",
         "emd_distance_matrix",
         "fromisoformat",
         "strptime",
+    }
+)
+
+# CIP-0006 Wave 2 B — must resolve via vongole.
+_WAVE2_B_RELOCATED = frozenset(
+    {
+        "llm_extract_phrases",
+        "segment_dialogue_units",
     }
 )
 
@@ -89,6 +95,19 @@ def test_relocated_seeds_come_from_vongole_not_local_duplicate():
 def test_wave_b_relocated_not_in_bound_exceptions():
     assert _WAVE_B_RELOCATED <= _VONGOLE_RELOCATED_SEEDS
     assert not (_WAVE_B_RELOCATED & _BOUND_METHOD_REGISTRY_EXCEPTIONS)
+
+
+def test_cip0006_wave2_relocated_on_restricted_surface():
+    compute = Compute({"input": {}})
+    entries = {
+        e["name"]: e for e in compute._compute_functions_list()
+    }
+    for name in _WAVE2_B_RELOCATED:
+        assert name in entries, f"missing Wave 2 admission {name!r}"
+        doc = (entries[name].get("docstr") or "").lower()
+        assert "vongole" in doc, f"{name!r} should be vongole-admitted"
+    assert not (_WAVE2_B_RELOCATED & _BOUND_METHOD_REGISTRY_EXCEPTIONS)
+    assert not (_WAVE2_B_RELOCATED & _STILL_PYTHON_ONLY)
 
 
 def test_liquid_yaml_name_retired():

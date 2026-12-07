@@ -98,6 +98,9 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
         "run_document_distance_analysis",
         "run_format_share_compare",
         "run_basis_share_compare",
+        # CIP-0006 Wave 2
+        "llm_extract_phrases",
+        "segment_dialogue_units",
     }
 )
 
