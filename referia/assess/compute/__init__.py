@@ -1,8 +1,8 @@
 import pandas as pd
 
+from lynguine.assess.compute import Compute as LynguineCompute
 from lynguine.config.context import Context
 from lynguine.log import Logger
-import vongole.assess.compute
 
 # Re-exports for callers / unittest.mock patch paths (not YAML-callable).
 from ...config.interface import Interface
@@ -105,89 +105,105 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
 _BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset()
 
 
-class Compute(vongole.assess.compute.Compute):
+class Compute(LynguineCompute):
     """
     Compute class for performing calculations and transformations on data.
-    
-    This class extends ``vongole.assess.compute.Compute`` (which itself extends
-    lynguine's engine) and provides referia-specific computation functionality
-    for review and assessment workflows.
-    
+
+    This class extends lynguine's engine and provides referia-specific
+    computation functionality for review and assessment workflows.
+    Vongole admissions are composed by profile (CIP-0021 Phase 2/3), not
+    by inheriting ``vongole.Compute``.
+
     The Compute class follows a three-phase processing model:
-    
+
     1. **Preprocessing**: Prepare data for computation (from parent class)
     2. **Computation**: Apply operations to data elements (from parent class)
     3. **Postprocessing**: Finalize results after computation (from parent class)
-    
+
     The primary computation methods (prep, run, run_all) are inherited from the
-    lynguine engine via vongole and should not be reimplemented here.
-    
+    lynguine engine and should not be reimplemented here.
+
     .. rubric:: Inheritance
-    
-    ``lynguine.Compute`` → ``vongole.Compute`` → ``referia.Compute``.
-    
+
+    ``lynguine.Compute`` → ``referia.Compute`` (vongole registry by composition).
+
     Pure assessment seeds (``add``, ``word_count``, …) come from vongole's
     admitted registry. Referia review-domain helpers remain as Python APIs;
     YAML resolves only lynguine access ∪ vongole-admitted names
     (CIP-0028 Wave 3 / REQ-001B sole restricted).
-    
+
     .. rubric:: Example
-    
+
     Basic usage with an interface configuration:
-    
+
     .. code-block:: python
-    
+
         from referia.config.interface import Interface
         from referia.assess.compute import Compute
         from lynguine.assess.data import CustomDataFrame
-        
+
         # Create compute instance
         interface = Interface(config_file="path/to/config.yml")
         compute = Compute(interface)
-        
+
         # Create data
         data = CustomDataFrame({"text": ["Sample text for analysis"]})
-        
+
         # Run computations
         compute.run_all(data)
-        
+
         # Access results
         print(data)
-    
+
     .. seealso::
-        :class:`vongole.assess.compute.Compute`
-            Parent class providing verified assessment registry
         :class:`lynguine.assess.compute.Compute`
-            Engine providing core computation logic
+            Engine providing core computation logic and registry composition
         :class:`lynguine.assess.data.CustomDataFrame`
             Data class used with Compute
     """
-    
-    def __init__(self, interface):
+
+    def __init__(
+        self,
+        interface,
+        compute_profile=None,
+        *,
+        load_seed_components: bool = True,
+        minimum_evidence: str = "L1",
+    ):
         """Initialize the compute object.
 
         CIP-0028 Wave 3 / REQ-001B: default ``compute_profile`` is
         ``restricted`` (sole mode). Set ``compute_profile`` on the
-        interface to override (e.g. ``unrestricted``).
+        interface or pass it explicitly to override (e.g. ``unrestricted``).
 
-        Signature stays ``(interface,)`` to match lynguine; the profile
-        is passed through to vongole's ``Compute``.
+        CIP-0029 / lynguine CIP-0021 Phase 3: inherit lynguine's engine
+        directly; vongole seeds compose when the profile is restricted or
+        unrestricted.
 
         :param interface: The interface to be used.
         :type interface: lynguine.config.interface.Interface
+        :param compute_profile: Optional profile override.
+        :param load_seed_components: Load vongole seeds when composing.
+        :param minimum_evidence: Minimum vongole evidence level for admissions.
         :return: None
         """
         self._interface = interface
         self._data = None
-        compute_profile = "restricted"
-        try:
-            if isinstance(interface, dict) and "compute_profile" in interface:
-                compute_profile = str(interface["compute_profile"])
-            elif interface is not None and "compute_profile" in interface:
-                compute_profile = str(interface["compute_profile"])
-        except (TypeError, KeyError):
-            pass
-        super().__init__(interface, compute_profile=compute_profile)
+        if compute_profile is None:
+            compute_profile = "restricted"
+            try:
+                if isinstance(interface, dict) and "compute_profile" in interface:
+                    compute_profile = str(interface["compute_profile"])
+                elif interface is not None and "compute_profile" in interface:
+                    compute_profile = str(interface["compute_profile"])
+            except (TypeError, KeyError):
+                pass
+        super().__init__(
+            interface,
+            compute_profile=compute_profile,
+            load_seed_components=load_seed_components,
+            minimum_evidence=minimum_evidence,
+        )
 
     def _named_store_status(self, llm_cache_dir=None, **kwargs):
         """CIP-0017: file facts for named stores plus a labelled LLM cache line."""
@@ -833,15 +849,16 @@ class Compute(vongole.assess.compute.Compute):
         Return the YAML-callable compute registry.
 
         CIP-0028 Wave 3 / REQ-001B: no parallel referia YAML admission.
-        Registry is lynguine access ∪ vongole-admitted only (via
-        ``vongole.Compute``). Review-domain helpers remain as Python APIs
-        (imports and ``self._…`` methods); they are not YAML-callable.
+        Registry is lynguine access ∪ vongole-admitted only (composed on
+        ``lynguine.Compute`` under restricted/unrestricted). Review-domain
+        helpers remain as Python APIs (imports and ``self._…`` methods);
+        they are not YAML-callable.
 
         :return: Parent registry entries only
         :rtype: list of dict
 
         .. seealso::
-            :meth:`vongole.assess.compute.Compute._compute_functions_list`
+            :meth:`lynguine.assess.compute.Compute._compute_functions_list`
         """
         return super()._compute_functions_list()
 

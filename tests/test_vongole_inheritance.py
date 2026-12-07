@@ -1,15 +1,16 @@
-"""CIP-0007 Phase 4a / CIP-0028 Waves 1–3: referia inherits vongole; sole restricted."""
+"""CIP-0029 / CIP-0028: referia inherits lynguine; vongole by composition."""
 
 from __future__ import annotations
 
 import pytest
-import vongole.assess.compute
+import lynguine.assess.compute
 
 from referia.assess.compute import (
     Compute,
     _BOUND_METHOD_REGISTRY_EXCEPTIONS,
     _VONGOLE_RELOCATED_SEEDS,
 )
+from referia.assess.data import CustomDataFrame
 
 # CIP-0028 Wave 1–2 B — must resolve via vongole, not local wrappers.
 _WAVE_B_RELOCATED = frozenset(
@@ -25,56 +26,50 @@ _WAVE_B_RELOCATED = frozenset(
     }
 )
 
-# CIP-0028 Wave 2 bucket C — dropped from YAML registry (Python helpers remain).
-_WAVE2_C_DROPPED = frozenset(
+# Still Python-only on the composed surface (not vongole-admitted yet).
+_STILL_PYTHON_ONLY = frozenset(
     {
-        "llm_classify_grounds",
-        "run_rebuild_speaker_turns",
         "run_stories_follow_stories",
         "run_analysis_multiverse",
-        "run_kind_reconstruction",
-        "run_basis_reconstruction",
-        "run_lens_reconstruction",
-        "subject_grain_propose_split",
         "subject_grain_name_focus_topic",
         "subject_grain_ensure_seed_names",
-    }
-)
-
-# CIP-0028 Wave 3 — former parallel referia YAML names (Python APIs remain).
-_WAVE3_LOCAL_YAML_DROPPED = frozenset(
-    {
         "llm_extract_phrases",
-        "llm_extract",
-        "llm_embed",
-        "llm_embed_extraction_phrases",
         "segment_dialogue_units",
         "stamp_dialogue_doc_ids",
         "audit_unit_anonymisation",
-        "subject_grain_confirm_split",
-        "subject_grain_undo_split",
-        "subject_grain_seed_fit",
-        "subject_grain_reset",
-        "subject_grain_fit",
         "document_soft_topic_distributions",
         "emd_distance_matrix",
-        "identity",
         "fromisoformat",
         "strptime",
     }
 )
 
 
-def test_compute_inherits_vongole():
-    assert issubclass(Compute, vongole.assess.compute.Compute)
+def test_compute_inherits_lynguine_not_vongole_shim():
+    assert issubclass(Compute, lynguine.assess.compute.Compute)
     compute = Compute({"input": {}})
-    assert isinstance(compute, vongole.assess.compute.Compute)
+    assert isinstance(compute, lynguine.assess.compute.Compute)
     assert compute.compute_profile == "restricted"
+    assert getattr(compute, "_compose_registry", False) is True
+    try:
+        import vongole.assess.compute as vc
+
+        assert not issubclass(Compute, vc.Compute)
+    except ImportError:
+        pass
 
 
 def test_interface_can_override_to_unrestricted():
     compute = Compute({"input": {}, "compute_profile": "unrestricted"})
     assert compute.compute_profile == "unrestricted"
+
+
+def test_compute_from_flow_accepts_di_kwargs():
+    engine = CustomDataFrame.compute_from_flow(
+        {"input": {}}, compute_profile="restricted"
+    )
+    assert isinstance(engine, Compute)
+    assert engine.compute_profile == "restricted"
 
 
 def test_relocated_seeds_come_from_vongole_not_local_duplicate():
@@ -105,24 +100,14 @@ def test_liquid_yaml_name_retired():
     assert "render_liquid" in names  # lynguine access surface
 
 
-def test_wave2_bound_exceptions_empty_and_c_dropped():
-    """Wave 2: frozenset empty; bucket C absent from YAML registry."""
-    assert _BOUND_METHOD_REGISTRY_EXCEPTIONS == frozenset()
-    compute = Compute({"input": {}})
-    names = {e["name"] for e in compute._compute_functions_list()}
-    for name in _WAVE2_C_DROPPED:
-        assert name not in names, f"Wave 2 C name still YAML-registered: {name!r}"
-
-
-def test_wave3_sole_restricted_no_parallel_yaml():
-    """Wave 3 / REQ-001B: no local YAML rows; empty exceptions; parent-only."""
+def test_sole_restricted_no_bound_methods_or_python_only_leaks():
+    """CIP-0028 / CIP-0029: parent-only YAML; no Compute-bound rows."""
     assert _BOUND_METHOD_REGISTRY_EXCEPTIONS == frozenset()
     compute = Compute({"input": {}})
     assert compute.compute_profile == "restricted"
     names = {e["name"] for e in compute._compute_functions_list()}
-    for name in _WAVE3_LOCAL_YAML_DROPPED:
-        assert name not in names, f"Wave 3 local YAML name still registered: {name!r}"
-    # No Compute-bound methods / data=self rows on the YAML surface
+    for name in _STILL_PYTHON_ONLY:
+        assert name not in names, f"Python-only name still YAML-registered: {name!r}"
     for entry in compute._compute_functions_list():
         fn = entry.get("function")
         assert not (
