@@ -90,8 +90,7 @@ docs = [
 
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }
-# CIP-0006 Wave 2 (0.1.0a9); retarget to main after vongole#25 merges.
-vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "cip0006-wave2-extract-segment" }
+vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "main" }
 
 [tool.hatch.metadata]
 # Required for the spaCy model URL pin in project.dependencies.
