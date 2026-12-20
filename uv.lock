@@ -6148,8 +6148,8 @@ wheels = [
 
 [[package]]
 name = "vongole"
-version = "0.1.0a9"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#55e476197a7c45881fb62d14dd6c9a4084e5b52b" }
+version = "0.1.0a11"
+source = { git = "https://github.com/lawrennd/vongole.git?branch=main#d87e632f05dd0c9a60dac4c99b528fc4096c4f40" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
