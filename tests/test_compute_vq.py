@@ -6,13 +6,9 @@ import pytest
 from referia.assess.compute.grain_fit import subject_grain_fit
 from referia.assess.compute.kmeans import fit_kmeans
 from referia.assess.compute.vq import (
-    _as_bool,
-    _as_float,
-    _as_int,
-    _as_spec_dict,
-    _spec_for_store,
     expand_vq_responsibilities,
     subject_vq_fit,
+    vq_walk_figure,
 )
 from referia.assess.viewer_bindings import parse_figure_spec
 from referia.util.plotly_figures import (
@@ -52,14 +48,12 @@ def test_subject_vq_fit_codebook_shapes():
         force_refit=True,
         seed=0,
         kmeans_n_init=2,
-        vq_walk_frames=6,
-        vq_walk_subspace=4,
     )
+    assert "vq_spec" not in out
     ids = out["cluster_ids"]
     cents = out["codebook_embeddings"]
     exemplars = out["codebook_phrases"]
     mass = out["vq_mass"]
-    spec = out["vq_spec"]
     m = out["n_vq"]
     n = out["vq_n_phrases"]
     assert n == 40
@@ -68,7 +62,16 @@ def test_subject_vq_fit_codebook_shapes():
     assert np.asarray(cents).shape == (5, 12)
     assert len(exemplars) == 5
     np.testing.assert_allclose(np.sum(mass), 40)
-    parsed = parse_figure_spec(spec)
+    fig = vq_walk_figure(
+        X,
+        ids,
+        phrases=phrases,
+        vq_mass=mass,
+        seed=0,
+        vq_walk_frames=6,
+        vq_walk_subspace=4,
+    )
+    parsed = parse_figure_spec(fig["vq_spec"])
     assert parsed is not None
     assert parsed["frames"]
     labels = [b["label"] for b in parsed["layout"]["updatemenus"][0]["buttons"]]
@@ -195,208 +198,54 @@ def test_expand_vq_rejects_empty_and_1d():
         expand_vq_responsibilities([], np.eye(2))
 
 
-def test_vq_knob_coercion_fallbacks():
-    assert _as_int(None, 64) == 64
-    assert _as_int("", 64) == 64
-    assert _as_int("n_vq", 64) == 64
-    assert _as_int(np.nan, 64) == 64
-    assert _as_int(np.inf, 64) == 64
-    assert _as_int(7.9, 64) == 7
-    assert _as_float(None, 0.08) == 0.08
-    assert _as_float("", 0.08) == 0.08
-    assert _as_float("speed", 0.08) == 0.08
-    assert _as_float(np.nan, 0.08) == 0.08
-    assert _as_float(-0.5, 0.08) == -0.5
-    assert _as_bool(None) is True
-    assert _as_bool("") is True
-    assert _as_bool(np.nan) is True
-    assert _as_bool(0) is False
-    assert _as_bool("off") is False
-    assert _as_spec_dict(None) == {}
-    assert _as_spec_dict("") == {}
-    assert _as_spec_dict("not-json") == {}
-    assert _as_spec_dict("[1]") == {}
-    assert _as_spec_dict('{"frames": [1]}') == {"frames": [1]}
-    assert _as_spec_dict({"frames": [1]}) == {"frames": [1]}
-    assert _spec_for_store(None) == ""
-    assert _spec_for_store("") == ""
-    assert _spec_for_store('{"frames": []}') == '{"frames": []}'
-    assert '"frames"' in _spec_for_store({"frames": [1]})
+def test_subject_vq_fit_nan_knobs_fall_back_via_admitted_entry():
+    """CIP-000B: blank page knobs are dropped by the emitted entry (not the raw function)."""
+    from vongole.registry import admitted_compute_entries
+    from vongole.seeds import load_seeds
 
-
-def test_subject_vq_fit_nan_n_vq_uses_default():
+    load_seeds()
+    emitted = {
+        e["name"]: e["function"]
+        for e in admitted_compute_entries(minimum_level="L1")
+    }
     rng = np.random.default_rng(8)
     X = _l2(rng.normal(size=(12, 5)))
-    out = subject_vq_fit(
-        X,
+    nan = float("nan")
+    out = emitted["subject_vq_fit"](
+        embeddings=X,
         phrases=[f"p{i}" for i in range(12)],
-        n_vq=np.nan,
+        n_vq=nan,
         force_refit=True,
-        seed="",
-        kmeans_init="",
+        seed=nan,
         kmeans_n_init=2,
-        kmeans_max_iter="",
-        vq_walk_frames=4,
-        vq_walk_speed=np.nan,
-        vq_walk_subspace=None,
-        vq_walk_linger=np.nan,
+        kmeans_max_iter=nan,
     )
-    assert out["n_vq"] == 12
+    assert out["n_vq"] == min(64, 12)
     assert len(out["cluster_ids"]) == 12
-    parsed = parse_figure_spec(out["vq_spec"])
-    assert parsed is not None
-    assert parsed["frames"]
 
 
-def test_subject_vq_fit_skip_accepts_dict_or_json_spec():
-    rng = np.random.default_rng(9)
-    X = _l2(rng.normal(size=(10, 4)))
-    phrases = [f"p{i}" for i in range(10)]
-    first = subject_vq_fit(
-        X,
-        phrases=phrases,
-        n_vq=3,
-        force_refit=True,
-        seed=0,
-        kmeans_n_init=2,
-        vq_walk_frames=4,
-        vq_walk_subspace=3,
-    )
-    parsed = parse_figure_spec(first["vq_spec"])
-    skipped_json = subject_vq_fit(
-        X,
-        phrases=phrases,
-        n_vq="",
-        force_refit=False,
-        cluster_ids=first["cluster_ids"],
-        codebook_embeddings=first["codebook_embeddings"],
-        codebook_phrases=first["codebook_phrases"],
-        vq_mass=first["vq_mass"],
-        vq_spec=first["vq_spec"],
-        vq_inertia=np.nan,
-    )
-    assert skipped_json["cluster_ids"] == first["cluster_ids"]
-    assert skipped_json["vq_spec"] == first["vq_spec"]
-    skipped_dict = subject_vq_fit(
-        X,
-        phrases=phrases,
-        n_vq=3,
-        force_refit=False,
-        cluster_ids=first["cluster_ids"],
-        codebook_embeddings=first["codebook_embeddings"],
-        codebook_phrases=first["codebook_phrases"],
-        vq_mass=first["vq_mass"],
-        vq_spec=parsed,
-        vq_inertia="",
-    )
-    assert skipped_dict["cluster_ids"] == first["cluster_ids"]
-    assert parse_figure_spec(skipped_dict["vq_spec"])["frames"]
-    refit = subject_vq_fit(
-        X,
-        phrases=phrases,
-        n_vq=3,
-        force_refit=False,
-        cluster_ids=first["cluster_ids"],
-        codebook_embeddings=first["codebook_embeddings"],
-        codebook_phrases=first["codebook_phrases"],
-        vq_mass=first["vq_mass"],
-        vq_spec="{not json",
-        seed=0,
-        kmeans_n_init=2,
-        vq_walk_frames=4,
-        vq_walk_subspace=3,
-    )
-    assert parse_figure_spec(refit["vq_spec"]) is not None
-
-
-def test_subject_vq_fit_guards_and_skip(monkeypatch):
-    rng = np.random.default_rng(4)
-    X = _l2(rng.normal(size=(16, 6)))
+def test_subject_vq_fit_guards():
+    X = _l2(np.random.default_rng(4).normal(size=(16, 6)))
     with pytest.raises(ValueError, match="non-empty 2-D"):
         subject_vq_fit(np.zeros((0, 6)), n_vq=2)
     with pytest.raises(ValueError, match="n_vq must be >= 1"):
         subject_vq_fit(X, n_vq=0)
-    first = subject_vq_fit(
-        X,
-        phrases=[f"p{i}" for i in range(16)],
-        n_vq=4,
-        force_refit=True,
-        seed=0,
-        kmeans_n_init=2,
-        vq_walk_frames=4,
-        vq_walk_linger="yes",
-    )
-    skipped = subject_vq_fit(
-        X,
-        phrases="only",
-        n_vq=4,
-        force_refit=False,
-        cluster_ids=first["cluster_ids"],
-        codebook_embeddings=first["codebook_embeddings"],
-        codebook_phrases=first["codebook_phrases"],
-        vq_mass=first["vq_mass"],
-        vq_spec=first["vq_spec"],
-        vq_inertia=first["vq_inertia"],
-    )
-    assert skipped["cluster_ids"] == first["cluster_ids"]
-    assert skipped["vq_spec"] is first["vq_spec"]
-
-    def _no_centres(embeddings, n_clusters, **_kwargs):
-        n = np.asarray(embeddings).shape[0]
-        labels = np.zeros(n, dtype=int)
-        return {"labels": labels, "centers": np.zeros(3), "inertia": 0.0}
-
-    monkeypatch.setattr(
-        "referia.assess.compute.vq.fit_kmeans", _no_centres
-    )
-    rebuilt = subject_vq_fit(
-        X, phrases=[f"p{i}" for i in range(16)], n_vq=3, force_refit=True
-    )
-    assert rebuilt["codebook_phrases"].count("—") == 2
-    np.testing.assert_allclose(rebuilt["vq_mass"], [16.0, 0.0, 0.0])
 
 
-def test_vq_walk_returns_none_and_covers_edges():
-    from referia.util.plotly_figures import (
-        _cluster_cov2,
-        _ellipse_polyline,
-        _qr_stiefel,
-    )
+def test_vq_functions_are_vongole_reexports():
+    import vongole.functions.grain.figures as vfig
+    import vongole.functions.grain.vq as vvq
+    import referia.util.plotly_figures as rfig
 
-    rng = np.random.default_rng(5)
-    X = rng.normal(size=(12, 5))
-    labels = np.zeros(12, dtype=int)
-    centres = X[:2]
-    assert vq_projection_walk_plotly_spec(X[:2], labels[:2], centres) is None
-    assert vq_projection_walk_plotly_spec(X, labels[:3], centres) is None
-    assert vq_projection_walk_plotly_spec(X, labels, np.zeros((2, 3))) is None
-    long = "word " * 40
-    phrases = [long] * 20
-    spec = vq_projection_walk_plotly_spec(
-        rng.normal(size=(20, 4)),
-        np.concatenate([np.zeros(18, dtype=int), np.ones(2, dtype=int)]),
-        rng.normal(size=(3, 4)),
-        phrases=phrases,
-        masses=np.array([1.0]),
-        n_frames=4,
-        subspace=3,
-        linger=False,
-        max_points=8,
-        seed=5,
-    )
-    assert spec is not None
-    assert "linger=off" in spec["layout"]["title"]["text"]
-    assert "…" in spec["data"][0]["text"][0]
-    assert len(spec["data"][0]["x"]) == 8
-    floor = _cluster_cov2(np.zeros((1, 2)), 0.1)
-    np.testing.assert_allclose(floor, 0.01 * np.eye(2))
-    nan_xy = np.array([[0.0, 0.0], [np.nan, 1.0]])
-    nan_cov = _cluster_cov2(nan_xy, 0.2)
-    np.testing.assert_allclose(nan_cov, 0.04 * np.eye(2))
-    assert _ellipse_polyline([0.0], np.eye(2)) is None
-    assert _ellipse_polyline([0.0, 0.0], np.zeros((2, 2))) is None
-    signed = _qr_stiefel(np.array([[-1.0, 0.0], [0.0, -1.0], [0.0, 0.0]]))
-    assert signed[0, 0] >= 0.0 and signed[0, 1] >= 0.0
+    assert subject_vq_fit is vvq.subject_vq_fit
+    assert vq_walk_figure is vvq.vq_walk_figure
+    assert expand_vq_responsibilities is vvq.expand_vq_responsibilities
+    assert vq_projection_walk_plotly_spec is vfig.vq_projection_walk_plotly_spec
+    assert rfig.vq_projection_walk_plotly_spec is vfig.vq_projection_walk_plotly_spec
+
+
+def test_vq_walk_figure_empty_store_is_blank():
+    assert vq_walk_figure(np.nan, np.nan) == {"vq_spec": ""}
 
 
 def test_lens_weight_mass_on_kmeans_and_mppca():
