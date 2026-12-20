@@ -42,6 +42,8 @@
     </div>
 </div>
 
+{{ candidate_banner_html | default('<div id="candidate-compute-banner" class="candidate-compute-banner is-empty"></div>', true) | safe }}
+
 {% if layout == "inline_list" and filter_bar_html %}
 <div class="panel-filters">
     {{ filter_bar_html | safe }}

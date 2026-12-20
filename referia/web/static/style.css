@@ -1257,6 +1257,26 @@ a.inherit-view-toggle {
     cursor: wait;
 }
 
+/* ── Candidate compute banner (CIP-002A) ─────────────────── */
+
+.candidate-compute-banner {
+    margin: 0.5rem 0 0.75rem 0;
+    padding: 0.45rem 0.75rem;
+    background: #fef9e7;
+    border: 1px solid #f0b429;
+    border-left: 4px solid var(--colour-warning);
+    border-radius: var(--radius);
+    color: #5c3b00;
+    font-size: 0.88rem;
+}
+
+.candidate-compute-banner.is-empty {
+    display: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
 /* ── code (inline) ───────────────────────────────────────── */
 
 code {

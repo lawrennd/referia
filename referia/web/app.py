@@ -42,6 +42,8 @@ def create_app(
     directory: str = ".",
     root: str | None = None,
     urls: str | None = None,
+    compute_profile: str | None = None,
+    candidate_paths: list[str] | None = None,
 ) -> FastAPI:
     """Create and configure a FastAPI application for the given review directory.
 
@@ -75,6 +77,20 @@ def create_app(
     Returns:
         Configured FastAPI application instance.
     """
+    if candidate_paths and compute_profile != "development":
+        raise ValueError(
+            "candidate_paths requires compute_profile='development'"
+        )
+    if compute_profile is not None and compute_profile not in {
+        "restricted",
+        "unrestricted",
+        "development",
+    }:
+        raise ValueError(
+            f"Unknown compute_profile {compute_profile!r}; expected one of "
+            "'restricted', 'unrestricted', 'development'."
+        )
+
     app = FastAPI(
         title="Referia Review Interface",
         description="Web-based review interface powered by referia.",
@@ -84,6 +100,10 @@ def create_app(
     templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
     app.state.templates = templates
     app.state.start_time = int(time.time())  # cache-buster for static assets
+    app.state.compute_profile = compute_profile
+    app.state.candidate_paths = (
+        [str(p) for p in candidate_paths] if candidate_paths else None
+    )
 
     @app.middleware("http")
     async def _capture_inherit_view_query(request, call_next):
@@ -105,6 +125,12 @@ def create_app(
     if root is not None:
         # ── Root-server mode ──────────────────────────────────────────────────
         resolved_root = str(resolve_serve_root(root))
+        if app.state.compute_profile == "development" and app.state.candidate_paths:
+            from vongole.candidates import load_candidate_paths
+
+            load_candidate_paths(
+                app.state.candidate_paths, project_root=resolved_root
+            )
         from referia.config.permalinks import (
             PermalinkCollisionError,
             URL_MODE_PERMALINK,
@@ -163,6 +189,12 @@ def create_app(
     else:
         # ── Single-config mode (original behaviour) ───────────────────────────
         resolved_dir = str(Path(directory).resolve())
+        if app.state.compute_profile == "development" and app.state.candidate_paths:
+            from vongole.candidates import load_candidate_paths
+
+            load_candidate_paths(
+                app.state.candidate_paths, project_root=resolved_dir
+            )
         from referia.config.files import REFERIA_CONFIG_FILENAMES, config_filename
 
         if (
@@ -180,7 +212,13 @@ def create_app(
             """Instantiate WebReviewer once at startup so all routes share state."""
             try:
                 from referia.assess.web_review import WebReviewer
-                app.state.reviewer = WebReviewer(user_file, resolved_dir)
+                app.state.reviewer = WebReviewer(
+                    user_file,
+                    resolved_dir,
+                    compute_profile=app.state.compute_profile,
+                    candidate_paths=app.state.candidate_paths,
+                    project_root=resolved_dir,
+                )
                 n = len(app.state.reviewer.index_list())
                 log.info(
                     f"WebReviewer initialised: {n} records loaded from "

@@ -77,6 +77,29 @@ def _build_parser() -> argparse.ArgumentParser:
         default=8000,
         help="TCP port to listen on (default: 8000)",
     )
+    serve.add_argument(
+        "--compute-profile",
+        dest="compute_profile",
+        choices=["restricted", "unrestricted", "development"],
+        default=None,
+        help=(
+            "Compute profile override (CIP-002A / vongole CIP-000A).  "
+            "Default: restricted.  Use 'development' alongside "
+            "--candidate-path to iterate on staged @candidate functions."
+        ),
+    )
+    serve.add_argument(
+        "--candidate-path",
+        dest="candidate_paths",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help=(
+            "Directory or .py file inside the serve root containing "
+            "@vongole.candidates.candidate functions (repeatable; requires "
+            "--compute-profile development)."
+        ),
+    )
 
     check = subparsers.add_parser(
         "check",
@@ -187,12 +210,26 @@ def _serve(args):
         )
         sys.exit(1)
 
+    compute_profile = getattr(args, "compute_profile", None)
+    candidate_paths = getattr(args, "candidate_paths", None)
+    if candidate_paths and compute_profile != "development":
+        print(
+            "error: --candidate-path requires --compute-profile development.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     from referia.web.app import create_app
 
     if args.root is not None:
         try:
-            app = create_app(root=args.root, urls=getattr(args, "urls", None))
-        except (FileNotFoundError, NotADirectoryError) as exc:
+            app = create_app(
+                root=args.root,
+                urls=getattr(args, "urls", None),
+                compute_profile=compute_profile,
+                candidate_paths=candidate_paths,
+            )
+        except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             sys.exit(1)
         except Exception as exc:
@@ -206,6 +243,10 @@ def _serve(args):
         print(f"  Root:   {args.root}")
         url_mode = getattr(app.state, "url_mode", "path")
         print(f"  URLs:   {url_mode}")
+        if compute_profile:
+            print(f"  Compute profile: {compute_profile}")
+        if candidate_paths:
+            print(f"  Candidate paths: {', '.join(candidate_paths)}")
         if url_mode == "permalink":
             n = len(getattr(app.state, "permalink_tree", None) or {})
             print(f"  Permalink tree: {n} page(s)")
@@ -213,10 +254,23 @@ def _serve(args):
             print("  Any _referia.yml under the root is served at its relative path.")
     else:
         directory = args.directory if args.directory is not None else "."
-        app = create_app(user_file=args.config, directory=directory)
+        try:
+            app = create_app(
+                user_file=args.config,
+                directory=directory,
+                compute_profile=compute_profile,
+                candidate_paths=candidate_paths,
+            )
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            sys.exit(1)
         print(f"Starting referia review interface at http://{args.host}:{args.port}")
         print(f"  Config:    {args.config}")
         print(f"  Directory: {directory}")
+        if compute_profile:
+            print(f"  Compute profile: {compute_profile}")
+        if candidate_paths:
+            print(f"  Candidate paths: {', '.join(candidate_paths)}")
 
     print("Press Ctrl+C to stop.")
     uvicorn.run(app, host=args.host, port=args.port)
