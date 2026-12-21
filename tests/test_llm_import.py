@@ -110,3 +110,16 @@ class TestLlmImportWithDotenvTimeout:
              patch("os.path.isfile", return_value=True):
             mod = _load_llm_module()
         assert mod.DOTENV_AVAILABLE is True
+
+    def test_placeholder_openai_api_key_cleared_before_load_dotenv(self, monkeypatch):
+        """A placeholder OPENAI_API_KEY=REPLACE_ME must not block .env loading."""
+        seen = {}
+
+        def _fake_load(dotenv_path, verbose):
+            seen["env_before_load"] = __import__("os").environ.get("OPENAI_API_KEY")
+
+        monkeypatch.setenv("OPENAI_API_KEY", "REPLACE_ME")
+        with patch("dotenv.find_dotenv", return_value="/some/.env"), \
+             patch("dotenv.load_dotenv", side_effect=_fake_load):
+            _load_llm_module()
+        assert seen["env_before_load"] is None
