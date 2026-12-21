@@ -2258,6 +2258,69 @@ class TestInlineListing:
         # Empty abstract: only one details block (talk-a)
         assert html.count('class="entry-detail"') == 1
 
+    def test_detail_fields_and_caps(self):
+        from referia.web.render import render_inline_listing
+
+        units = [
+            {"unit_id": f"u{i}", "word_count": 10, "text": "x" * 200}
+            for i in range(5)
+        ]
+        html = render_inline_listing(
+            [
+                {
+                    "index": "doc-a",
+                    "data": {
+                        "title": "Doc A",
+                        "units": units,
+                        "concern_phrases": [{"phrase": "privacy risk", "kind": "concern"}],
+                        "benefit_phrases": [{"phrase": "faster care", "kind": "benefit"}],
+                    },
+                }
+            ],
+            [],
+            detail_fields=["units", "concern_phrases", "benefit_phrases"],
+            detail_max_items=2,
+            detail_text_chars=20,
+        )
+        assert html.count('class="entry-detail"') == 3
+        assert "<summary>Units</summary>" in html
+        assert "<summary>Concerns</summary>" in html
+        assert "<summary>Benefits</summary>" in html
+        assert "… and 3 more" in html
+        assert "x" * 20 + "…" in html
+        assert "x" * 200 not in html
+
+    def test_row_documents_collapsed_and_omitted_when_absent(self):
+        from referia.web.render import render_inline_listing
+
+        doc = {"kind": "localpdf", "n": 0, "visible_if": "local_file"}
+        html = render_inline_listing(
+            [
+                {
+                    "index": "a b",
+                    "data": {"title": "A", "local_file": "pdfs/a.pdf"},
+                    "pdfs": [dict(doc, label="a.pdf", exists=True)],
+                },
+                {
+                    "index": "b",
+                    "data": {"title": "B", "local_file": ""},
+                    "pdfs": [dict(doc, label="b.pdf", exists=False)],
+                },
+                {
+                    "index": "c",
+                    "data": {"title": "C", "local_file": ""},
+                    "pdfs": [dict(doc, label="c.pdf", exists=True)],
+                },
+            ],
+            [],
+            document_prefix="/stage",
+        )
+        assert html.count('class="entry-detail pdf-entry"') == 1
+        assert '<details class="entry-detail pdf-entry">' in html
+        assert "data-doc-key" not in html  # no persisted open state per row
+        assert 'src="/stage/record-document/localpdf/0?index=a%20b"' in html
+        assert "b.pdf" not in html and "c.pdf" not in html
+
     def test_detail_markdown_renders_links(self):
         from referia.web.render import render_inline_listing
 

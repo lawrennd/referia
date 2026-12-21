@@ -2034,16 +2034,39 @@ def _listing_detail_inner(text: str, *, markdown: bool) -> tuple[str, str]:
     return html, "entry-detail-body widget-markdown"
 
 
-def _listing_detail_text(value: Any) -> str:
-    """Plain text for ``display.detail_field`` (string or list of unit dicts)."""
+def _listing_detail_text(
+    value: Any,
+    *,
+    max_items: int | None = None,
+    text_chars: int | None = None,
+) -> str:
+    """Plain text for ``display.detail_field`` (string or list of unit dicts).
+
+    *max_items* caps how many list entries are rendered (full count stays on
+    the row description). *text_chars* truncates each unit/body string so
+    large PDF segmentations stay expandable without freezing the browser.
+    """
     if value is None or value == "":
         return ""
     if isinstance(value, list):
         if not value:
             return ""
-        if all(isinstance(item, dict) for item in value):
+        total = len(value)
+        items = value
+        omitted = 0
+        if max_items is not None and max_items > 0 and total > max_items:
+            items = value[:max_items]
+            omitted = total - max_items
+
+        def _clip(text: str) -> str:
+            raw = str(text or "")
+            if text_chars is None or text_chars <= 0 or len(raw) <= text_chars:
+                return raw
+            return raw[:text_chars].rstrip() + "…"
+
+        if all(isinstance(item, dict) for item in items):
             blocks: list[str] = []
-            for i, item in enumerate(value, 1):
+            for i, item in enumerate(items, 1):
                 phrase = item.get("phrase")
                 if phrase not in (None, "") or item.get("kind") not in (None, ""):
                     kind = item.get("kind") or ""
@@ -2055,19 +2078,29 @@ def _listing_detail_text(value: Any) -> str:
                         header += f" [{basis}]"
                     if item.get("embedding"):
                         header += " embedded"
-                    body = str(phrase or "").strip()
+                    body = _clip(str(phrase or "").strip())
                     blocks.append(f"{header} {body}".strip() if body else header)
                     continue
                 ident = item.get("unit_id") or item.get("id") or i
                 words = item.get("word_count")
-                text = item.get("text") or item.get("body") or ""
+                text = _clip(item.get("text") or item.get("body") or "")
                 header = f"{i}. {ident}"
                 if words not in (None, ""):
                     header += f" ({words} words)"
                 blocks.append(f"{header}\n{text}" if text else header)
-            return "\n\n".join(blocks)
-        return "\n".join(str(item) for item in value if item not in (None, ""))
-    return str(value).strip()
+            body = "\n\n".join(blocks)
+            if omitted:
+                body = f"{body}\n\n… and {omitted} more"
+            return body
+        lines = [_clip(str(item)) for item in items if item not in (None, "")]
+        body = "\n".join(lines)
+        if omitted:
+            body = f"{body}\n… and {omitted} more"
+        return body
+    text = str(value).strip()
+    if text_chars is not None and text_chars > 0 and len(text) > text_chars:
+        return text[:text_chars].rstrip() + "…"
+    return text
 
 
 def _version_badge(data: dict) -> str:
@@ -2190,14 +2223,49 @@ def render_listing_window_nav(
     )
 
 
+def _listing_row_documents(
+    pdfs: list[dict] | None, data: dict, idx: Any, prefix: str = ""
+) -> list[str]:
+    """Closed ``<details>`` viewers for one listing row's local documents."""
+    from urllib.parse import quote
+
+    blocks: list[str] = []
+    index_q = f"?index={quote(str(idx), safe='')}"
+    for entry in pdfs or []:
+        if not entry.get("exists"):
+            continue
+        if entry.get("visible_if") is not None and _visibility_style(entry, data):
+            continue
+        kind = _escape(str(entry.get("kind") or "localpdf"))
+        n = int(entry.get("n") or 0)
+        label = _escape(str(entry.get("label") or kind))
+        src = _escape(f"{prefix}/record-document/{kind}/{n}{index_q}")
+        blocks.append(
+            # No data-doc-key: the page script persists open state per key,
+            # and a key shared by every row would open all of them at once.
+            f'<details class="entry-detail pdf-entry">'
+            f"<summary>{label}</summary>"
+            f'<iframe class="pdf-frame" src="{src}" title="{label}" '
+            f'loading="lazy"></iframe>'
+            f'<p class="pdf-open"><a href="{src}" target="_blank" '
+            f'rel="noopener noreferrer">Open in a new tab</a></p>'
+            f"</details>"
+        )
+    return blocks
+
+
 def render_inline_listing(
     entries: list[dict],
     review_specs: list[dict],
     *,
     group_by: str = "directory",
     detail_field: str | None = None,
+    detail_fields: list[str] | None = None,
     detail_markdown: bool = False,
+    detail_max_items: int | None = None,
+    detail_text_chars: int | None = None,
     documents: list[dict] | None = None,
+    document_prefix: str = "",
     working_count: int | None = None,
     window: dict | None = None,
     listing_path: str = "/listing-page",
@@ -2218,10 +2286,18 @@ def render_inline_listing(
     *group_by* controls section heading style (``directory`` adds a trailing
     slash; ``version`` does not).
 
-    *detail_field* (from ``display.detail_field``) optionally names a tall
-    column whose non-empty value is shown in a closed ``<details>`` under
-    the row (e.g. ``abstract``). *detail_markdown* (``display.detail_markdown``)
+    *detail_field* / *detail_fields* (from ``display.detail_field`` or
+    ``display.detail_fields``) optionally name tall columns whose non-empty
+    values are shown in closed ``<details>`` under the row (e.g. ``units``,
+    ``concern_phrases``). *detail_markdown* (``display.detail_markdown``)
     renders that text as markdown instead of escaped preformatted text.
+    *detail_max_items* / *detail_text_chars* cap list length and body text
+    so large segmentations stay inspectable without freezing the browser.
+
+    An entry's optional ``pdfs`` (``list_pdf_entries`` for that row) adds
+    a closed ``<details>`` per existing, visible ``localpdf``/``editpdf``
+    file; its lazy iframe loads only when opened. *document_prefix* is the
+    root-server config path for the ``/record-document`` URL.
 
     *documents* are per-row Create-document actions (e.g. Email feedback).
     Each button posts ``index`` so generation uses that listing row, not
@@ -2244,7 +2320,16 @@ def render_inline_listing(
         for spec in (review_specs or [])
         if isinstance(spec, dict) and spec.get("type") == "Section"
     ]
-    detail_key = str(detail_field).strip() if detail_field else ""
+    detail_keys: list[str] = []
+    if detail_fields:
+        for raw in detail_fields:
+            key = str(raw or "").strip()
+            if key and key not in detail_keys:
+                detail_keys.append(key)
+    elif detail_field:
+        key = str(detail_field).strip()
+        if key:
+            detail_keys.append(key)
     complete_field = (
         str(complete_spec.get("field")) if complete_spec else "complete"
     )
@@ -2338,7 +2423,8 @@ def render_inline_listing(
             href = entry.get("href")
             title = _listing_row_title(data, idx)
             date = data.get("date") or data.get("Date") or ""
-            desc = _listing_row_description(data, detail_field=detail_key)
+            desc_field = detail_keys[0] if detail_keys else ""
+            desc = _listing_row_description(data, detail_field=desc_field)
             complete_val = data.get(complete_field)
             is_complete = bool(complete_val)
             li_class = "inline-entry"
@@ -2383,18 +2469,25 @@ def render_inline_listing(
                 row_sections.append(
                     f'<span class="desc">{_escape(desc)}</span>'
                 )
-            if detail_key:
+            for detail_key in detail_keys:
                 detail_val = data.get(detail_key)
                 if detail_val is None or detail_val == "":
                     for k, v in data.items():
                         if str(k).lower() == detail_key.lower():
                             detail_val = v
                             break
-                detail_text = _listing_detail_text(detail_val)
+                detail_text = _listing_detail_text(
+                    detail_val,
+                    max_items=detail_max_items,
+                    text_chars=detail_text_chars,
+                )
                 if detail_text:
                     label = {
                         "units": "Units",
                         "extraction_phrases": "Phrases",
+                        "concern_phrases": "Concerns",
+                        "benefit_phrases": "Benefits",
+                        "grounds": "Grounds",
                     }.get(
                         detail_key,
                         detail_key.replace("_", " ").strip().title() or "Detail",
@@ -2410,6 +2503,11 @@ def render_inline_listing(
                         f"{inner}"
                         f"</div></details>"
                     )
+            row_sections.extend(
+                _listing_row_documents(
+                    entry.get("pdfs"), data, idx, document_prefix
+                )
+            )
             extras_html = []
             if extra_specs:
                 for spec in extra_specs:
