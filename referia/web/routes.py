@@ -236,10 +236,12 @@ def _current_data(reviewer) -> dict:
             except Exception:
                 data[col] = None
     try:
-        detail = reviewer.get_display_detail_field()
+        details = reviewer.get_display_detail_fields()
     except Exception:
-        detail = None
-    if isinstance(detail, str) and detail:
+        details = []
+    for detail in details:
+        if not isinstance(detail, str) or not detail:
+            continue
         try:
             data[detail] = reviewer.get_value(detail)
         except Exception:
@@ -435,10 +437,15 @@ def _collect_listing_entries(reviewer, indices, prefix: str) -> list[dict]:
         for idx in indices:
             reviewer.set_index(idx)
             data = _current_data(reviewer)
+            try:
+                pdfs = reviewer.list_pdf_entries()
+            except Exception:
+                pdfs = []
             listing_entries.append(
                 {
                     "index": idx,
                     "data": data,
+                    "pdfs": pdfs,
                     "href": _inline_list_href(reviewer, data, prefix),
                     "group": _inline_list_group(
                         reviewer, data, group_by=group_by
@@ -529,9 +536,12 @@ def _panel_response_context(
             listing_entries,
             review_specs,
             group_by=group_by,
-            detail_field=reviewer.get_display_detail_field(),
+            detail_fields=reviewer.get_display_detail_fields(),
             detail_markdown=reviewer.get_display_detail_markdown() is True,
+            detail_max_items=reviewer.get_display_detail_max_items(),
+            detail_text_chars=reviewer.get_display_detail_text_chars(),
             documents=_list_document_entries(reviewer, "documents"),
+            document_prefix=prefix,
             working_count=working_count,
             window=window,
             filled_counts=_populate_filled_counts(
@@ -1249,9 +1259,12 @@ async def listing_page(request: Request):
         _collect_listing_entries(reviewer, window["page_indices"], ""),
         reviewer.get_review_specs(view_options=view_options),
         group_by=_inline_list_group_by(filter_state),
-        detail_field=reviewer.get_display_detail_field(),
+        detail_fields=reviewer.get_display_detail_fields(),
         detail_markdown=reviewer.get_display_detail_markdown() is True,
+        detail_max_items=reviewer.get_display_detail_max_items(),
+        detail_text_chars=reviewer.get_display_detail_text_chars(),
         documents=_list_document_entries(reviewer, "documents"),
+        document_prefix="",
         working_count=int(window.get("working_count") or 0),
         window=window,
         fragment=True,
@@ -3037,9 +3050,12 @@ async def root_listing_page(request: Request, config_path: str):
         _collect_listing_entries(reviewer, window["page_indices"], prefix),
         reviewer.get_review_specs(view_options=view_options),
         group_by=_inline_list_group_by(filter_state),
-        detail_field=reviewer.get_display_detail_field(),
+        detail_fields=reviewer.get_display_detail_fields(),
         detail_markdown=reviewer.get_display_detail_markdown() is True,
+        detail_max_items=reviewer.get_display_detail_max_items(),
+        detail_text_chars=reviewer.get_display_detail_text_chars(),
         documents=_list_document_entries(reviewer, "documents"),
+        document_prefix=prefix,
         working_count=int(window.get("working_count") or 0),
         window=window,
         fragment=True,

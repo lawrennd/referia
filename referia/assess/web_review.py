@@ -222,11 +222,32 @@ def listing_row_fields(reviewer) -> set[str] | None:
     except Exception:
         return None
     try:
-        detail = reviewer.get_display_detail_field()
+        getter = getattr(reviewer, "get_display_detail_fields", None)
+        if callable(getter):
+            details = getter()
+        else:
+            details = [reviewer.get_display_detail_field()]
+        for detail in details:
+            if isinstance(detail, str) and detail.strip():
+                wanted.add(detail.strip())
     except Exception:
-        detail = None
-    if isinstance(detail, str) and detail.strip():
-        wanted.add(detail.strip())
+        pass
+    # Per-row local documents gate on visible_if like review widgets.
+    section = getattr(reviewer, "_interface_section", None)
+    if callable(section):
+        for kind in ("localpdf", "editpdf", "redactpdf"):
+            try:
+                views = section(kind)
+            except Exception:
+                continue
+            for view in views or []:
+                if not isinstance(view, dict):
+                    continue
+                condition = view.get("visible_if")
+                if isinstance(condition, str) and condition:
+                    wanted.add(condition)
+                elif isinstance(condition, dict) and condition.get("field"):
+                    wanted.add(str(condition["field"]))
     # Document action buttons (Create Word / Create email) live outside review
     # specs; their visible_if fields must still be on each listing row.
     list_docs = getattr(reviewer, "list_document_entries", None)
@@ -606,12 +627,30 @@ class WebReviewer:
 
         When set (e.g. ``abstract``), ``render_inline_listing`` wraps that
         column in a closed ``<details>`` under each row. Empty / missing
-        values skip the details chrome.
+        values skip the details chrome. Prefer ``get_display_detail_fields``
+        when configs list more than one tall column.
         """
-        raw = self._display_config().get("detail_field")
-        if raw is None or raw == "":
-            return None
-        return str(raw)
+        fields = self.get_display_detail_fields()
+        return fields[0] if fields else None
+
+    def get_display_detail_fields(self) -> list[str]:
+        """Return ``display.detail_fields`` or a one-item list from ``detail_field``."""
+        cfg = self._display_config()
+        raw = cfg.get("detail_fields")
+        out: list[str] = []
+        if isinstance(raw, list):
+            for item in raw:
+                key = str(item or "").strip()
+                if key and key not in out:
+                    out.append(key)
+        elif isinstance(raw, str) and raw.strip():
+            out.append(raw.strip())
+        if out:
+            return out
+        single = cfg.get("detail_field")
+        if single is None or single == "":
+            return []
+        return [str(single)]
 
     def get_display_detail_markdown(self) -> bool:
         """True when listing ``display.detail_field`` should render markdown."""
@@ -621,6 +660,32 @@ class WebReviewer:
         if isinstance(raw, str):
             return raw.strip().lower() in {"true", "yes", "1"}
         return False
+
+    def get_display_detail_max_items(self) -> int | None:
+        """Cap list entries rendered under each ``detail_field`` ``<details>``.
+
+        ``None`` / missing / non-positive means unbounded (ai-dialogue default).
+        Large PDF segmentations should set e.g. ``40`` so Units stays usable.
+        """
+        raw = self._display_config().get("detail_max_items")
+        if raw is None or raw == "":
+            return None
+        try:
+            n = int(raw)
+        except (TypeError, ValueError):
+            return None
+        return n if n > 0 else None
+
+    def get_display_detail_text_chars(self) -> int | None:
+        """Cap characters per unit/body string in listing detail text."""
+        raw = self._display_config().get("detail_text_chars")
+        if raw is None or raw == "":
+            return None
+        try:
+            n = int(raw)
+        except (TypeError, ValueError):
+            return None
+        return n if n > 0 else None
 
     def get_list_page_size(self, override: int | None = None) -> int:
         """Return ``display.list_page_size`` (default 50). ``0`` is unbounded.
