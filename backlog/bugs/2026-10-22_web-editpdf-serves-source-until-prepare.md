@@ -87,3 +87,15 @@ always extracting when `pages` is set and dest is missing.
 Task created after interview-selection showed full application PDFs despite
 filled page ranges. Application-layer workaround: pre-extract into `pdfs/`
 with `pdftk` for this review only.
+
+### 2026-12-18
+
+Reproduced on `applications/2026-12-17_cst-aiml-uto/sift2/`. That review has six
+`editpdf` entries per candidate (form, cover letter, CV, research statement,
+teaching statement, research work). Every panel showed the whole application
+because no extract existed. The second reproduction also exposes stale
+extracts. `ensure_edit_pdf` never rebuilds an existing dest, so when someone
+corrects a range in `pdfpages/` the old extract keeps being served. The fix
+should rebuild when the stored page count differs from last − first + 1, or
+when the range fields are newer than dest. Application workaround:
+`scripts/build_section_pdfs.py` pre-builds and refreshes all extracts.

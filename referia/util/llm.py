@@ -38,9 +38,19 @@ import logging
 from typing import Optional, Dict, Any, List
 from functools import lru_cache
 
+_PLACEHOLDER_API_KEYS = frozenset({
+    "",
+    "REPLACE_ME",
+    "your-openai-api-key-here",
+    "your-openai-key-here",
+    "your-key-here",
+})
+
 # Try to load .env file if python-dotenv is available
 try:
     from dotenv import load_dotenv, find_dotenv
+    if os.environ.get("OPENAI_API_KEY", "").strip() in _PLACEHOLDER_API_KEYS:
+        os.environ.pop("OPENAI_API_KEY", None)
     # find_dotenv() walks the directory tree, which can time out on network-backed
     # filesystems such as OneDrive on macOS, where even locally-cached files pass
     # through the FileProvider daemon and trigger a network round-trip.
