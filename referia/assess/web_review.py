@@ -361,6 +361,9 @@ class WebReviewer:
         directory: str = ".",
         *,
         allowed_roots: list | None = None,
+        compute_profile: str | None = None,
+        candidate_paths: list[str] | None = None,
+        project_root: str | None = None,
     ) -> None:
         import os
         from pathlib import Path
