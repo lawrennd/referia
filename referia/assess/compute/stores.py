@@ -217,6 +217,7 @@ def named_store_status(
     interface: Mapping | None,
     data: Any = None,
     llm_cache_dir: str | None = None,
+    candidates_used: list[str] | tuple[str, ...] | None = None,
     **_kwargs,
 ) -> dict[str, Any]:
     """Mapping of named Access stores → file facts + catalogue.
@@ -260,4 +261,11 @@ def named_store_status(
             "size_bytes": 0,
             "size_human": "—",
         }
+    if candidates_used:
+        names = [str(name) for name in candidates_used if str(name)]
+        if names:
+            status["candidates_used"] = {
+                "label": "Unadmitted candidate compute invoked",
+                "names": names,
+            }
     return status

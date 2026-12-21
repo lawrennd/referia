@@ -172,6 +172,8 @@ class Compute(LynguineCompute):
         *,
         load_seed_components: bool = True,
         minimum_evidence: str = "L1",
+        candidate_paths=None,
+        project_root=None,
     ):
         """Initialize the compute object.
 
@@ -179,37 +181,71 @@ class Compute(LynguineCompute):
         ``restricted`` (sole mode). Set ``compute_profile`` on the
         interface or pass it explicitly to override (e.g. ``unrestricted``).
 
+        CIP-002A / vongole CIP-000A: ``compute_profile="development"`` and
+        ``candidate_paths`` may only be supplied by the operator (CLI/app),
+        never escalated from page/interface configuration.
+
         CIP-0029 / lynguine CIP-0021 Phase 3: inherit lynguine's engine
-        directly; vongole seeds compose when the profile is restricted or
-        unrestricted.
+        directly; vongole seeds compose when the profile is restricted,
+        unrestricted, or development.
 
         :param interface: The interface to be used.
         :type interface: lynguine.config.interface.Interface
         :param compute_profile: Optional profile override.
         :param load_seed_components: Load vongole seeds when composing.
         :param minimum_evidence: Minimum vongole evidence level for admissions.
+        :param candidate_paths: Confined candidate module/package paths (development only).
+        :param project_root: Confinement root for ``candidate_paths``.
         :return: None
         """
         self._interface = interface
         self._data = None
-        if compute_profile is None:
-            compute_profile = "restricted"
+        if interface is not None:
             try:
-                if isinstance(interface, dict) and "compute_profile" in interface:
-                    compute_profile = str(interface["compute_profile"])
-                elif interface is not None and "compute_profile" in interface:
-                    compute_profile = str(interface["compute_profile"])
+                has_cpaths = "candidate_paths" in interface
+            except TypeError:
+                has_cpaths = False
+            if has_cpaths:
+                raise ValueError(
+                    "candidate_paths cannot be set in page/interface configuration; "
+                    "pass --candidate-path at server startup."
+                )
+            try:
+                iface_profile = (
+                    str(interface["compute_profile"]).strip()
+                    if "compute_profile" in interface
+                    and interface["compute_profile"] is not None
+                    else None
+                )
             except (TypeError, KeyError):
-                pass
-        super().__init__(
-            interface,
-            compute_profile=compute_profile,
-            load_seed_components=load_seed_components,
-            minimum_evidence=minimum_evidence,
-        )
+                iface_profile = None
+            if iface_profile == "development":
+                raise ValueError(
+                    "compute_profile='development' cannot be set in page/interface "
+                    "configuration; pass --compute-profile development to referia serve."
+                )
+        else:
+            iface_profile = None
+
+        if compute_profile is None:
+            compute_profile = iface_profile if iface_profile is not None else "restricted"
+
+        super_kwargs = {
+            "compute_profile": compute_profile,
+            "load_seed_components": load_seed_components,
+            "minimum_evidence": minimum_evidence,
+        }
+        if (
+            candidate_paths is not None
+            or project_root is not None
+            or compute_profile == "development"
+        ):
+            super_kwargs["candidate_paths"] = candidate_paths
+            super_kwargs["project_root"] = project_root
+        super().__init__(interface, **super_kwargs)
 
     def _named_store_status(self, llm_cache_dir=None, **kwargs):
-        """CIP-0017: file facts for named stores plus a labelled LLM cache line."""
+        """CIP-0017 / CIP-002A: file facts for named stores, LLM cache, and candidates used."""
         cache_dir = llm_cache_dir
         if cache_dir is None and LLM_AVAILABLE and get_llm_manager is not None:
             try:
@@ -218,10 +254,13 @@ class Compute(LynguineCompute):
                 cache_dir = getattr(cache, "directory", None)
             except Exception:
                 cache_dir = None
+        used_fn = getattr(self, "candidates_used", None)
+        used = used_fn() if callable(used_fn) else []
         return named_store_status(
             getattr(self, "_interface", None),
             data=getattr(self, "_data", None),
             llm_cache_dir=cache_dir,
+            candidates_used=used,
         )
 
     def _config_info_dir(self):

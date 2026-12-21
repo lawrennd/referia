@@ -274,6 +274,9 @@ class CustomDataFrame(data.CustomDataFrame):
         compute=None,
         compute_cls=None,
         compute_profile=None,
+        *,
+        candidate_paths=None,
+        project_root=None,
     ):
         """
         Construct a CustomDataFrame from an interface object.
@@ -287,23 +290,33 @@ class CustomDataFrame(data.CustomDataFrame):
         that don't have explicit mappings.
 
         CIP-0029 / lynguine CIP-0007 DI: forward ``compute`` / ``compute_cls`` /
-        ``compute_profile``. Default engine is referia's ``Compute`` (restricted).
+        ``compute_profile`` (and CIP-002A ``candidate_paths`` / ``project_root``).
+        Default engine is referia's ``Compute`` (restricted).
 
         :param interface: Interface object.
         :type interface: lynguine.config.interface.Interface or dict.
         :param compute: Optional Compute instance or compute config.
         :param compute_cls: Optional Compute subclass when building from interface.
         :param compute_profile: Optional profile override.
+        :param candidate_paths: Confined candidate paths (development profile only).
+        :param project_root: Confinement root for ``candidate_paths``.
         :return: A CustomDataFrame object.
         :rtype: CustomDataFrame
         """
         # Call parent from_flow to process the interface (applies explicit mappings)
-        cdf = super().from_flow(
-            interface,
-            compute=compute,
-            compute_cls=compute_cls if compute_cls is not None else Compute,
-            compute_profile=compute_profile,
-        )
+        flow_kwargs = {
+            "compute": compute,
+            "compute_cls": compute_cls if compute_cls is not None else Compute,
+            "compute_profile": compute_profile,
+        }
+        if (
+            candidate_paths is not None
+            or project_root is not None
+            or compute_profile == "development"
+        ):
+            flow_kwargs["candidate_paths"] = candidate_paths
+            flow_kwargs["project_root"] = project_root
+        cdf = super().from_flow(interface, **flow_kwargs)
 
         # Now augment column names for any columns that don't have explicit mappings
         # This happens AFTER interface mappings are applied, so no conflicts
@@ -1500,6 +1513,9 @@ class CustomDataFrame(data.CustomDataFrame):
         compute=None,
         compute_cls=None,
         compute_profile=None,
+        *,
+        candidate_paths=None,
+        project_root=None,
     ) -> Compute:
         """
         Resolve a Compute engine from an instance, config, or interface.
@@ -1514,12 +1530,21 @@ class CustomDataFrame(data.CustomDataFrame):
         :param compute: Existing Compute, or a dict/Interface compute config.
         :param compute_cls: Optional Compute subclass for construction.
         :param compute_profile: Optional profile override.
+        :param candidate_paths: Confined candidate paths (development profile only).
+        :param project_root: Confinement root for ``candidate_paths``.
         :return: A referia.assess.compute.Compute object (unless overridden).
         """
-        return super().compute_from_flow(
-            interface,
-            compute=compute,
-            compute_cls=compute_cls if compute_cls is not None else Compute,
-            compute_profile=compute_profile,
-        )
+        flow_kwargs = {
+            "compute": compute,
+            "compute_cls": compute_cls if compute_cls is not None else Compute,
+            "compute_profile": compute_profile,
+        }
+        if (
+            candidate_paths is not None
+            or project_root is not None
+            or compute_profile == "development"
+        ):
+            flow_kwargs["candidate_paths"] = candidate_paths
+            flow_kwargs["project_root"] = project_root
+        return super().compute_from_flow(interface, **flow_kwargs)
            

@@ -597,7 +597,27 @@ def _panel_response_context(
         "position": position,
         "needs_plotly": needs_plotly,
         "inherit_view_toggle_html": inherit_view_toggle_html,
+        "candidate_banner_html": _candidate_banner_html(reviewer),
     }
+
+
+def _candidate_banner_html(reviewer) -> str:
+    """Render ``#candidate-compute-banner`` listing unadmitted candidates used (CIP-002A).
+
+    Always emits the outer ``#candidate-compute-banner`` container so HTMX
+    out-of-band swaps after a ``PopulateButton`` click have a DOM target even
+    when no candidate had run on initial page load.
+    """
+    used_fn = getattr(reviewer, "candidates_used", None)
+    used = list(used_fn()) if callable(used_fn) else []
+    if not used:
+        return '<div id="candidate-compute-banner" class="candidate-compute-banner is-empty"></div>'
+    names_html = ", ".join(f"<code>{_esc(str(name))}</code>" for name in used)
+    return (
+        '<div id="candidate-compute-banner" class="candidate-compute-banner" role="note">'
+        f"<strong>Unadmitted compute used:</strong> {names_html}"
+        "</div>"
+    )
 
 
 def _inline_list_href(reviewer, data: dict, prefix: str = "") -> str | None:
@@ -1753,6 +1773,9 @@ def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
                 user_file,
                 str(config_file.parent),
                 allowed_roots=extra_roots or None,
+                compute_profile=getattr(app_state, "compute_profile", None),
+                candidate_paths=getattr(app_state, "candidate_paths", None),
+                project_root=str(root) if root else str(config_file.parent),
             )
         except Exception as exc:
             log.exception("Failed to load config %s", config_file)
@@ -2851,6 +2874,9 @@ def _run_populate_and_respond(
             except Exception:
                 dep_val = None
             _stash(_make_oob(render_widget(dep_spec, dep_val, data)))
+
+    if getattr(reviewer, "candidates_used", None) and reviewer.candidates_used():
+        _stash(_make_oob(_candidate_banner_html(reviewer)))
 
     parts.extend(oob_by_id.values())
     return HTMLResponse("\n".join(parts))

@@ -361,6 +361,9 @@ class WebReviewer:
         directory: str = ".",
         *,
         allowed_roots: list | None = None,
+        compute_profile: str | None = None,
+        candidate_paths: list[str] | None = None,
+        project_root: str | None = None,
     ) -> None:
         import os
         from pathlib import Path
@@ -368,6 +371,19 @@ class WebReviewer:
         from referia.assess.data import CustomDataFrame
 
         self._directory = str(Path(directory).resolve())
+        self._operator_compute_profile = compute_profile
+        self._operator_candidate_paths = (
+            list(candidate_paths) if candidate_paths is not None else None
+        )
+        self._operator_project_root = (
+            str(Path(project_root).expanduser().resolve())
+            if project_root is not None
+            else (
+                str(Path(allowed_roots[-1]).expanduser().resolve())
+                if allowed_roots
+                else self._directory
+            )
+        )
         # WebReviewer is shared with the HTTP web app (routes.py). Keep the
         # CIP-000A path jail on by default. Trusted local Jupyter/CLI helpers
         # (referia.data.Data, referia.display.Scorer) may pass
@@ -389,6 +405,7 @@ class WebReviewer:
         self._interface = Interface.from_file(
             user_file, self._directory, allowed_roots=_roots
         )
+        self._enforce_no_page_candidate_escalation(self._interface)
 
         from referia.config.site import load_site_constants
 
@@ -406,7 +423,12 @@ class WebReviewer:
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
-            self._data = CustomDataFrame.from_flow(self._interface)
+            self._data = CustomDataFrame.from_flow(
+                self._interface,
+                compute_profile=self._operator_compute_profile,
+                candidate_paths=self._operator_candidate_paths,
+                project_root=self._operator_project_root,
+            )
         finally:
             os.chdir(_orig)
 
@@ -428,6 +450,7 @@ class WebReviewer:
             self._apply_field_defaults()
             self._run_review_precompute()
             self._run_interface_compute()
+            self._sync_candidate_store_status()
 
         # Session filter/sort state for display.layout: inline_list (CIP-0010).
         # Seed from ``display.filter_defaults`` when present (Clear restores it).
@@ -439,6 +462,56 @@ class WebReviewer:
             "page": None,
             "page_size": None,
         }
+
+    @staticmethod
+    def _enforce_no_page_candidate_escalation(interface: Any) -> None:
+        """Refuse page YAML attempts to enable development profile or candidate_paths."""
+        if interface is None:
+            return
+        try:
+            has_cpaths = "candidate_paths" in interface
+        except TypeError:
+            has_cpaths = False
+        if has_cpaths:
+            raise ValueError(
+                "Page configuration cannot set candidate_paths; "
+                "pass --candidate-path at server startup."
+            )
+        try:
+            if (
+                "compute_profile" in interface
+                and interface["compute_profile"] is not None
+                and str(interface["compute_profile"]).strip() == "development"
+            ):
+                raise ValueError(
+                    "Page configuration cannot set compute_profile: development; "
+                    "pass --compute-profile development to referia serve."
+                )
+        except (TypeError, KeyError):
+            pass
+
+    def candidates_used(self) -> list[str]:
+        """Return candidate compute names invoked by this reviewer (CIP-002A)."""
+        comp = getattr(getattr(self, "_data", None), "_compute", None)
+        fn = getattr(comp, "candidates_used", None)
+        return list(fn()) if callable(fn) else []
+
+    def _sync_candidate_store_status(self) -> None:
+        """Annotate ``store_status`` with ``candidates_used`` when present."""
+        used = self.candidates_used()
+        if not used or "store_status" not in self._data.columns:
+            return
+        try:
+            cur = self.get_value("store_status")
+            if isinstance(cur, dict):
+                updated = dict(cur)
+                updated["candidates_used"] = {
+                    "label": "Unadmitted candidate compute invoked",
+                    "names": used,
+                }
+                self._data.set_value_column(updated, "store_status")
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # Index management
@@ -1256,11 +1329,17 @@ class WebReviewer:
         import os
         from referia.assess.data import CustomDataFrame
 
+        self._enforce_no_page_candidate_escalation(self._interface)
         current_index = self._data.get_index() if reload else None
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
-            self._data = CustomDataFrame.from_flow(self._interface)
+            self._data = CustomDataFrame.from_flow(
+                self._interface,
+                compute_profile=getattr(self, "_operator_compute_profile", None),
+                candidate_paths=getattr(self, "_operator_candidate_paths", None),
+                project_root=getattr(self, "_operator_project_root", self._directory),
+            )
         finally:
             os.chdir(_orig)
 
@@ -2137,6 +2216,7 @@ class WebReviewer:
             self._data._compute.run(self._data, compute_interface)
         finally:
             os.chdir(_orig)
+        self._sync_candidate_store_status()
 
     # ------------------------------------------------------------------
     # Document generation (CIP-000B remaining work)
