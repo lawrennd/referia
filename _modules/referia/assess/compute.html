@@ -92,6 +92,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
@@ -1027,6 +1028,8 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">load_seed_components</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">minimum_evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"L1"</span><span class="p">,</span>
+        <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the compute object.</span>
 
@@ -1034,37 +1037,71 @@
 <span class="sd">        ``restricted`` (sole mode). Set ``compute_profile`` on the</span>
 <span class="sd">        interface or pass it explicitly to override (e.g. ``unrestricted``).</span>
 
+<span class="sd">        CIP-002A / vongole CIP-000A: ``compute_profile="development"`` and</span>
+<span class="sd">        ``candidate_paths`` may only be supplied by the operator (CLI/app),</span>
+<span class="sd">        never escalated from page/interface configuration.</span>
+
 <span class="sd">        CIP-0029 / lynguine CIP-0021 Phase 3: inherit lynguine's engine</span>
-<span class="sd">        directly; vongole seeds compose when the profile is restricted or</span>
-<span class="sd">        unrestricted.</span>
+<span class="sd">        directly; vongole seeds compose when the profile is restricted,</span>
+<span class="sd">        unrestricted, or development.</span>
 
 <span class="sd">        :param interface: The interface to be used.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface</span>
 <span class="sd">        :param compute_profile: Optional profile override.</span>
 <span class="sd">        :param load_seed_components: Load vongole seeds when composing.</span>
 <span class="sd">        :param minimum_evidence: Minimum vongole evidence level for admissions.</span>
+<span class="sd">        :param candidate_paths: Confined candidate module/package paths (development only).</span>
+<span class="sd">        :param project_root: Confinement root for ``candidate_paths``.</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span> <span class="o">=</span> <span class="n">interface</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">compute_profile</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">compute_profile</span> <span class="o">=</span> <span class="s2">"restricted"</span>
+        <span class="k">if</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
-                    <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
-                <span class="k">elif</span> <span class="n">interface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
-                    <span class="n">compute_profile</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span>
+                <span class="n">has_cpaths</span> <span class="o">=</span> <span class="s2">"candidate_paths"</span> <span class="ow">in</span> <span class="n">interface</span>
+            <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+                <span class="n">has_cpaths</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">if</span> <span class="n">has_cpaths</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"candidate_paths cannot be set in page/interface configuration; "</span>
+                    <span class="s2">"pass --candidate-path at server startup."</span>
+                <span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">iface_profile</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="nb">str</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="s2">"compute_profile"</span> <span class="ow">in</span> <span class="n">interface</span>
+                    <span class="ow">and</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"compute_profile"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="k">else</span> <span class="kc">None</span>
+                <span class="p">)</span>
             <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">):</span>
-                <span class="k">pass</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="n">interface</span><span class="p">,</span>
-            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
-            <span class="n">load_seed_components</span><span class="o">=</span><span class="n">load_seed_components</span><span class="p">,</span>
-            <span class="n">minimum_evidence</span><span class="o">=</span><span class="n">minimum_evidence</span><span class="p">,</span>
-        <span class="p">)</span>
+                <span class="n">iface_profile</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">iface_profile</span> <span class="o">==</span> <span class="s2">"development"</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"compute_profile='development' cannot be set in page/interface "</span>
+                    <span class="s2">"configuration; pass --compute-profile development to referia serve."</span>
+                <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">iface_profile</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="n">compute_profile</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">compute_profile</span> <span class="o">=</span> <span class="n">iface_profile</span> <span class="k">if</span> <span class="n">iface_profile</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"restricted"</span>
+
+        <span class="n">super_kwargs</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"compute_profile"</span><span class="p">:</span> <span class="n">compute_profile</span><span class="p">,</span>
+            <span class="s2">"load_seed_components"</span><span class="p">:</span> <span class="n">load_seed_components</span><span class="p">,</span>
+            <span class="s2">"minimum_evidence"</span><span class="p">:</span> <span class="n">minimum_evidence</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="n">project_root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="n">compute_profile</span> <span class="o">==</span> <span class="s2">"development"</span>
+        <span class="p">):</span>
+            <span class="n">super_kwargs</span><span class="p">[</span><span class="s2">"candidate_paths"</span><span class="p">]</span> <span class="o">=</span> <span class="n">candidate_paths</span>
+            <span class="n">super_kwargs</span><span class="p">[</span><span class="s2">"project_root"</span><span class="p">]</span> <span class="o">=</span> <span class="n">project_root</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="o">**</span><span class="n">super_kwargs</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_named_store_status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">llm_cache_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""CIP-0017: file facts for named stores plus a labelled LLM cache line."""</span>
+<span class="w">        </span><span class="sd">"""CIP-0017 / CIP-002A: file facts for named stores, LLM cache, and candidates used."""</span>
         <span class="n">cache_dir</span> <span class="o">=</span> <span class="n">llm_cache_dir</span>
         <span class="k">if</span> <span class="n">cache_dir</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">LLM_AVAILABLE</span> <span class="ow">and</span> <span class="n">get_llm_manager</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
@@ -1073,10 +1110,13 @@
                 <span class="n">cache_dir</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="s2">"directory"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
                 <span class="n">cache_dir</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">used_fn</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"candidates_used"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">used</span> <span class="o">=</span> <span class="n">used_fn</span><span class="p">()</span> <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">used_fn</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
         <span class="k">return</span> <span class="n">named_store_status</span><span class="p">(</span>
             <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_interface"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
             <span class="n">data</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_data"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
             <span class="n">llm_cache_dir</span><span class="o">=</span><span class="n">cache_dir</span><span class="p">,</span>
+            <span class="n">candidates_used</span><span class="o">=</span><span class="n">used</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_config_info_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>

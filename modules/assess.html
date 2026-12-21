@@ -95,6 +95,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
@@ -881,7 +882,7 @@ Most of the core classes in this module inherit from lynguine’s assess module.
 <h2><a class="toc-backref" href="#id2" role="doc-backlink">Compute Class</a><a class="headerlink" href="#compute-class" title="Link to this heading"></a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">referia.assess.compute.</span></span><span class="sig-name descname"><span class="pre">Compute</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">load_seed_components</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">minimum_evidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'L1'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute" title="Link to this definition"></a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">referia.assess.compute.</span></span><span class="sig-name descname"><span class="pre">Compute</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">load_seed_components</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">minimum_evidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'L1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Compute</span></code></p>
 <p>Compute class for performing calculations and transformations on data.</p>
 <p>This class extends lynguine’s engine and provides referia-specific
@@ -935,9 +936,12 @@ YAML resolves only lynguine access ∪ vongole-admitted names
 <p>CIP-0028 Wave 3 / REQ-001B: default <code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> is
 <code class="docutils literal notranslate"><span class="pre">restricted</span></code> (sole mode). Set <code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> on the
 interface or pass it explicitly to override (e.g. <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code>).</p>
+<p>CIP-002A / vongole CIP-000A: <code class="docutils literal notranslate"><span class="pre">compute_profile=&quot;development&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code> may only be supplied by the operator (CLI/app),
+never escalated from page/interface configuration.</p>
 <p>CIP-0029 / lynguine CIP-0021 Phase 3: inherit lynguine’s engine
-directly; vongole seeds compose when the profile is restricted or
-unrestricted.</p>
+directly; vongole seeds compose when the profile is restricted,
+unrestricted, or development.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -945,6 +949,8 @@ unrestricted.</p>
 <li><p><strong>compute_profile</strong> – Optional profile override.</p></li>
 <li><p><strong>load_seed_components</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Load vongole seeds when composing.</p></li>
 <li><p><strong>minimum_evidence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Minimum vongole evidence level for admissions.</p></li>
+<li><p><strong>candidate_paths</strong> – Confined candidate module/package paths (development only).</p></li>
+<li><p><strong>project_root</strong> – Confinement root for <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1068,6 +1074,17 @@ to the liquid template environment.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="referia.assess.compute.Compute.candidates_used">
+<span class="sig-name descname"><span class="pre">candidates_used</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.candidates_used"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.candidates_used" title="Link to this definition"></a></dt>
+<dd><p>Return candidate names resolved during this engine’s lifetime (CIP-0025).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.compute_post">
 <span class="sig-name descname"><span class="pre">compute_post</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.compute_post"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.compute_post" title="Link to this definition"></a></dt>
 <dd><p>Compatibility: <code class="docutils literal notranslate"><span class="pre">run_all</span></code> with <code class="docutils literal notranslate"><span class="pre">post=True</span></code> (compute + postcompute).</p>
@@ -1098,7 +1115,7 @@ to the liquid template environment.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.compute_profile">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">compute_profile</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#referia.assess.compute.Compute.compute_profile" title="Link to this definition"></a></dt>
-<dd><p>Active compute profile (<code class="docutils literal notranslate"><span class="pre">access</span></code> / <code class="docutils literal notranslate"><span class="pre">restricted</span></code> / <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code>).</p>
+<dd><p>Active compute profile (<code class="docutils literal notranslate"><span class="pre">access</span></code> / <code class="docutils literal notranslate"><span class="pre">restricted</span></code> / <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code> / <code class="docutils literal notranslate"><span class="pre">development</span></code>).</p>
 </dd></dl>
 
 <dl class="py property">
@@ -1142,7 +1159,7 @@ in the interface. It can select or exclude rows based on column values.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.from_flow">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.from_flow" title="Link to this definition"></a></dt>
+<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.from_flow" title="Link to this definition"></a></dt>
 <dd><p>Create a Compute instance from an interface.</p>
 <p>Factory method to create a Compute instance from an interface specification,
 which can be either an Interface object or a dictionary.</p>
@@ -1150,7 +1167,9 @@ which can be either an Interface object or a dictionary.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>interface</strong> (<em>lynguine.config.interface.Interface</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The interface to create the Compute from.</p></li>
-<li><p><strong>compute_profile</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Optional profile override (CIP-0021).</p></li>
+<li><p><strong>compute_profile</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Optional profile override (CIP-0021 / CIP-0025).</p></li>
+<li><p><strong>candidate_paths</strong> – Operator-supplied candidate paths (development only).</p></li>
+<li><p><strong>project_root</strong> – Project root confining <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1293,8 +1312,9 @@ with function, arguments, and refresh flag.</p>
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.resolve_arg_types">
 <span class="sig-name descname"><span class="pre">resolve_arg_types</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.resolve_arg_types"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.resolve_arg_types" title="Link to this definition"></a></dt>
 <dd><p>Return declared argument types for <code class="docutils literal notranslate"><span class="pre">fname</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
-<p>When composing the vongole registry (CIP-0021), read <code class="docutils literal notranslate"><span class="pre">Spec.inputs</span></code>
-for admitted names. Otherwise return <code class="docutils literal notranslate"><span class="pre">None</span></code> so no coercion runs
+<p>When composing the vongole registry (CIP-0021 / CIP-0025), read
+<code class="docutils literal notranslate"><span class="pre">Spec.inputs</span></code> for admitted names and, under <code class="docutils literal notranslate"><span class="pre">development</span></code>,
+registered candidates. Otherwise return <code class="docutils literal notranslate"><span class="pre">None</span></code> so no coercion runs
 unless the YAML entry supplies <code class="docutils literal notranslate"><span class="pre">arg_types</span></code> (CIP-001F Capability 3).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1940,13 +1960,14 @@ on <code class="docutils literal notranslate"><span class="pre">set_index</span>
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Resolve a Compute engine from an instance, config, or interface.</p>
-<p>CIP-0007 / CIP-0021: callers may pass an existing engine or
+<p>CIP-0007 / CIP-0021 / CIP-0025: callers may pass an existing engine or
 <code class="docutils literal notranslate"><span class="pre">compute_cls</span></code>. Otherwise <code class="docutils literal notranslate"><span class="pre">resolve_compute_cls</span></code> returns the
 lynguine engine and <code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> / <code class="docutils literal notranslate"><span class="pre">interface[&quot;compute_profile&quot;]</span></code>
 is applied in <code class="docutils literal notranslate"><span class="pre">Compute.__init__</span></code> (registry composition for
-<code class="docutils literal notranslate"><span class="pre">restricted</span></code> / <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code>).</p>
+<code class="docutils literal notranslate"><span class="pre">restricted</span></code> / <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code>, plus operator <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code> for
+<code class="docutils literal notranslate"><span class="pre">development</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1954,7 +1975,9 @@ is applied in <code class="docutils literal notranslate"><span class="pre">Compu
 <li><p><strong>compute</strong> – Existing Compute, or a dict/Interface compute config.</p></li>
 <li><p><strong>compute_cls</strong> – Optional Compute subclass for construction.</p></li>
 <li><p><strong>compute_profile</strong> – Optional profile override (<code class="docutils literal notranslate"><span class="pre">access</span></code>,
-<code class="docutils literal notranslate"><span class="pre">restricted</span></code>, <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code>).</p></li>
+<code class="docutils literal notranslate"><span class="pre">restricted</span></code>, <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code>, <code class="docutils literal notranslate"><span class="pre">development</span></code>).</p></li>
+<li><p><strong>candidate_paths</strong> – Operator-supplied candidate paths (development only).</p></li>
+<li><p><strong>project_root</strong> – Project root confining <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2082,7 +2105,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Construct a CustomDataFrame from a interface object.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2091,6 +2114,8 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 <li><p><strong>compute</strong> – Optional Compute instance or compute config (CIP-0007 DI).</p></li>
 <li><p><strong>compute_cls</strong> – Optional Compute subclass when building from interface.</p></li>
 <li><p><strong>compute_profile</strong> – Optional profile override (CIP-0007 Phase 3).</p></li>
+<li><p><strong>candidate_paths</strong> – Operator-supplied candidate paths (CIP-0025).</p></li>
+<li><p><strong>project_root</strong> – Project root confining <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -3288,7 +3313,7 @@ implementation.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.from_flow">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_flow" title="Link to this definition"></a></dt>
+<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_flow" title="Link to this definition"></a></dt>
 <dd><p>Construct a CustomDataFrame from an interface object.</p>
 <p>This override ensures proper timing: explicit interface mappings are applied
 BEFORE column name augmentation, preventing conflicts between identity mappings
@@ -3297,7 +3322,8 @@ and explicit interface mappings.</p>
 applies explicit interface mappings), then augments column names for any columns
 that don’t have explicit mappings.</p>
 <p>CIP-0029 / lynguine CIP-0007 DI: forward <code class="docutils literal notranslate"><span class="pre">compute</span></code> / <code class="docutils literal notranslate"><span class="pre">compute_cls</span></code> /
-<code class="docutils literal notranslate"><span class="pre">compute_profile</span></code>. Default engine is referia’s <code class="docutils literal notranslate"><span class="pre">Compute</span></code> (restricted).</p>
+<code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> (and CIP-002A <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code> / <code class="docutils literal notranslate"><span class="pre">project_root</span></code>).
+Default engine is referia’s <code class="docutils literal notranslate"><span class="pre">Compute</span></code> (restricted).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -3305,6 +3331,8 @@ that don’t have explicit mappings.</p>
 <li><p><strong>compute</strong> – Optional Compute instance or compute config.</p></li>
 <li><p><strong>compute_cls</strong> – Optional Compute subclass when building from interface.</p></li>
 <li><p><strong>compute_profile</strong> – Optional profile override.</p></li>
+<li><p><strong>candidate_paths</strong> – Confined candidate paths (development profile only).</p></li>
+<li><p><strong>project_root</strong> – Confinement root for <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -5132,7 +5160,7 @@ the stacked decorators return a bound method under Python 3.13+, so
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.compute_from_flow">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.compute_from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_from_flow" title="Link to this definition"></a></dt>
+<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.compute_from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_from_flow" title="Link to this definition"></a></dt>
 <dd><p>Resolve a Compute engine from an instance, config, or interface.</p>
 <p>CIP-0029 / lynguine CIP-0007 DI: accept the same kwargs as
 <code class="docutils literal notranslate"><span class="pre">lynguine.assess.data.CustomDataFrame.compute_from_flow</span></code>. Default
@@ -5145,6 +5173,8 @@ restricted default without going through the vongole shim.</p>
 <li><p><strong>compute</strong> – Existing Compute, or a dict/Interface compute config.</p></li>
 <li><p><strong>compute_cls</strong> – Optional Compute subclass for construction.</p></li>
 <li><p><strong>compute_profile</strong> – Optional profile override.</p></li>
+<li><p><strong>candidate_paths</strong> – Confined candidate paths (development profile only).</p></li>
+<li><p><strong>project_root</strong> – Confinement root for <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>

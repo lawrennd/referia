@@ -92,6 +92,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
@@ -976,9 +977,9 @@
         <span class="k">return</span> <span class="n">value</span>
 
     <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"int"</span><span class="p">,</span> <span class="s2">"integer"</span><span class="p">}:</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">)):</span>
             <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
             <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">)):</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
@@ -1011,7 +1012,7 @@
         <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"float"</span><span class="p">,</span> <span class="s2">"number"</span><span class="p">}:</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">)):</span>
             <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">floating</span><span class="p">)):</span>
             <span class="n">f</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
@@ -1043,8 +1044,9 @@
         <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">declared</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"bool"</span><span class="p">,</span> <span class="s2">"boolean"</span><span class="p">}:</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">value</span>
+        <span class="c1"># numpy.bool_ is what a bool column yields; its type name prints as "bool".</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bool</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
             <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
@@ -1219,27 +1221,32 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">load_seed_components</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">minimum_evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"L1"</span><span class="p">,</span>
+        <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the compute object.</span>
 
 <span class="sd">        Creates a new Compute object with the specified interface, setting up</span>
 <span class="sd">        computation operations, liquid environment, and logger.</span>
 
-<span class="sd">        CIP-0021: ``compute_profile`` ``restricted`` / ``unrestricted`` composes</span>
-<span class="sd">        the vongole registry onto this engine (no ``vongole.Compute`` subclass</span>
-<span class="sd">        required). ``access`` keeps lynguine access names only.</span>
+<span class="sd">        CIP-0021 / CIP-0025: ``compute_profile`` ``restricted`` / ``unrestricted``</span>
+<span class="sd">        composes the vongole registry onto this engine; ``development`` further</span>
+<span class="sd">        composes operator-loaded candidates from ``candidate_paths`` confined</span>
+<span class="sd">        to ``project_root``. ``access`` keeps lynguine access names only.</span>
 
 <span class="sd">        :param interface: The interface to be used for computation operations.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
 <span class="sd">        :param compute_profile: Optional override; else read from interface.</span>
 <span class="sd">        :param load_seed_components: Load vongole seeds when composing registry.</span>
 <span class="sd">        :param minimum_evidence: Minimum vongole evidence level for admissions.</span>
+<span class="sd">        :param candidate_paths: Operator-supplied candidate paths (development only).</span>
+<span class="sd">        :param project_root: Project root confining ``candidate_paths``.</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-            <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span>
-            <span class="n">PROFILE_UNRESTRICTED</span><span class="p">,</span>
+            <span class="n">PROFILE_DEVELOPMENT</span><span class="p">,</span>
             <span class="n">VALID_PROFILES</span><span class="p">,</span>
+            <span class="n">_REGISTRY_PROFILES</span><span class="p">,</span>
             <span class="n">profile_from_interface</span><span class="p">,</span>
         <span class="p">)</span>
 
@@ -1249,16 +1256,27 @@
                 <span class="sa">f</span><span class="s2">"Unknown compute_profile </span><span class="si">{</span><span class="n">profile</span><span class="si">!r}</span><span class="s2">; "</span>
                 <span class="sa">f</span><span class="s2">"expected one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">VALID_PROFILES</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
+        <span class="k">if</span> <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">profile</span> <span class="o">!=</span> <span class="n">PROFILE_DEVELOPMENT</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"candidate_paths is only valid when compute_profile='development'"</span>
+            <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_compute_profile</span> <span class="o">=</span> <span class="n">profile</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_minimum_evidence</span> <span class="o">=</span> <span class="n">minimum_evidence</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_compose_registry</span> <span class="o">=</span> <span class="n">profile</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span>
-            <span class="n">PROFILE_UNRESTRICTED</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_compose_registry</span> <span class="o">=</span> <span class="n">profile</span> <span class="ow">in</span> <span class="n">_REGISTRY_PROFILES</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_candidates_used"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">setup_logger</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_publish_access_namespace</span><span class="p">()</span>
+
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compose_registry</span> <span class="ow">and</span> <span class="n">load_seed_components</span><span class="p">:</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.seeds</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_seeds</span>
 
             <span class="n">load_seeds</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">profile</span> <span class="o">==</span> <span class="n">PROFILE_DEVELOPMENT</span> <span class="ow">and</span> <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.candidates</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_candidate_paths</span>
+
+            <span class="n">load_candidate_paths</span><span class="p">(</span><span class="n">candidate_paths</span><span class="p">,</span> <span class="n">project_root</span><span class="o">=</span><span class="n">project_root</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_computes</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">comptype</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"precompute"</span><span class="p">,</span> <span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"postcompute"</span><span class="p">]:</span>
@@ -1279,12 +1297,20 @@
         <span class="c1"># ``(index, function_name, field_tuple)`` → digest string.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">setup_logger</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_publish_access_namespace</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_record_candidate_used</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Compute.candidates_used">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">candidates_used</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return candidate names resolved during this engine's lifetime (CIP-0025)."""</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="p">)</span></div>
+
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_profile</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Active compute profile (``access`` / ``restricted`` / ``unrestricted``)."""</span>
+<span class="w">        </span><span class="sd">"""Active compute profile (``access`` / ``restricted`` / ``unrestricted`` / ``development``)."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_profile</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_publish_access_namespace</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1311,6 +1337,23 @@
             <span class="sa">f</span><span class="s2">"(lynguine access ∪ vongole-admitted only; "</span>
             <span class="sa">f</span><span class="s2">"registry_size=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">get_registry</span><span class="p">())</span><span class="si">}</span><span class="s2">)"</span>
         <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_lookup_error_for_missing</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">exc</span><span class="p">:</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_DEVELOPMENT</span><span class="p">,</span> <span class="n">PROFILE_RESTRICTED</span>
+
+        <span class="n">profile</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="s2">"access"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">profile</span> <span class="o">!=</span> <span class="n">PROFILE_DEVELOPMENT</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.candidates</span><span class="w"> </span><span class="kn">import</span> <span class="n">candidate_not_admitted_error</span>
+            <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+                <span class="n">candidate_not_admitted_error</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># type: ignore[assignment]</span>
+            <span class="k">if</span> <span class="n">candidate_not_admitted_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">cand_err</span> <span class="o">=</span> <span class="n">candidate_not_admitted_error</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">function</span><span class="p">),</span> <span class="n">profile</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">cand_err</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">cand_err</span>
+        <span class="k">if</span> <span class="n">profile</span> <span class="o">==</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_restricted_lookup_error</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">exc</span>
 
 <div class="viewcode-block" id="Compute.setup_logger">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger">[docs]</a>
@@ -1371,8 +1414,9 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">resolve_arg_types</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fname</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Return declared argument types for ``fname``, or ``None``.</span>
 
-<span class="sd">        When composing the vongole registry (CIP-0021), read ``Spec.inputs``</span>
-<span class="sd">        for admitted names. Otherwise return ``None`` so no coercion runs</span>
+<span class="sd">        When composing the vongole registry (CIP-0021 / CIP-0025), read</span>
+<span class="sd">        ``Spec.inputs`` for admitted names and, under ``development``,</span>
+<span class="sd">        registered candidates. Otherwise return ``None`` so no coercion runs</span>
 <span class="sd">        unless the YAML entry supplies ``arg_types`` (CIP-001F Capability 3).</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compose_registry"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
@@ -1380,9 +1424,19 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_registry</span>
 
         <span class="n">entry</span> <span class="o">=</span> <span class="n">get_registry</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fname</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">inputs</span><span class="p">)</span></div>
+        <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">inputs</span><span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_DEVELOPMENT</span>
+
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_DEVELOPMENT</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.candidates</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_candidates</span>
+            <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">cand</span> <span class="o">=</span> <span class="n">get_candidates</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">fname</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">cand</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">cand</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">inputs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
 
 
 <div class="viewcode-block" id="Compute.prep">
@@ -1453,14 +1507,12 @@
                 <span class="n">found_function</span> <span class="o">=</span> <span class="kc">True</span>
                 <span class="k">break</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">found_function</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span> <span class="n">missing_component_hint</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_component_hint</span>
 
             <span class="n">errmsg</span> <span class="o">=</span> <span class="n">missing_component_hint</span><span class="p">(</span><span class="n">function</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
             <span class="n">exc</span> <span class="o">=</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_restricted_lookup_error</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-            <span class="k">raise</span> <span class="n">exc</span>
+            <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup_error_for_missing</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
         <span class="k">if</span> <span class="n">arg_types</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arg_types</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"arg_types must be a mapping of argument name to type string, "</span>
@@ -1499,12 +1551,10 @@
 <span class="sd">        """</span>
         <span class="n">list_function</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span> <span class="k">if</span> <span class="n">f</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="n">function</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">list_function</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">,</span> <span class="n">missing_component_hint</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">missing_component_hint</span>
 
             <span class="n">exc</span> <span class="o">=</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">missing_component_hint</span><span class="p">(</span><span class="n">function</span><span class="p">))</span>
-            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_RESTRICTED</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_restricted_lookup_error</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-            <span class="k">raise</span> <span class="n">exc</span>
+            <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup_error_for_missing</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
 
 
         <span class="k">def</span><span class="w"> </span><span class="nf">resolve_kwargs</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">{},</span> <span class="n">subseries_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">column_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">row_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">view_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">function_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">default_args</span><span class="o">=</span><span class="p">{},</span> <span class="n">arg_types</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -1622,6 +1672,27 @@
             <span class="p">)</span>
             <span class="c1"># kwargs.update(remove_nan(data.mapping(args)))</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The keyword arguments for the compute function are </span><span class="si">{</span><span class="n">kwargs</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_DEVELOPMENT</span>
+
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_DEVELOPMENT</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.candidates</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+                        <span class="n">development_resolution_scope</span><span class="p">,</span>
+                        <span class="n">get_candidates</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+                    <span class="n">development_resolution_scope</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># type: ignore[assignment]</span>
+                    <span class="n">get_candidates</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># type: ignore[assignment]</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="n">development_resolution_scope</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="ow">and</span> <span class="n">get_candidates</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="p">):</span>
+                    <span class="k">if</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">get_candidates</span><span class="p">():</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_record_candidate_used</span><span class="p">(</span><span class="n">list_function</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span>
+                    <span class="k">with</span> <span class="n">development_resolution_scope</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_record_candidate_used</span><span class="p">):</span>
+                        <span class="k">if</span> <span class="s2">"context"</span> <span class="ow">in</span> <span class="n">list_function</span> <span class="ow">and</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"context"</span><span class="p">]:</span>
+                            <span class="k">return</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+                        <span class="k">return</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
             <span class="k">if</span> <span class="s2">"context"</span> <span class="ow">in</span> <span class="n">list_function</span> <span class="ow">and</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"context"</span><span class="p">]:</span><span class="c1"># if the compute context is required</span>
                 <span class="k">return</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
@@ -2116,7 +2187,8 @@
 <span class="sd">        List of available compute functions.</span>
 
 <span class="sd">        Access profile: lynguine access names only. Restricted / unrestricted</span>
-<span class="sd">        (CIP-0021): access names plus vongole-admitted components.</span>
+<span class="sd">        (CIP-0021): access names plus vongole-admitted components. Development</span>
+<span class="sd">        (CIP-0025): also includes operator-loaded vongole candidates.</span>
 
 <span class="sd">        :return: List of available compute functions.</span>
 <span class="sd">        :rtype: list[dict]</span>
@@ -2129,7 +2201,22 @@
         <span class="n">admitted</span> <span class="o">=</span> <span class="n">admitted_compute_entries</span><span class="p">(</span>
             <span class="n">minimum_level</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_minimum_evidence"</span><span class="p">,</span> <span class="s2">"L1"</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">base</span><span class="p">)</span> <span class="o">+</span> <span class="n">admitted</span>
+        <span class="n">combined</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">base</span><span class="p">)</span> <span class="o">+</span> <span class="n">admitted</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_DEVELOPMENT</span>
+
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_DEVELOPMENT</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">vongole.candidates</span><span class="w"> </span><span class="kn">import</span> <span class="n">candidate_compute_entries</span>
+            <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+                <span class="n">candidate_compute_entries</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># type: ignore[assignment]</span>
+            <span class="k">if</span> <span class="n">candidate_compute_entries</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">seen</span> <span class="o">=</span> <span class="p">{</span><span class="n">entry</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">combined</span><span class="p">}</span>
+                <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">candidate_compute_entries</span><span class="p">(</span>
+                    <span class="n">on_invoke</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_record_candidate_used</span>
+                <span class="p">):</span>
+                    <span class="k">if</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                        <span class="n">combined</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">combined</span>
     
 <div class="viewcode-block" id="Compute.filter">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.filter">[docs]</a>
@@ -2207,7 +2294,14 @@
 <div class="viewcode-block" id="Compute.from_flow">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.from_flow">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_flow</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">interface</span><span class="p">,</span>
+        <span class="n">compute_profile</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Create a Compute instance from an interface.</span>
 
@@ -2216,12 +2310,21 @@
 
 <span class="sd">        :param interface: The interface to create the Compute from.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
-<span class="sd">        :param compute_profile: Optional profile override (CIP-0021).</span>
+<span class="sd">        :param compute_profile: Optional profile override (CIP-0021 / CIP-0025).</span>
+<span class="sd">        :param candidate_paths: Operator-supplied candidate paths (development only).</span>
+<span class="sd">        :param project_root: Project root confining ``candidate_paths``.</span>
 <span class="sd">        :return: A new Compute instance.</span>
 <span class="sd">        :rtype: Compute</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Interface</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Interface must be a dictionary or of type Interface."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">project_root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
+                <span class="n">interface</span><span class="p">,</span>
+                <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+                <span class="n">candidate_paths</span><span class="o">=</span><span class="n">candidate_paths</span><span class="p">,</span>
+                <span class="n">project_root</span><span class="o">=</span><span class="n">project_root</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span></div>
 
        

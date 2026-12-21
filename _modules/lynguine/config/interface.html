@@ -92,6 +92,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
@@ -1431,30 +1432,22 @@
                 
                 <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Appending contents of parent constants to constants."</span><span class="p">)</span>
                 <span class="c1"># stack the constants horizontally.</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="p">{</span>
-                        <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
-                        <span class="s2">"specifications"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"specifications"</span><span class="p">]</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"specifications"</span><span class="p">]</span>
-                    <span class="p">}</span>
-                <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="p">{</span>
-                        <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
-                        <span class="s2">"specifications"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"specifications"</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]]</span>
-                    <span class="p">}</span>
-                <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="p">{</span>
-                        <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
-                        <span class="s2">"specifications"</span> <span class="p">:</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]]</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"specifications"</span><span class="p">]</span>
-                    <span class="p">}</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="p">{</span>
-                        <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
-                        <span class="s2">"specifications"</span> <span class="p">:</span> <span class="p">[</span>
-                            <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">],</span>
-                            <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">],</span>
-                        <span class="p">]</span>
-                    <span class="p">}</span>
-                
+                <span class="n">parent_constants</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]</span>
+                <span class="n">child_constants</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]</span>
+                <span class="n">merged</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">}</span>
+                <span class="c1"># Carry the index through (as for input) so the stacked frame</span>
+                <span class="c1"># can be finalised. Parent takes precedence, then child.</span>
+                <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="p">(</span><span class="n">parent_constants</span><span class="p">,</span> <span class="n">child_constants</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="s2">"index"</span> <span class="ow">in</span> <span class="n">source</span><span class="p">:</span>
+                        <span class="n">merged</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">source</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span>
+                        <span class="k">break</span>
+                <span class="n">merged</span><span class="p">[</span><span class="s2">"specifications"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">parent_constants</span><span class="p">[</span><span class="s2">"specifications"</span><span class="p">]</span> <span class="k">if</span> <span class="n">parent_constants</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span> <span class="k">else</span> <span class="p">[</span><span class="n">parent_constants</span><span class="p">]</span>
+                <span class="p">)</span> <span class="o">+</span> <span class="p">(</span>
+                    <span class="n">child_constants</span><span class="p">[</span><span class="s2">"specifications"</span><span class="p">]</span> <span class="k">if</span> <span class="n">child_constants</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span> <span class="k">else</span> <span class="p">[</span><span class="n">child_constants</span><span class="p">]</span>
+                <span class="p">)</span>
+                <span class="k">return</span> <span class="n">merged</span>
+
             <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">:</span>
                 <span class="c1"># Check if key is also in parent and is listed as an append key.</span>
                 <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">][</span><span class="s2">"append"</span><span class="p">]:</span>
@@ -1710,7 +1703,7 @@
                 <span class="p">}</span>
 
             <span class="k">if</span> <span class="s2">"mapping"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"cosntants"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">mapping</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">mapping</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapping</span>
 
@@ -1801,8 +1794,12 @@
 <span class="sd">        :param raise_error_if_not_found: Whether to raise an error if the file is not found or empty,</span>
 <span class="sd">                                        defaults to True. If False, an empty interface will be created.</span>
 <span class="sd">        :type raise_error_if_not_found: bool</span>
-<span class="sd">        :param allowed_roots: Directories the config file must sit under. Omit to use</span>
-<span class="sd">            ``directory``. Pass ``None`` to opt out of confinement.</span>
+<span class="sd">        :param allowed_roots: Directories the config file, and the data paths it</span>
+<span class="sd">            configures (``input``, ``constants`` and so on), must sit under. Omit to use</span>
+<span class="sd">            ``directory``. Pass ``None`` to opt out of confinement. To read data from a</span>
+<span class="sd">            shared directory outside ``directory`` (for example a common ``constants``</span>
+<span class="sd">            directory), the caller lists that directory here explicitly; YAML cannot</span>
+<span class="sd">            enlarge the jail. ``inherit.directory`` is added automatically.</span>
 <span class="sd">        :param unbounded_paths: If True, do not confine the config path (explicit opt-out).</span>
 <span class="sd">        :type unbounded_paths: bool</span>
 <span class="sd">        :return: A new Interface instance loaded from the specified file.</span>

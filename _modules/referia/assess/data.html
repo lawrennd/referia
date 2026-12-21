@@ -92,6 +92,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_profile"><code class="docutils literal notranslate"><span class="pre">Compute.compute_profile</span></code></a></li>
@@ -1134,6 +1135,9 @@
         <span class="n">compute</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">compute_cls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Construct a CustomDataFrame from an interface object.</span>
@@ -1147,23 +1151,33 @@
 <span class="sd">        that don't have explicit mappings.</span>
 
 <span class="sd">        CIP-0029 / lynguine CIP-0007 DI: forward ``compute`` / ``compute_cls`` /</span>
-<span class="sd">        ``compute_profile``. Default engine is referia's ``Compute`` (restricted).</span>
+<span class="sd">        ``compute_profile`` (and CIP-002A ``candidate_paths`` / ``project_root``).</span>
+<span class="sd">        Default engine is referia's ``Compute`` (restricted).</span>
 
 <span class="sd">        :param interface: Interface object.</span>
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict.</span>
 <span class="sd">        :param compute: Optional Compute instance or compute config.</span>
 <span class="sd">        :param compute_cls: Optional Compute subclass when building from interface.</span>
 <span class="sd">        :param compute_profile: Optional profile override.</span>
+<span class="sd">        :param candidate_paths: Confined candidate paths (development profile only).</span>
+<span class="sd">        :param project_root: Confinement root for ``candidate_paths``.</span>
 <span class="sd">        :return: A CustomDataFrame object.</span>
 <span class="sd">        :rtype: CustomDataFrame</span>
 <span class="sd">        """</span>
         <span class="c1"># Call parent from_flow to process the interface (applies explicit mappings)</span>
-        <span class="n">cdf</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span>
-            <span class="n">interface</span><span class="p">,</span>
-            <span class="n">compute</span><span class="o">=</span><span class="n">compute</span><span class="p">,</span>
-            <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span> <span class="k">if</span> <span class="n">compute_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Compute</span><span class="p">,</span>
-            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="n">flow_kwargs</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"compute"</span><span class="p">:</span> <span class="n">compute</span><span class="p">,</span>
+            <span class="s2">"compute_cls"</span><span class="p">:</span> <span class="n">compute_cls</span> <span class="k">if</span> <span class="n">compute_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Compute</span><span class="p">,</span>
+            <span class="s2">"compute_profile"</span><span class="p">:</span> <span class="n">compute_profile</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="n">project_root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="n">compute_profile</span> <span class="o">==</span> <span class="s2">"development"</span>
+        <span class="p">):</span>
+            <span class="n">flow_kwargs</span><span class="p">[</span><span class="s2">"candidate_paths"</span><span class="p">]</span> <span class="o">=</span> <span class="n">candidate_paths</span>
+            <span class="n">flow_kwargs</span><span class="p">[</span><span class="s2">"project_root"</span><span class="p">]</span> <span class="o">=</span> <span class="n">project_root</span>
+        <span class="n">cdf</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="o">**</span><span class="n">flow_kwargs</span><span class="p">)</span>
 
         <span class="c1"># Now augment column names for any columns that don't have explicit mappings</span>
         <span class="c1"># This happens AFTER interface mappings are applied, so no conflicts</span>
@@ -2438,6 +2452,9 @@
         <span class="n">compute</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">compute_cls</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">compute_profile</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Compute</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Resolve a Compute engine from an instance, config, or interface.</span>
@@ -2452,14 +2469,23 @@
 <span class="sd">        :param compute: Existing Compute, or a dict/Interface compute config.</span>
 <span class="sd">        :param compute_cls: Optional Compute subclass for construction.</span>
 <span class="sd">        :param compute_profile: Optional profile override.</span>
+<span class="sd">        :param candidate_paths: Confined candidate paths (development profile only).</span>
+<span class="sd">        :param project_root: Confinement root for ``candidate_paths``.</span>
 <span class="sd">        :return: A referia.assess.compute.Compute object (unless overridden).</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">compute_from_flow</span><span class="p">(</span>
-            <span class="n">interface</span><span class="p">,</span>
-            <span class="n">compute</span><span class="o">=</span><span class="n">compute</span><span class="p">,</span>
-            <span class="n">compute_cls</span><span class="o">=</span><span class="n">compute_cls</span> <span class="k">if</span> <span class="n">compute_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Compute</span><span class="p">,</span>
-            <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="n">flow_kwargs</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"compute"</span><span class="p">:</span> <span class="n">compute</span><span class="p">,</span>
+            <span class="s2">"compute_cls"</span><span class="p">:</span> <span class="n">compute_cls</span> <span class="k">if</span> <span class="n">compute_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Compute</span><span class="p">,</span>
+            <span class="s2">"compute_profile"</span><span class="p">:</span> <span class="n">compute_profile</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="n">project_root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="n">compute_profile</span> <span class="o">==</span> <span class="s2">"development"</span>
+        <span class="p">):</span>
+            <span class="n">flow_kwargs</span><span class="p">[</span><span class="s2">"candidate_paths"</span><span class="p">]</span> <span class="o">=</span> <span class="n">candidate_paths</span>
+            <span class="n">flow_kwargs</span><span class="p">[</span><span class="s2">"project_root"</span><span class="p">]</span> <span class="o">=</span> <span class="n">project_root</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">compute_from_flow</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="o">**</span><span class="n">flow_kwargs</span><span class="p">)</span></div>
 </div>
 
            
