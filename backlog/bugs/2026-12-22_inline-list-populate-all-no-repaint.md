@@ -1,7 +1,7 @@
 ---
 id: "2026-12-22_inline-list-populate-all-no-repaint"
 title: "inline_list: PopulateButton 'all filtered' does not repaint rendered rows"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-22"
 last_updated: "2026-12-22"
@@ -49,3 +49,12 @@ several widgets per row, so the repaint must cover all of them, not only
 
 - Trial config: OneDrive `referia/.scratch_scan/pdfpages/_referia.yml`
 - lynguine `pdf_outline_ranges(fields=...)` (lynguine cfcc2a9)
+
+## Progress Updates
+
+### 2026-12-22
+Completed in 4d892fd. On inline_list layouts without detail fields, per-row
+Populate and Populate-all now return the status chip plus out-of-band swaps of
+each populated row's widgets (row-scoped ids), so rows appended by Load more
+repaint too. Layouts with detail fields still re-render the review panel.
+Verified live on the PhD pdfpages stage.
