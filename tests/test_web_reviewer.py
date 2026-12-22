@@ -1415,6 +1415,50 @@ class TestDocumentEntries:
         assert source_dir.resolve() in roots
         assert store_dir.resolve() in roots
 
+    def _paged_editpdf_reviewer(self, tmp_path):
+        source_dir = tmp_path / "source"
+        source_dir.mkdir()
+        src_pdf = source_dir / "app.pdf"
+        src_pdf.write_bytes(b"%PDF-1.1\n%%EOF\n")
+        reviewer, _, _ = _build_reviewer(
+            index_vals=["Alice"],
+            col_vals={"AppPDF": "app.pdf"},
+            extra={
+                "editpdf": [{
+                    "sourcedirectory": str(source_dir),
+                    "storedirectory": str(tmp_path / "pdfs"),
+                    "field": "AppPDF",
+                    "name": "CV",
+                    "pages": {"first": "CVFirst", "last": "CVLast"},
+                }],
+            },
+        )
+        return reviewer, src_pdf
+
+    def test_editpdf_with_pages_extracts_instead_of_serving_source(self, tmp_path, monkeypatch):
+        reviewer, src_pdf = self._paged_editpdf_reviewer(tmp_path)
+        extracted = tmp_path / "pdfs" / "Alice_CV.pdf"
+        calls = []
+
+        def fake_prepare(view):
+            calls.append(view["name"])
+            return extracted
+
+        monkeypatch.setattr(reviewer, "_prepare_edit_pdf", fake_prepare)
+        path = reviewer._resolve_editpdf_file(reviewer._interface_section("editpdf")[0])
+        assert calls == ["CV"]
+        assert path == extracted
+
+    def test_editpdf_with_pages_falls_back_when_extraction_fails(self, tmp_path, monkeypatch):
+        reviewer, src_pdf = self._paged_editpdf_reviewer(tmp_path)
+
+        def failing_prepare(view):
+            raise ValueError("no page numbers")
+
+        monkeypatch.setattr(reviewer, "_prepare_edit_pdf", failing_prepare)
+        path = reviewer._resolve_editpdf_file(reviewer._interface_section("editpdf")[0])
+        assert path == src_pdf
+
 
 class TestDocumentGeneration:
     def test_list_document_entries(self):

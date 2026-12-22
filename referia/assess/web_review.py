@@ -2021,6 +2021,12 @@ class WebReviewer:
         dest = (store_dir / dest_name) if store_dir is not None else None
         if dest is not None and dest.is_file():
             return dest
+        if dest is not None and view.get("pages") and orig.is_file():
+            # A page-range view must not fall back to the whole source PDF.
+            try:
+                return self._prepare_edit_pdf(view)
+            except Exception as exc:
+                log.warning(f"Could not extract pages for editpdf {view.get('name')!r}: {exc}")
         return orig
 
     def _redactpdf_dest(self, view: dict):
@@ -2547,19 +2553,22 @@ class WebReviewer:
         Mirrors the non-open part of :meth:`referia.system.Sys.edit_files` so
         the web UI can offer a download instead of launching Preview.
         """
+        views = self._interface_section("editpdf")
+        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
+            raise IndexError(f"No editpdf entry at index {n}")
+        return self._prepare_edit_pdf(views[n])
+
+    def _prepare_edit_pdf(self, view: dict):
+        """Copy/extract one ``editpdf`` *view* into its ``storedirectory``."""
         import os
         from pathlib import Path
 
         from referia.util.files import to_valid_file
         from referia.util.misc import renderable
 
-        views = self._interface_section("editpdf")
-        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
-            raise IndexError(f"No editpdf entry at index {n}")
-        view = views[n]
         val = self._extract_file_value(view)
         if not isinstance(val, str) or not val:
-            raise FileNotFoundError(f"No file value for editpdf[{n}]")
+            raise FileNotFoundError(f"No file value for editpdf {view.get('name')!r}")
         if "storedirectory" not in view or "sourcedirectory" not in view:
             raise ValueError("editpdf entry requires sourcedirectory and storedirectory")
 
