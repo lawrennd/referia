@@ -471,6 +471,7 @@ class WebReviewer:
             self._apply_field_defaults()
             self._run_review_precompute()
             self._run_interface_compute()
+            self._run_interface_compute_all_rows()
             self._sync_candidate_store_status()
 
         # Session filter/sort state for display.layout: inline_list (CIP-0010).
@@ -1048,6 +1049,12 @@ class WebReviewer:
         """
         defaults: dict[str, Any] = {}
         sources: dict[str, str] = {}
+        # An implicit False would count as "filled" and block soft-fill of
+        # flags that top-level ``compute:`` owns (e.g. section ``present``).
+        top = self._interface["compute"] if "compute" in self._interface else []
+        if isinstance(top, dict):
+            top = [top]
+        soft_filled = set(self._compute_field_names(list(top or [])))
         for spec in self._iter_review_widget_specs():
             if not isinstance(spec, dict):
                 continue
@@ -1075,7 +1082,7 @@ class WebReviewer:
             if "value" in spec:
                 defaults[field] = spec["value"]
                 continue
-            if spec.get("type") in {"Checkbox", "Flag"}:
+            if spec.get("type") in {"Checkbox", "Flag"} and field not in soft_filled:
                 defaults[field] = False
         self._field_default_sources = sources
         return defaults
@@ -1425,6 +1432,7 @@ class WebReviewer:
         # skips compute_pre — force review precomputes after reload.
         self._run_review_precompute()
         self._run_interface_compute()
+        self._run_interface_compute_all_rows()
 
     # ------------------------------------------------------------------
     # Widget spec extraction
@@ -1889,6 +1897,26 @@ class WebReviewer:
             )
         finally:
             os.chdir(_orig)
+
+    def _run_interface_compute_all_rows(self) -> None:
+        """Run top-level ``compute:`` on every row for ``inline_list`` layouts.
+
+        Side-by-side review computes on index change; an inline list shows
+        every row without selecting it, so soft-fill would otherwise only
+        reach the boot row. Restores the active index afterwards.
+        """
+        if "compute" not in self._interface:
+            return
+        if self.get_display_layout() != "inline_list":
+            return
+        current = self.get_index()
+        for idx in list(self._data.index):
+            if idx == current:
+                continue
+            self.set_index(idx)
+            self._run_interface_compute()
+        if current is not None:
+            self.set_index(current)
 
     def _interface_section(self, key: str) -> list:
         try:

@@ -924,6 +924,33 @@ class TestReviewComputeRegistration:
         reviewer._run_interface_compute()
         data._compute.run.assert_not_called()
 
+    def test_run_interface_compute_all_rows_inline_list(self, tmp_path):
+        reviewer, data, _ = _build_reviewer(
+            extra={
+                "compute": [{"field": "x", "function": "noop"}],
+                "display": {"layout": "inline_list"},
+            },
+            index_vals=["r0", "r1", "r2"],
+        )
+        reviewer._directory = str(tmp_path)
+        reviewer.set_index("r1")
+        seen = []
+        data._compute = MagicMock()
+        data._compute.run.side_effect = lambda df, cfg: seen.append(reviewer.get_index())
+        reviewer._run_interface_compute_all_rows()
+        assert seen == ["r0", "r2"]
+        assert reviewer.get_index() == "r1"
+
+    def test_run_interface_compute_all_rows_skips_side_by_side(self, tmp_path):
+        reviewer, data, _ = _build_reviewer(
+            extra={"compute": [{"field": "x", "function": "noop"}]},
+            index_vals=["r0", "r1"],
+        )
+        reviewer._directory = str(tmp_path)
+        data._compute = MagicMock()
+        reviewer._run_interface_compute_all_rows()
+        data._compute.run.assert_not_called()
+
     def test_load_flows_reregisters_and_runs_compute(self, tmp_path, monkeypatch):
         """reload path must re-register precompute and run top-level compute."""
         import os
@@ -2405,6 +2432,28 @@ class TestRowsAndFilters:
         assert reviewer._field_defaults["done"] is False
         assert "no field" not in reviewer._field_defaults
         assert reviewer._field_default_sources == {}
+
+    def test_checkbox_owned_by_top_level_compute_has_no_implicit_default(self):
+        """Implicit False would block ``refresh: false`` soft-fill of the flag."""
+        reviewer, _, _ = _build_reviewer(
+            review=[
+                {"type": "Checkbox", "field": "CVPresent"},
+                {"type": "Checkbox", "field": "Explicit", "default": False},
+                {"type": "Checkbox", "field": "complete"},
+            ],
+            extra={
+                "compute": [
+                    {
+                        "function": "pdf_outline_ranges",
+                        "field": ["CVFirstPage", "CVPresent", "Explicit"],
+                        "refresh": False,
+                    }
+                ]
+            },
+        )
+        assert "CVPresent" not in reviewer._field_defaults
+        assert reviewer._field_defaults["Explicit"] is False
+        assert reviewer._field_defaults["complete"] is False
 
     def test_dict_source_and_value_together_prefers_literal(self):
         reviewer, data, storage = _build_reviewer(
