@@ -56,6 +56,19 @@ class TestColumnAndElementOps:
         cdf._column = None
         assert cdf.get_column_values() is None
 
+    def test_get_column_values_for_index_name_delegates_to_lynguine(self):
+        from lynguine.assess.data import CustomDataFrame as LynguineFrame
+
+        cdf = _writable_frame()
+        cdf.index.name = "row_id"
+        sentinel = pd.Series(list(cdf.index), name="row_id")
+        with patch.object(cdf, "get_column", return_value="row_id"), patch.object(
+            LynguineFrame, "get_column_values", return_value=sentinel
+        ) as parent:
+            series = cdf.get_column_values()
+        parent.assert_called_once_with()
+        assert series is sentinel
+
     def test_get_value_underscore_and_none(self):
         cdf = _writable_frame()
         # "_" short-circuits before lookup

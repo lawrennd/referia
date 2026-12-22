@@ -891,6 +891,29 @@ class TestReviewComputeRegistration:
         reviewer._ensure_compute_target_columns()
         assert "from_dict" in assigned
 
+    def test_ensure_augments_cache_column_names_when_columns_added(self):
+        reviewer, data, _ = _build_reviewer(
+            extra={"compute": {"field": "fresh", "function": "noop"}}
+        )
+        data.columns = []
+        data.__setitem__.side_effect = lambda k, v: None
+        data._precompute = []
+        data._postcompute = []
+        cache = MagicMock()
+        data._d = {"cache": cache}
+        reviewer._ensure_compute_target_columns()
+        data._augment_column_names.assert_called_once_with(cache)
+
+    def test_field_defaults_accept_dict_top_level_compute(self):
+        reviewer, _, _ = _build_reviewer(
+            review=[{"type": "Checkbox", "field": "present"},
+                    {"type": "Checkbox", "field": "complete"}],
+            extra={"compute": {"field": "present", "function": "noop"}},
+        )
+        defaults = reviewer._build_field_defaults()
+        assert "present" not in defaults
+        assert defaults["complete"] is False
+
     def test_run_interface_compute_chdirs_and_delegates(self, tmp_path, monkeypatch):
         import os
 
@@ -1327,6 +1350,20 @@ class TestDocumentEntries:
         assert entries[-1]["kind"] == "localpdf"
         assert entries[-1]["n"] == 0
 
+    def test_list_pdf_entries_non_numeric_order_sorts_as_zero(self, tmp_path):
+        reviewer, _, _ = _build_reviewer(
+            extra={
+                "localpdf": [
+                    {"directory": str(tmp_path), "field": "AppPDF",
+                     "name": "late", "order": 5},
+                    {"directory": str(tmp_path), "field": "AppPDF",
+                     "name": "bad", "order": "first"},
+                ],
+            },
+        )
+        entries = reviewer.list_pdf_entries()
+        assert [e["label"] for e in entries] == ["bad", "late"]
+
     def test_get_record_document_missing_field(self, tmp_path):
         reviewer, _, _ = _build_reviewer(
             extra={"localpdf": [{"directory": str(tmp_path), "field": "ThesisPDF"}]},
@@ -1677,6 +1714,27 @@ class TestDocumentGeneration:
         assert dest.is_file()
         assert dest.parent == store_dir.resolve()
         assert dest.name.startswith("Alice_")
+
+    def test_ensure_edit_pdf_rejects_bad_index_and_missing_value(self, tmp_path):
+        reviewer, _, _ = _build_reviewer(
+            index_vals=["Alice"],
+            col_vals={},
+            extra={
+                "editpdf": [{
+                    "sourcedirectory": str(tmp_path),
+                    "storedirectory": str(tmp_path),
+                    "field": "ThesisPDF",
+                    "name": "abstract",
+                }],
+            },
+        )
+        with pytest.raises(IndexError):
+            reviewer.ensure_edit_pdf(3)
+        with pytest.raises(IndexError):
+            reviewer.ensure_edit_pdf(-1)
+        with patch.object(reviewer, "_extract_file_value", return_value=None):
+            with pytest.raises(FileNotFoundError):
+                reviewer.ensure_edit_pdf(0)
 
 
 # ---------------------------------------------------------------------------
