@@ -471,6 +471,7 @@ class WebReviewer:
             self._apply_field_defaults()
             self._run_review_precompute()
             self._run_interface_compute()
+            self._run_interface_compute_all_rows()
             self._sync_candidate_store_status()
 
         # Session filter/sort state for display.layout: inline_list (CIP-0010).
@@ -1048,6 +1049,12 @@ class WebReviewer:
         """
         defaults: dict[str, Any] = {}
         sources: dict[str, str] = {}
+        # An implicit False would count as "filled" and block soft-fill of
+        # flags that top-level ``compute:`` owns (e.g. section ``present``).
+        top = self._interface["compute"] if "compute" in self._interface else []
+        if isinstance(top, dict):
+            top = [top]
+        soft_filled = set(self._compute_field_names(list(top or [])))
         for spec in self._iter_review_widget_specs():
             if not isinstance(spec, dict):
                 continue
@@ -1075,7 +1082,7 @@ class WebReviewer:
             if "value" in spec:
                 defaults[field] = spec["value"]
                 continue
-            if spec.get("type") in {"Checkbox", "Flag"}:
+            if spec.get("type") in {"Checkbox", "Flag"} and field not in soft_filled:
                 defaults[field] = False
         self._field_default_sources = sources
         return defaults
@@ -1381,6 +1388,17 @@ class WebReviewer:
         finally:
             os.chdir(_orig)
 
+    def save_cache_flows(self) -> None:
+        """Persist only cache partitions to their configured checkpoint stores."""
+        import os
+
+        _orig = os.getcwd()
+        try:
+            os.chdir(self._directory)
+            self._data.save_cache_flows()
+        finally:
+            os.chdir(_orig)
+
     def load_flows(self, reload: bool = False) -> None:
         """Reload data from the configured source files.
 
@@ -1425,6 +1443,7 @@ class WebReviewer:
         # skips compute_pre — force review precomputes after reload.
         self._run_review_precompute()
         self._run_interface_compute()
+        self._run_interface_compute_all_rows()
 
     # ------------------------------------------------------------------
     # Widget spec extraction
@@ -1544,9 +1563,16 @@ class WebReviewer:
         Paths are resolved on the server; the returned dicts are metadata for
         the document panel.  Serving goes through ``/record-document/{kind}/{n}``.
 
+        Entries are listed by kind (``localpdf``, ``editpdf``, ``redactpdf``)
+        then config order, unless a view sets a numeric ``order``: entries are
+        then stably sorted by ``order`` (missing counts as 0), so e.g.
+        ``order: 100`` on the whole-application ``localpdf`` moves it after
+        the extracted sections.
+
         :return: List of ``kind``, ``n``, ``label``, ``exists`` dicts.
         """
         entries: list[dict] = []
+        orders: list[float] = []
         for kind in ("localpdf", "editpdf", "redactpdf"):
             for n, view in enumerate(self._interface_section(kind)):
                 if not isinstance(view, dict):
@@ -1562,7 +1588,16 @@ class WebReviewer:
                 if "visible_if" in view:
                     entry["visible_if"] = view["visible_if"]
                 entries.append(entry)
-        return entries
+                try:
+                    orders.append(float(view.get("order", 0) or 0))
+                except (TypeError, ValueError):
+                    log.warning(
+                        "Ignoring non-numeric order %r on %s[%s]",
+                        view.get("order"), kind, n,
+                    )
+                    orders.append(0.0)
+        ranked = sorted(range(len(entries)), key=lambda i: orders[i])
+        return [entries[i] for i in ranked]
 
     def get_record_document(self, kind: str, n: int):
         """Return the resolved PDF path for ``localpdf``/``editpdf``/``redactpdf``.
@@ -1848,12 +1883,20 @@ class WebReviewer:
             elif isinstance(top, dict):
                 specs.append(top)
 
+        added = False
         for col in self._compute_field_names(specs):
             if col in self._data.columns:
                 continue
             # Prefer __setitem__ (cache path). referia.add_column requires
             # series/scores and fails when only input/output are present.
             self._data[col] = None
+            added = True
+        if (
+            added
+            and hasattr(self._data, "_augment_column_names")
+            and "cache" in getattr(self._data, "_d", {})
+        ):
+            self._data._augment_column_names(self._data._d["cache"])
 
     def _run_review_precompute(self) -> None:
         """Run ``review: type: precompute`` with cwd on the review directory.
@@ -1889,6 +1932,26 @@ class WebReviewer:
             )
         finally:
             os.chdir(_orig)
+
+    def _run_interface_compute_all_rows(self) -> None:
+        """Run top-level ``compute:`` on every row for ``inline_list`` layouts.
+
+        Side-by-side review computes on index change; an inline list shows
+        every row without selecting it, so soft-fill would otherwise only
+        reach the boot row. Restores the active index afterwards.
+        """
+        if "compute" not in self._interface:
+            return
+        if self.get_display_layout() != "inline_list":
+            return
+        current = self.get_index()
+        for idx in list(self._data.index):
+            if idx == current:
+                continue
+            self.set_index(idx)
+            self._run_interface_compute()
+        if current is not None:
+            self.set_index(current)
 
     def _interface_section(self, key: str) -> list:
         try:
@@ -1977,6 +2040,12 @@ class WebReviewer:
         dest = (store_dir / dest_name) if store_dir is not None else None
         if dest is not None and dest.is_file():
             return dest
+        if dest is not None and view.get("pages") and orig.is_file():
+            # A page-range view must not fall back to the whole source PDF.
+            try:
+                return self._prepare_edit_pdf(view)
+            except Exception as exc:
+                log.warning(f"Could not extract pages for editpdf {view.get('name')!r}: {exc}")
         return orig
 
     def _redactpdf_dest(self, view: dict):
@@ -2503,19 +2572,22 @@ class WebReviewer:
         Mirrors the non-open part of :meth:`referia.system.Sys.edit_files` so
         the web UI can offer a download instead of launching Preview.
         """
+        views = self._interface_section("editpdf")
+        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
+            raise IndexError(f"No editpdf entry at index {n}")
+        return self._prepare_edit_pdf(views[n])
+
+    def _prepare_edit_pdf(self, view: dict):
+        """Copy/extract one ``editpdf`` *view* into its ``storedirectory``."""
         import os
         from pathlib import Path
 
         from referia.util.files import to_valid_file
         from referia.util.misc import renderable
 
-        views = self._interface_section("editpdf")
-        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
-            raise IndexError(f"No editpdf entry at index {n}")
-        view = views[n]
         val = self._extract_file_value(view)
         if not isinstance(val, str) or not val:
-            raise FileNotFoundError(f"No file value for editpdf[{n}]")
+            raise FileNotFoundError(f"No file value for editpdf {view.get('name')!r}")
         if "storedirectory" not in view or "sourcedirectory" not in view:
             raise ValueError("editpdf entry requires sourcedirectory and storedirectory")
 

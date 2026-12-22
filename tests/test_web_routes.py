@@ -1164,11 +1164,34 @@ class TestPostPopulate:
         reviewer.get_sort_specs.return_value = []
         reviewer.get_filter_state.return_value = {}
         reviewer.get_display_detail_field.return_value = None
+        reviewer.get_display_detail_fields.return_value = ["Summary"]
+        reviewer.get_display_detail_text_chars.return_value = None
+        reviewer.get_display_detail_max_items.return_value = None
+        reviewer.get_display_detail_markdown.return_value = False
         reviewer.get_row_data.return_value = {"title": "Alice"}
         response = client.post("/populate/SummaryBtn", data={"index": "alice"})
         assert response.status_code == 200
         assert 'class="inline-listing"' in response.text
         assert 'id="widget-Summary"' not in response.text
+
+    def test_inline_list_populate_swaps_row_widgets(self, populate_client):
+        client, reviewer = populate_client
+        reviewer.get_display_layout.return_value = "inline_list"
+        reviewer.get_display_detail_fields.return_value = []
+        reviewer.get_index.return_value = "alice"
+        reviewer.get_row_data.return_value = {
+            "title": "Alice",
+            "Summary": "fresh summary",
+        }
+        response = client.post("/populate/SummaryBtn", data={"index": "alice"})
+        assert response.status_code == 200
+        assert response.headers.get("HX-Retarget") == "#status-bar"
+        assert 'class="inline-listing"' not in response.text
+        assert 'id="widget-Summary-alice"' in response.text
+        assert 'hx-swap-oob="true"' in response.text
+        assert "generated text" in response.text
+        # Collapse wrapper is dropped so the OOB target is top-level.
+        assert "<details" not in response.text
 
     def test_once_skips_filled_without_refresh_if(self, populate_client):
         client, reviewer = populate_client
@@ -1306,6 +1329,43 @@ class TestPostPopulateAll:
         assert "Segment document 2/2" in response.text
         assert "Save when ready." in response.text
         assert "Segment document all filtered" not in response.text
+        assert 'class="inline-listing"' not in response.text
+
+    def test_populate_all_returns_chip_when_row_swap_fails(self):
+        reviewer = self._listing_reviewer()
+        reviewer.get_value.return_value = ""
+        with patch(
+            "referia.web.routes._listing_row_oob_parts",
+            side_effect=RuntimeError("row swap boom"),
+        ), patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert response.status_code == 200
+        assert "Segment document 2/2" in response.text
+        assert "row swap boom" not in response.text
+
+    def test_populate_all_swaps_populated_row_widgets(self):
+        reviewer = self._listing_reviewer()
+        unit_spec = {"type": "Text", "field": "units", "args": {}}
+        btn = reviewer.get_review_specs.return_value[0]
+        reviewer.get_review_specs.return_value = [unit_spec, btn]
+        reviewer.get_widget_specs.return_value = [unit_spec, btn]
+        reviewer.get_value.return_value = ""
+        current = {"idx": None}
+        reviewer.set_index.side_effect = lambda idx: current.__setitem__("idx", idx)
+        reviewer.get_index.side_effect = lambda: current["idx"]
+        reviewer.get_row_data.side_effect = lambda *a, **k: {
+            "units": f"units-{current['idx']}"
+        }
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert response.status_code == 200
+        assert 'id="widget-units-a"' in response.text
+        assert 'id="widget-units-b"' in response.text
+        assert "units-b" in response.text
         assert 'class="inline-listing"' not in response.text
 
     def test_skip_filled_false_overwrites_filled_rows(self):
@@ -2741,3 +2801,95 @@ class TestListingChromeHelpers:
         assert response.status_code == 200
         assert "no compute spec" in response.text.lower()
         reviewer.run_populate.assert_not_called()
+
+    def test_flush_after_populate_batch_prefers_cache_save_for_persisted_cache_target(
+        self,
+    ):
+        from referia.web.routes import _flush_after_populate_batch
+
+        reviewer = MagicMock()
+        reviewer._data = MagicMock()
+        reviewer._data._name_column_map = {}
+        reviewer._data.get_column_type.return_value = "cache"
+        reviewer._data.types = {"cache": ("cache",), "output": ("output",)}
+        reviewer._data.interface = {"cache": {"filename": "_cache.parquet"}}
+
+        _flush_after_populate_batch(reviewer, target="extraction_phrases")
+        reviewer.save_cache_flows.assert_called_once_with()
+        reviewer.save_flows.assert_not_called()
+
+        reviewer.reset_mock()
+        reviewer._data.get_column_type.return_value = "output"
+        _flush_after_populate_batch(reviewer, target="concern_payload")
+        reviewer.save_flows.assert_called_once_with()
+        reviewer.save_cache_flows.assert_not_called()
+
+    def test_listing_row_oob_parts_guards(self):
+        from referia.web.routes import _listing_row_oob_parts
+
+        reviewer = MagicMock()
+        reviewer._interface = None
+        assert _listing_row_oob_parts(reviewer, []) == []
+
+        reviewer.get_review_specs.side_effect = RuntimeError("no specs")
+        assert _listing_row_oob_parts(reviewer, ["a"]) == []
+
+        reviewer.get_review_specs.side_effect = None
+        reviewer.get_review_specs.return_value = [{"type": "Text"}]
+        with patch(
+            "referia.web.routes.listing_row_extra_specs",
+            return_value=[{"type": "Text"}, "not-a-spec"],
+        ):
+            assert _listing_row_oob_parts(reviewer, ["a"]) == []
+
+    def test_is_persisted_cache_target_guards(self):
+        from referia.web.routes import _is_persisted_cache_target
+
+        assert _is_persisted_cache_target(MagicMock(), None) is False
+
+        reviewer = MagicMock()
+        reviewer._data = None
+        assert _is_persisted_cache_target(reviewer, "x") is False
+
+        reviewer._data = MagicMock()
+        reviewer._data.types = {"cache": ("cache",)}
+        reviewer._data.interface = {"cache": {}}
+        reviewer._data._name_column_map = {"Display Name": "display_name"}
+        reviewer._data.get_column_type.return_value = "cache"
+        assert _is_persisted_cache_target(reviewer, "Display Name") is True
+        reviewer._data.get_column_type.assert_called_with("display_name")
+
+        reviewer._data.get_column_type.side_effect = KeyError("display_name")
+        assert _is_persisted_cache_target(reviewer, "Display Name") is False
+
+    def test_inline_list_populate_tolerates_detail_and_index_errors(
+        self, populate_client
+    ):
+        client, reviewer = populate_client
+        reviewer.get_display_layout.return_value = "inline_list"
+        reviewer.get_display_detail_fields.side_effect = RuntimeError("no detail")
+        reviewer.get_index.side_effect = RuntimeError("no index")
+        response = client.post("/populate/SummaryBtn")
+        assert response.status_code == 200
+        assert response.headers.get("HX-Retarget") == "#status-bar"
+        assert 'id="widget-Summary-' not in response.text
+
+    def test_singleton_output_side_by_side_renders_single_selector_entry(self):
+        import pandas as pd
+
+        reviewer = _build_mock_reviewer()
+        reviewer.index_list.return_value = [f"p{i}" for i in range(50)]
+        reviewer.get_index.return_value = "p0"
+        reviewer.get_display_layout.return_value = "side_by_side"
+        reviewer._data = MagicMock()
+        reviewer._data._is_singleton_store.side_effect = lambda typ: typ == "output"
+        reviewer._data._d = {"output": pd.Series({"cluster_ids": []}, name="corpus")}
+
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.get("/")
+        assert response.status_code == 200
+        assert "corpus" in response.text
+        assert "p49" not in response.text
+

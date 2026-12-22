@@ -891,6 +891,29 @@ class TestReviewComputeRegistration:
         reviewer._ensure_compute_target_columns()
         assert "from_dict" in assigned
 
+    def test_ensure_augments_cache_column_names_when_columns_added(self):
+        reviewer, data, _ = _build_reviewer(
+            extra={"compute": {"field": "fresh", "function": "noop"}}
+        )
+        data.columns = []
+        data.__setitem__.side_effect = lambda k, v: None
+        data._precompute = []
+        data._postcompute = []
+        cache = MagicMock()
+        data._d = {"cache": cache}
+        reviewer._ensure_compute_target_columns()
+        data._augment_column_names.assert_called_once_with(cache)
+
+    def test_field_defaults_accept_dict_top_level_compute(self):
+        reviewer, _, _ = _build_reviewer(
+            review=[{"type": "Checkbox", "field": "present"},
+                    {"type": "Checkbox", "field": "complete"}],
+            extra={"compute": {"field": "present", "function": "noop"}},
+        )
+        defaults = reviewer._build_field_defaults()
+        assert "present" not in defaults
+        assert defaults["complete"] is False
+
     def test_run_interface_compute_chdirs_and_delegates(self, tmp_path, monkeypatch):
         import os
 
@@ -922,6 +945,33 @@ class TestReviewComputeRegistration:
         reviewer, data, _ = _build_reviewer()
         data._compute = MagicMock()
         reviewer._run_interface_compute()
+        data._compute.run.assert_not_called()
+
+    def test_run_interface_compute_all_rows_inline_list(self, tmp_path):
+        reviewer, data, _ = _build_reviewer(
+            extra={
+                "compute": [{"field": "x", "function": "noop"}],
+                "display": {"layout": "inline_list"},
+            },
+            index_vals=["r0", "r1", "r2"],
+        )
+        reviewer._directory = str(tmp_path)
+        reviewer.set_index("r1")
+        seen = []
+        data._compute = MagicMock()
+        data._compute.run.side_effect = lambda df, cfg: seen.append(reviewer.get_index())
+        reviewer._run_interface_compute_all_rows()
+        assert seen == ["r0", "r2"]
+        assert reviewer.get_index() == "r1"
+
+    def test_run_interface_compute_all_rows_skips_side_by_side(self, tmp_path):
+        reviewer, data, _ = _build_reviewer(
+            extra={"compute": [{"field": "x", "function": "noop"}]},
+            index_vals=["r0", "r1"],
+        )
+        reviewer._directory = str(tmp_path)
+        data._compute = MagicMock()
+        reviewer._run_interface_compute_all_rows()
         data._compute.run.assert_not_called()
 
     def test_load_flows_reregisters_and_runs_compute(self, tmp_path, monkeypatch):
@@ -1275,6 +1325,45 @@ class TestDocumentEntries:
         entries = reviewer.list_pdf_entries()
         assert entries[0]["visible_if"] == "ch8Present"
 
+    def test_list_pdf_entries_order_key_sorts_across_kinds(self, tmp_path):
+        def edit(name):
+            return {
+                "sourcedirectory": str(tmp_path),
+                "storedirectory": str(tmp_path),
+                "field": "AppPDF",
+                "name": name,
+            }
+
+        reviewer, _, _ = _build_reviewer(
+            extra={
+                "localpdf": [
+                    {"directory": str(tmp_path), "field": "AppPDF",
+                     "name": "application", "order": 100}
+                ],
+                "editpdf": [edit("form"), edit("CV"), edit("transcripts")],
+            },
+        )
+        entries = reviewer.list_pdf_entries()
+        assert [e["label"] for e in entries] == [
+            "form", "CV", "transcripts", "application",
+        ]
+        assert entries[-1]["kind"] == "localpdf"
+        assert entries[-1]["n"] == 0
+
+    def test_list_pdf_entries_non_numeric_order_sorts_as_zero(self, tmp_path):
+        reviewer, _, _ = _build_reviewer(
+            extra={
+                "localpdf": [
+                    {"directory": str(tmp_path), "field": "AppPDF",
+                     "name": "late", "order": 5},
+                    {"directory": str(tmp_path), "field": "AppPDF",
+                     "name": "bad", "order": "first"},
+                ],
+            },
+        )
+        entries = reviewer.list_pdf_entries()
+        assert [e["label"] for e in entries] == ["bad", "late"]
+
     def test_get_record_document_missing_field(self, tmp_path):
         reviewer, _, _ = _build_reviewer(
             extra={"localpdf": [{"directory": str(tmp_path), "field": "ThesisPDF"}]},
@@ -1362,6 +1451,50 @@ class TestDocumentEntries:
         roots = reviewer.allowed_roots_for_document("editpdf", 0)
         assert source_dir.resolve() in roots
         assert store_dir.resolve() in roots
+
+    def _paged_editpdf_reviewer(self, tmp_path):
+        source_dir = tmp_path / "source"
+        source_dir.mkdir()
+        src_pdf = source_dir / "app.pdf"
+        src_pdf.write_bytes(b"%PDF-1.1\n%%EOF\n")
+        reviewer, _, _ = _build_reviewer(
+            index_vals=["Alice"],
+            col_vals={"AppPDF": "app.pdf"},
+            extra={
+                "editpdf": [{
+                    "sourcedirectory": str(source_dir),
+                    "storedirectory": str(tmp_path / "pdfs"),
+                    "field": "AppPDF",
+                    "name": "CV",
+                    "pages": {"first": "CVFirst", "last": "CVLast"},
+                }],
+            },
+        )
+        return reviewer, src_pdf
+
+    def test_editpdf_with_pages_extracts_instead_of_serving_source(self, tmp_path, monkeypatch):
+        reviewer, src_pdf = self._paged_editpdf_reviewer(tmp_path)
+        extracted = tmp_path / "pdfs" / "Alice_CV.pdf"
+        calls = []
+
+        def fake_prepare(view):
+            calls.append(view["name"])
+            return extracted
+
+        monkeypatch.setattr(reviewer, "_prepare_edit_pdf", fake_prepare)
+        path = reviewer._resolve_editpdf_file(reviewer._interface_section("editpdf")[0])
+        assert calls == ["CV"]
+        assert path == extracted
+
+    def test_editpdf_with_pages_falls_back_when_extraction_fails(self, tmp_path, monkeypatch):
+        reviewer, src_pdf = self._paged_editpdf_reviewer(tmp_path)
+
+        def failing_prepare(view):
+            raise ValueError("no page numbers")
+
+        monkeypatch.setattr(reviewer, "_prepare_edit_pdf", failing_prepare)
+        path = reviewer._resolve_editpdf_file(reviewer._interface_section("editpdf")[0])
+        assert path == src_pdf
 
 
 class TestDocumentGeneration:
@@ -1581,6 +1714,27 @@ class TestDocumentGeneration:
         assert dest.is_file()
         assert dest.parent == store_dir.resolve()
         assert dest.name.startswith("Alice_")
+
+    def test_ensure_edit_pdf_rejects_bad_index_and_missing_value(self, tmp_path):
+        reviewer, _, _ = _build_reviewer(
+            index_vals=["Alice"],
+            col_vals={},
+            extra={
+                "editpdf": [{
+                    "sourcedirectory": str(tmp_path),
+                    "storedirectory": str(tmp_path),
+                    "field": "ThesisPDF",
+                    "name": "abstract",
+                }],
+            },
+        )
+        with pytest.raises(IndexError):
+            reviewer.ensure_edit_pdf(3)
+        with pytest.raises(IndexError):
+            reviewer.ensure_edit_pdf(-1)
+        with patch.object(reviewer, "_extract_file_value", return_value=None):
+            with pytest.raises(FileNotFoundError):
+                reviewer.ensure_edit_pdf(0)
 
 
 # ---------------------------------------------------------------------------
@@ -2406,6 +2560,28 @@ class TestRowsAndFilters:
         assert "no field" not in reviewer._field_defaults
         assert reviewer._field_default_sources == {}
 
+    def test_checkbox_owned_by_top_level_compute_has_no_implicit_default(self):
+        """Implicit False would block ``refresh: false`` soft-fill of the flag."""
+        reviewer, _, _ = _build_reviewer(
+            review=[
+                {"type": "Checkbox", "field": "CVPresent"},
+                {"type": "Checkbox", "field": "Explicit", "default": False},
+                {"type": "Checkbox", "field": "complete"},
+            ],
+            extra={
+                "compute": [
+                    {
+                        "function": "pdf_outline_ranges",
+                        "field": ["CVFirstPage", "CVPresent", "Explicit"],
+                        "refresh": False,
+                    }
+                ]
+            },
+        )
+        assert "CVPresent" not in reviewer._field_defaults
+        assert reviewer._field_defaults["Explicit"] is False
+        assert reviewer._field_defaults["complete"] is False
+
     def test_dict_source_and_value_together_prefers_literal(self):
         reviewer, data, storage = _build_reviewer(
             index_vals=["a"],
@@ -2877,3 +3053,13 @@ class TestInteractiveViewerHtml:
             {"type": "StaticImage", "field": "photo"}, viewer_index=0
         )
         assert "viewer-image" in html or "No image" in html
+
+
+class TestSaveCacheFlows:
+    def test_save_cache_flows_delegates_in_review_directory(self, tmp_path):
+        reviewer, data, _ = _build_reviewer(index_vals=["a"])
+        reviewer._directory = str(tmp_path)
+        data.save_cache_flows = MagicMock()
+        reviewer.save_cache_flows()
+        data.save_cache_flows.assert_called_once_with()
+

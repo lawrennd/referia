@@ -1023,6 +1023,8 @@ class CustomDataFrame(data.CustomDataFrame):
         column = self.get_column()
         if column == None:
             return None
+        if column not in self.columns and column == self.index.name:
+            return super().get_column_values()
         return self.__getitem__(column)
         
 
