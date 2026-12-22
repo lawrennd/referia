@@ -1787,14 +1787,42 @@ def _populate_filled_badge_id(field: str) -> str:
     return f"populate-filled-{_url_path_segment(field)}"
 
 
+def _populate_filled_label(spec: dict | None) -> str:
+    """Badge word for filled rows (``args.filled_label``, default ``classified``)."""
+    raw = ((spec or {}).get("args") or {}).get("filled_label")
+    text = str(raw).strip() if raw is not None else ""
+    return text or "classified"
+
+
+def _populate_badge_text(
+    filled: int, total: int, empty: int = 0, label: str = "classified"
+) -> str:
+    """``filled/actionable label`` with rows lacking input reported apart.
+
+    Rows with an empty ``skip_empty`` input can never be filled, so they
+    leave the denominator and show as ``· N empty``.
+    """
+    empty = max(int(empty or 0), 0)
+    actionable = max(int(total) - empty, 0)
+    text = f"{int(filled)}/{actionable} {label}"
+    if empty:
+        text += f" · {empty} empty"
+    return text
+
+
 def render_populate_all_button(
     spec: dict,
     *,
     count: int = 0,
     entries: list[dict] | None = None,
     filled: int | None = None,
+    empty: int = 0,
 ) -> str:
-    """Listing chrome that runs a PopulateButton on every filtered index."""
+    """Listing chrome that runs a PopulateButton on every filtered index.
+
+    *empty* counts filtered rows whose ``skip_empty`` input has nothing to
+    process; they are reported beside, not inside, the filled fraction.
+    """
     args = spec.get("args") or {}
     label = str(args.get("description") or "Populate")
     route_key = _populate_button_route_key(spec)
@@ -1830,10 +1858,10 @@ def render_populate_all_button(
     if filled is None:
         badge = f'<span class="badge-meta">{n} {noun}</span>'
     else:
-        badge = (
-            f'<span id="{badge_id}" class="badge-meta">'
-            f"{int(filled)}/{n} classified</span>"
+        text = _escape(
+            _populate_badge_text(filled, n, empty, _populate_filled_label(spec))
         )
+        badge = f'<span id="{badge_id}" class="badge-meta">{text}</span>'
     return (
         f'<div class="widget-container complete-toggle">'
         f"{button}"
@@ -1855,6 +1883,8 @@ def render_populate_progress_chip(
     n_fail: int = 0,
     n_skipped: int = 0,
     n_classified: int | None = None,
+    n_empty: int = 0,
+    filled_label: str = "classified",
     paused: bool = False,
     chain: bool = False,
 ) -> str:
@@ -1910,7 +1940,9 @@ def render_populate_progress_chip(
     if n_classified is None:
         return chip
     badge_id = _html.escape(_populate_filled_badge_id(field), quote=True)
-    text = _html.escape(f"{int(n_classified)}/{int(n_total)} classified")
+    text = _html.escape(
+        _populate_badge_text(n_classified, n_total, n_empty, filled_label)
+    )
     return (
         f"{chip}"
         f'<span id="{badge_id}" class="badge-meta" hx-swap-oob="true">'
@@ -1928,6 +1960,7 @@ def populate_all_chrome_html(
     *,
     count: int,
     filled_counts: dict | None = None,
+    empty_counts: dict | None = None,
 ) -> str:
     """``side_by_side`` chrome for PopulateButtons with ``args.all: true``.
 
@@ -1945,9 +1978,12 @@ def populate_all_chrome_html(
     for spec in specs:
         route_key = _populate_button_route_key(spec)
         filled = None if not filled_counts else filled_counts.get(route_key)
+        empty = (empty_counts or {}).get(route_key) or 0
         items.append('<li class="inline-entry select-all-entry">')
         items.append(
-            render_populate_all_button(spec, count=count, filled=filled)
+            render_populate_all_button(
+                spec, count=count, filled=filled, empty=empty
+            )
         )
         items.append("</li>")
     return (
@@ -2287,6 +2323,7 @@ def render_inline_listing(
     fragment: bool = False,
     htmx: bool = True,
     filled_counts: dict | None = None,
+    empty_counts: dict | None = None,
 ) -> str:
     """Directory-listing style list for ``display.layout: inline_list``.
 
@@ -2320,7 +2357,8 @@ def render_inline_listing(
 
     CIP-0020: *working_count* is the filtered set size (populate-all /
     select-all labels). *filled_counts* maps populate route keys to how
-    many working rows already have a filled target (classified-so-far).
+    many working rows already have a filled target (classified-so-far);
+    *empty_counts* maps them to rows whose ``skip_empty`` input is empty.
     *window* adds append sentinel or pager chrome.
     *fragment* is the HTMX listing-page response (rows + nav, no filter bar).
     *htmx* False is Jupyter: Load more / Prev / Next as ordinary links.
@@ -2415,6 +2453,7 @@ def render_inline_listing(
                     ),
                     entries=entries,
                     filled=filled,
+                    empty=(empty_counts or {}).get(route_key) or 0,
                 )
             )
             sections.append("</li>")

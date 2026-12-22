@@ -1651,6 +1651,53 @@ class TestPostPopulateAll:
         assert 'hx-swap-oob="true"' in response.text
         assert 'hx-trigger="load' not in response.text
 
+    def test_skip_empty_rows_leave_badge_denominator(self):
+        import pandas as pd
+        from types import SimpleNamespace
+
+        reviewer = self._listing_reviewer()
+        btn = {
+            "type": "PopulateButton",
+            "field": "_embed",
+            "args": {
+                "description": "Embed",
+                "target": "embedding",
+                "skip_empty": "extraction_phrases",
+                "filled_label": "embedded",
+                "batch": 10,
+                "compute": {"field": "embedding", "function": "llm_embed"},
+            },
+        }
+        reviewer.get_widget_specs.return_value = [btn]
+        reviewer.get_review_specs.return_value = [btn]
+        indices = ["done-a", "empty-a", "done-b", "empty-b", "empty-c"]
+        reviewer.working_indices.return_value = indices
+        frame = pd.DataFrame(
+            {
+                "embedding": [[0.1], None, [0.2], None, None],
+                "extraction_phrases": [["x"], [], ["y"], [], None],
+            },
+            index=indices,
+        )
+        reviewer._data = SimpleNamespace(_d={"cache": frame})
+        current = {"idx": None}
+
+        def _set_index(idx):
+            current["idx"] = idx
+
+        def _get_value(col):
+            return frame.at[current["idx"], col]
+
+        reviewer.set_index.side_effect = _set_index
+        reviewer.get_value.side_effect = _get_value
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_embed")
+        assert response.status_code == 200
+        reviewer.run_populate.assert_not_called()
+        assert "2/2 embedded · 3 empty" in response.text
+
     def test_skip_empty_all_empty_completes_without_loop(self):
         reviewer = self._listing_reviewer()
         btn = {
