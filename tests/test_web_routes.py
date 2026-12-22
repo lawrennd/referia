@@ -1164,11 +1164,34 @@ class TestPostPopulate:
         reviewer.get_sort_specs.return_value = []
         reviewer.get_filter_state.return_value = {}
         reviewer.get_display_detail_field.return_value = None
+        reviewer.get_display_detail_fields.return_value = ["Summary"]
+        reviewer.get_display_detail_text_chars.return_value = None
+        reviewer.get_display_detail_max_items.return_value = None
+        reviewer.get_display_detail_markdown.return_value = False
         reviewer.get_row_data.return_value = {"title": "Alice"}
         response = client.post("/populate/SummaryBtn", data={"index": "alice"})
         assert response.status_code == 200
         assert 'class="inline-listing"' in response.text
         assert 'id="widget-Summary"' not in response.text
+
+    def test_inline_list_populate_swaps_row_widgets(self, populate_client):
+        client, reviewer = populate_client
+        reviewer.get_display_layout.return_value = "inline_list"
+        reviewer.get_display_detail_fields.return_value = []
+        reviewer.get_index.return_value = "alice"
+        reviewer.get_row_data.return_value = {
+            "title": "Alice",
+            "Summary": "fresh summary",
+        }
+        response = client.post("/populate/SummaryBtn", data={"index": "alice"})
+        assert response.status_code == 200
+        assert response.headers.get("HX-Retarget") == "#status-bar"
+        assert 'class="inline-listing"' not in response.text
+        assert 'id="widget-Summary-alice"' in response.text
+        assert 'hx-swap-oob="true"' in response.text
+        assert "generated text" in response.text
+        # Collapse wrapper is dropped so the OOB target is top-level.
+        assert "<details" not in response.text
 
     def test_once_skips_filled_without_refresh_if(self, populate_client):
         client, reviewer = populate_client
@@ -1306,6 +1329,29 @@ class TestPostPopulateAll:
         assert "Segment document 2/2" in response.text
         assert "Save when ready." in response.text
         assert "Segment document all filtered" not in response.text
+        assert 'class="inline-listing"' not in response.text
+
+    def test_populate_all_swaps_populated_row_widgets(self):
+        reviewer = self._listing_reviewer()
+        unit_spec = {"type": "Text", "field": "units", "args": {}}
+        btn = reviewer.get_review_specs.return_value[0]
+        reviewer.get_review_specs.return_value = [unit_spec, btn]
+        reviewer.get_widget_specs.return_value = [unit_spec, btn]
+        reviewer.get_value.return_value = ""
+        current = {"idx": None}
+        reviewer.set_index.side_effect = lambda idx: current.__setitem__("idx", idx)
+        reviewer.get_index.side_effect = lambda: current["idx"]
+        reviewer.get_row_data.side_effect = lambda *a, **k: {
+            "units": f"units-{current['idx']}"
+        }
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert response.status_code == 200
+        assert 'id="widget-units-a"' in response.text
+        assert 'id="widget-units-b"' in response.text
+        assert "units-b" in response.text
         assert 'class="inline-listing"' not in response.text
 
     def test_skip_filled_false_overwrites_filled_rows(self):

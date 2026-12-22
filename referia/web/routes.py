@@ -131,6 +131,8 @@ from referia.web.render import (
     render_document_actions,
     render_filter_bar,
     render_inline_listing,
+    listing_row_widget_html,
+    listing_row_extra_specs,
     render_viewer_tree,
     iter_spec_leaves,
     populate_all_chrome_html,
@@ -873,6 +875,34 @@ def _make_oob(widget_html: str) -> str:
         'class="widget-container" hx-swap-oob="true"',
         1,
     )
+
+
+def _listing_row_oob_parts(reviewer, indices) -> list[str]:
+    """OOB swaps for every per-row extra widget of *indices* in an inline_list.
+
+    Rows not currently in the DOM (not yet loaded by append paging) are
+    ignored by HTMX, so this is safe to send for a whole populate batch.
+    """
+    if not indices:
+        return []
+    view_options = view_options_for_interface(getattr(reviewer, "_interface", None))
+    try:
+        specs = listing_row_extra_specs(
+            reviewer.get_review_specs(view_options=view_options)
+        )
+    except Exception:
+        return []
+    specs = [s for s in specs if isinstance(s, dict) and s.get("field")]
+    if not specs:
+        return []
+    parts: list[str] = []
+    for entry in _collect_listing_entries(reviewer, list(indices), ""):
+        data = entry.get("data") or {}
+        for spec in specs:
+            parts.append(
+                _make_oob(listing_row_widget_html(spec, data, entry["index"]))
+            )
+    return parts
 
 
 def _make_viewer_oob(viewer_html: str) -> str:
@@ -2677,6 +2707,7 @@ def _run_populate_all_and_respond(
     n_skipped = 0
     n_classified = 0
     n_attempted = 0
+    populated: list = []
     try:
         if not paused:
             for idx in working:
@@ -2708,6 +2739,7 @@ def _run_populate_all_and_respond(
                 try:
                     reviewer.run_populate({"compute": compute_spec})
                     n_ok += 1
+                    populated.append(idx)
                 except Exception as exc:
                     n_fail += 1
                     _log_route_error("Populate all", exc, field=field, index=idx)
@@ -2752,19 +2784,25 @@ def _run_populate_all_and_respond(
         )
     _remember_populate_progress(reviewer, field, progress_payload)
     # Escape at the HTML sink so CodeQL sees html.escape (CIP-000E).
-    return HTMLResponse(
-        render_populate_progress_chip(
-            label=html.escape(str(label)),
-            field=html.escape(str(field), quote=True),
-            n_done=n_done,
-            n_total=n_total,
-            n_fail=n_fail,
-            n_skipped=n_skipped,
-            n_classified=n_classified,
-            paused=paused,
-            chain=chain,
-        )
+    chip = render_populate_progress_chip(
+        label=html.escape(str(label)),
+        field=html.escape(str(field), quote=True),
+        n_done=n_done,
+        n_total=n_total,
+        n_fail=n_fail,
+        n_skipped=n_skipped,
+        n_classified=n_classified,
+        paused=paused,
+        chain=chain,
     )
+    row_parts: list[str] = []
+    if populated:
+        try:
+            if reviewer.get_display_layout() == "inline_list":
+                row_parts = _listing_row_oob_parts(reviewer, populated)
+        except Exception:
+            row_parts = []
+    return HTMLResponse("\n".join([chip, *row_parts]))
 
 
 def _run_populate_and_respond(
@@ -2820,13 +2858,27 @@ def _run_populate_and_respond(
         layout = reviewer.get_display_layout()
     except Exception:
         layout = ""
-    if (
-        layout == "inline_list"
-        and request is not None
-        and templates is not None
-    ):
-        ctx = _panel_response_context(reviewer, path_prefix)
-        return templates.TemplateResponse(request, "review_panel.html", ctx)
+    if layout == "inline_list":
+        try:
+            detail_fields = list(reviewer.get_display_detail_fields() or [])
+        except Exception:
+            detail_fields = []
+        if detail_fields and request is not None and templates is not None:
+            # Row detail bodies have no swappable id; repaint the panel.
+            ctx = _panel_response_context(reviewer, path_prefix)
+            return templates.TemplateResponse(request, "review_panel.html", ctx)
+        try:
+            row_index = reviewer.get_index()
+        except Exception:
+            row_index = None
+        parts = [_populate_status_html(reviewer, updated_cols, button_field=field)]
+        if row_index is not None:
+            parts.extend(_listing_row_oob_parts(reviewer, [row_index]))
+        # Row buttons target the panel; retarget so loaded pages survive.
+        return HTMLResponse(
+            "\n".join(parts),
+            headers={"HX-Retarget": "#status-bar", "HX-Reswap": "innerHTML"},
+        )
 
     data = _current_data(reviewer)
     # Refresh current values into *data* so options_field dropdowns see new keys.

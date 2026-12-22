@@ -1997,19 +1997,34 @@ def _listing_row_description(data: dict, *, detail_field: str = "") -> str:
 _LISTING_COLLAPSE_TYPES = frozenset({"Textarea"})
 
 
+def listing_row_widget_html(spec: dict, data: dict, idx: Any) -> str:
+    """Render the row-scoped ``widget-container`` for a listing extra.
+
+    This is the element an OOB swap replaces: collapse types are rendered
+    without their ``<details>`` wrapper (and without the label it carries).
+    """
+    field = spec.get("field", "")
+    value = data.get(field) if field else None
+    if spec.get("type") in _LISTING_COLLAPSE_TYPES:
+        inner_args = dict(spec.get("args") or {})
+        inner_args["description"] = ""
+        spec = {**spec, "args": inner_args}
+    return render_widget(spec, value, data, record_index=idx)
+
+
+def listing_row_extra_specs(review_specs: list[dict]) -> list[dict]:
+    """Review specs rendered as per-row extras in an ``inline_list``."""
+    return _split_review_specs_for_listing(review_specs)[1]
+
+
 def _listing_extra_widget_html(spec: dict, data: dict, idx: Any) -> str:
     """Render a listing extra; Textareas sit in a closed ``<details>``."""
     field = spec.get("field", "")
-    value = data.get(field) if field else None
     if spec.get("type") not in _LISTING_COLLAPSE_TYPES:
-        return render_widget(spec, value, data, record_index=idx)
+        return listing_row_widget_html(spec, data, idx)
     args = spec.get("args") or {}
     label = args.get("description") or field or "Notes"
-    inner_spec = dict(spec)
-    inner_args = dict(args)
-    inner_args["description"] = ""
-    inner_spec["args"] = inner_args
-    inner = render_widget(inner_spec, value, data, record_index=idx)
+    inner = listing_row_widget_html(spec, data, idx)
     return (
         f'<details class="entry-detail entry-extra-collapse">'
         f"<summary>{_escape(str(label))}</summary>"
