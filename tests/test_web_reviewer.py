@@ -2995,3 +2995,13 @@ class TestInteractiveViewerHtml:
             {"type": "StaticImage", "field": "photo"}, viewer_index=0
         )
         assert "viewer-image" in html or "No image" in html
+
+
+class TestSaveCacheFlows:
+    def test_save_cache_flows_delegates_in_review_directory(self, tmp_path):
+        reviewer, data, _ = _build_reviewer(index_vals=["a"])
+        reviewer._directory = str(tmp_path)
+        data.save_cache_flows = MagicMock()
+        reviewer.save_cache_flows()
+        data.save_cache_flows.assert_called_once_with()
+

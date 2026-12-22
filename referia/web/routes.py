@@ -567,14 +567,27 @@ def _panel_response_context(
     else:
         row_data = _current_data(reviewer)
         review_specs = reviewer.get_review_specs(view_options=view_options)
+        singleton_output = _is_singleton_output_reviewer(reviewer)
+        if singleton_output:
+            out_store = getattr(getattr(reviewer, "_data", None), "_d", {}).get("output")
+            singleton_label = str(
+                getattr(out_store, "name", None) or current_index or "corpus"
+            )
+            nav_indices = [singleton_label]
+            nav_current = singleton_label
+            populate_working = list(indices[:1])
+        else:
+            nav_indices = indices
+            nav_current = current_index
+            populate_working = list(indices)
         form_html = populate_all_chrome_html(
             review_specs,
-            count=len(indices),
+            count=len(populate_working),
             filled_counts=_populate_filled_counts(
-                reviewer, review_specs, list(indices)
+                reviewer, review_specs, populate_working
             ),
         ) + render_form(review_specs, row_data)
-        index_selector = _render_index_selector(indices, current_index)
+        index_selector = _render_index_selector(nav_indices, nav_current)
         document_html = render_document_panel(
             reviewer.list_pdf_entries(),
             reviewer.list_url_entries(),
@@ -583,9 +596,11 @@ def _panel_response_context(
             data=row_data,
         )
         position = (
-            (indices.index(current_index) + 1) if current_index in indices else "?"
+            (nav_indices.index(nav_current) + 1)
+            if nav_current in nav_indices
+            else "?"
         )
-        total = len(indices)
+        total = len(nav_indices)
         document_actions_html = render_document_actions(
             documents=_list_document_entries(reviewer, "documents"),
             summary_documents=_list_document_entries(
@@ -2649,9 +2664,54 @@ def _remember_populate_progress(reviewer, field: str, counts: dict) -> None:
         pass
 
 
-def _flush_after_populate_batch(reviewer) -> None:
-    """Best-effort CIP-001D flush so a batch is on disk before the next POST."""
-    flush = getattr(reviewer, "save_flows", None)
+def _is_singleton_output_reviewer(reviewer) -> bool:
+    """True when ``reviewer`` writes to a singleton ``output`` reduction store."""
+    import pandas as pd
+
+    data = getattr(reviewer, "_data", None)
+    stores = getattr(data, "_d", None)
+    return isinstance(stores, dict) and isinstance(stores.get("output"), pd.Series)
+
+
+def _is_persisted_cache_target(reviewer, target: str | None) -> bool:
+    """True when *target* belongs to a cache partition backed by a configured store."""
+    if not target:
+        return False
+    data = getattr(reviewer, "_data", None)
+    if data is None:
+        return False
+    col = target
+    name_map = getattr(data, "_name_column_map", None)
+    if isinstance(name_map, dict) and col in name_map:
+        col = name_map[col]
+    get_col_type = getattr(data, "get_column_type", None)
+    types_map = getattr(data, "types", None)
+    iface = getattr(data, "interface", None)
+    if not callable(get_col_type) or not isinstance(types_map, dict):
+        return False
+    try:
+        col_type = get_col_type(col)
+    except Exception:
+        return False
+    if not col_type or col_type not in types_map.get("cache", ()):
+        return False
+    return hasattr(iface, "__contains__") and col_type in iface
+
+
+def _flush_after_populate_batch(reviewer, target: str | None = None) -> None:
+    """Best-effort CIP-001D flush so a batch is on disk before the next POST.
+
+    When *target* lives on a persisted cache store, flush only cache partitions
+    via ``save_cache_flows`` so mid-batch checkpoints do not re-explode output
+    stores on every batch; otherwise fall back to ``save_flows``.
+    """
+    flush = None
+    if _is_persisted_cache_target(reviewer, target):
+        cand = getattr(reviewer, "save_cache_flows", None)
+        if callable(cand):
+            flush = cand
+    if flush is None:
+        flush = getattr(reviewer, "save_flows", None)
     if not callable(flush):
         return
     try:
@@ -2748,7 +2808,7 @@ def _run_populate_all_and_respond(
                     seen.add(idx_key)
             n_classified += n_ok
             if n_ok or n_skipped:
-                _flush_after_populate_batch(reviewer)
+                _flush_after_populate_batch(reviewer, target=target)
         else:
             n_ok = int(remembered.get("n_ok", 0) or 0)
             n_fail = int(remembered.get("n_fail", 0) or 0)

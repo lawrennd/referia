@@ -2787,3 +2787,45 @@ class TestListingChromeHelpers:
         assert response.status_code == 200
         assert "no compute spec" in response.text.lower()
         reviewer.run_populate.assert_not_called()
+
+    def test_flush_after_populate_batch_prefers_cache_save_for_persisted_cache_target(
+        self,
+    ):
+        from referia.web.routes import _flush_after_populate_batch
+
+        reviewer = MagicMock()
+        reviewer._data = MagicMock()
+        reviewer._data._name_column_map = {}
+        reviewer._data.get_column_type.return_value = "cache"
+        reviewer._data.types = {"cache": ("cache",), "output": ("output",)}
+        reviewer._data.interface = {"cache": {"filename": "_cache.parquet"}}
+
+        _flush_after_populate_batch(reviewer, target="extraction_phrases")
+        reviewer.save_cache_flows.assert_called_once_with()
+        reviewer.save_flows.assert_not_called()
+
+        reviewer.reset_mock()
+        reviewer._data.get_column_type.return_value = "output"
+        _flush_after_populate_batch(reviewer, target="concern_payload")
+        reviewer.save_flows.assert_called_once_with()
+        reviewer.save_cache_flows.assert_not_called()
+
+    def test_singleton_output_side_by_side_renders_single_selector_entry(self):
+        import pandas as pd
+
+        reviewer = _build_mock_reviewer()
+        reviewer.index_list.return_value = [f"p{i}" for i in range(50)]
+        reviewer.get_index.return_value = "p0"
+        reviewer.get_display_layout.return_value = "side_by_side"
+        reviewer._data = MagicMock()
+        reviewer._data._is_singleton_store.side_effect = lambda typ: typ == "output"
+        reviewer._data._d = {"output": pd.Series({"cluster_ids": []}, name="corpus")}
+
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.get("/")
+        assert response.status_code == 200
+        assert "corpus" in response.text
+        assert "p49" not in response.text
+

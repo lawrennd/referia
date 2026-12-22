@@ -1388,6 +1388,17 @@ class WebReviewer:
         finally:
             os.chdir(_orig)
 
+    def save_cache_flows(self) -> None:
+        """Persist only cache partitions to their configured checkpoint stores."""
+        import os
+
+        _orig = os.getcwd()
+        try:
+            os.chdir(self._directory)
+            self._data.save_cache_flows()
+        finally:
+            os.chdir(_orig)
+
     def load_flows(self, reload: bool = False) -> None:
         """Reload data from the configured source files.
 
@@ -1872,12 +1883,20 @@ class WebReviewer:
             elif isinstance(top, dict):
                 specs.append(top)
 
+        added = False
         for col in self._compute_field_names(specs):
             if col in self._data.columns:
                 continue
             # Prefer __setitem__ (cache path). referia.add_column requires
             # series/scores and fails when only input/output are present.
             self._data[col] = None
+            added = True
+        if (
+            added
+            and hasattr(self._data, "_augment_column_names")
+            and "cache" in getattr(self._data, "_d", {})
+        ):
+            self._data._augment_column_names(self._data._d["cache"])
 
     def _run_review_precompute(self) -> None:
         """Run ``review: type: precompute`` with cwd on the review directory.
