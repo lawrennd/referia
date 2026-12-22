@@ -1302,6 +1302,31 @@ class TestDocumentEntries:
         entries = reviewer.list_pdf_entries()
         assert entries[0]["visible_if"] == "ch8Present"
 
+    def test_list_pdf_entries_order_key_sorts_across_kinds(self, tmp_path):
+        def edit(name):
+            return {
+                "sourcedirectory": str(tmp_path),
+                "storedirectory": str(tmp_path),
+                "field": "AppPDF",
+                "name": name,
+            }
+
+        reviewer, _, _ = _build_reviewer(
+            extra={
+                "localpdf": [
+                    {"directory": str(tmp_path), "field": "AppPDF",
+                     "name": "application", "order": 100}
+                ],
+                "editpdf": [edit("form"), edit("CV"), edit("transcripts")],
+            },
+        )
+        entries = reviewer.list_pdf_entries()
+        assert [e["label"] for e in entries] == [
+            "form", "CV", "transcripts", "application",
+        ]
+        assert entries[-1]["kind"] == "localpdf"
+        assert entries[-1]["n"] == 0
+
     def test_get_record_document_missing_field(self, tmp_path):
         reviewer, _, _ = _build_reviewer(
             extra={"localpdf": [{"directory": str(tmp_path), "field": "ThesisPDF"}]},

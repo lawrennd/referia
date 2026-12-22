@@ -1552,9 +1552,16 @@ class WebReviewer:
         Paths are resolved on the server; the returned dicts are metadata for
         the document panel.  Serving goes through ``/record-document/{kind}/{n}``.
 
+        Entries are listed by kind (``localpdf``, ``editpdf``, ``redactpdf``)
+        then config order, unless a view sets a numeric ``order``: entries are
+        then stably sorted by ``order`` (missing counts as 0), so e.g.
+        ``order: 100`` on the whole-application ``localpdf`` moves it after
+        the extracted sections.
+
         :return: List of ``kind``, ``n``, ``label``, ``exists`` dicts.
         """
         entries: list[dict] = []
+        orders: list[float] = []
         for kind in ("localpdf", "editpdf", "redactpdf"):
             for n, view in enumerate(self._interface_section(kind)):
                 if not isinstance(view, dict):
@@ -1570,7 +1577,16 @@ class WebReviewer:
                 if "visible_if" in view:
                     entry["visible_if"] = view["visible_if"]
                 entries.append(entry)
-        return entries
+                try:
+                    orders.append(float(view.get("order", 0) or 0))
+                except (TypeError, ValueError):
+                    log.warning(
+                        "Ignoring non-numeric order %r on %s[%s]",
+                        view.get("order"), kind, n,
+                    )
+                    orders.append(0.0)
+        ranked = sorted(range(len(entries)), key=lambda i: orders[i])
+        return [entries[i] for i in ranked]
 
     def get_record_document(self, kind: str, n: int):
         """Return the resolved PDF path for ``localpdf``/``editpdf``/``redactpdf``.
