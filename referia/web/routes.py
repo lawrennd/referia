@@ -105,6 +105,7 @@ from __future__ import annotations
 
 import html
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -112,6 +113,26 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
+from referia.assess.runner import (
+    build_populate_compute_spec as _build_populate_compute_spec,
+    clear_refresh_if as _clear_refresh_if,
+    column_series as _column_series,
+    compute_output_fields as _compute_output_fields,
+    count_empty_inputs as _count_empty_inputs,
+    count_filled_target as _count_filled_target,
+    flush_after_populate_batch,
+    is_persisted_cache_target as _is_persisted_cache_target,
+    is_stage_unfinished_in_run,
+    populate_batch_size as _populate_batch_size,
+    populate_concurrency as _populate_concurrency,
+    read_active_run_lock,
+    read_run_marker_token,
+    refresh_if_checked as _refresh_if_checked,
+    refresh_ticked_indices as _refresh_ticked_indices,
+    run_populate_step_batch,
+    unfilled_working as _unfilled_working,
+    value_is_filled as _value_is_filled,
+)
 from referia.config.files import (
     config_in_directory,
     is_explicit_config_path,
@@ -191,9 +212,75 @@ def _coerce_form_value(raw: Any, spec: dict | None) -> Any:
     return raw
 
 
+def _candidate_study_roots(
+    app_state: Any,
+    config_file: Path | None = None,
+    reviewer: Any = None,
+) -> list[Path]:
+    """Return real filesystem directories that may hold ``.referia-run/``."""
+    roots: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(raw: Any) -> None:
+        if not isinstance(raw, (str, os.PathLike)):
+            return
+        text = str(raw).strip()
+        if not text:
+            return
+        try:
+            resolved = Path(text).expanduser().resolve()
+        except OSError:
+            return
+        key = str(resolved)
+        if key not in seen:
+            seen.add(key)
+            roots.append(resolved)
+
+    _add(getattr(app_state, "root", None))
+    _add(getattr(app_state, "directory", None))
+    if isinstance(config_file, Path):
+        _add(config_file.parent)
+    if reviewer is not None:
+        _add(getattr(reviewer, "_directory", None))
+    return roots
+
+
+def _current_run_marker(
+    app_state: Any,
+    config_file: Path | None = None,
+    reviewer: Any = None,
+) -> tuple[Path | None, tuple[int, int] | None]:
+    """Return ``(study_root, marker_token)`` when a run marker exists on disk."""
+    for root in _candidate_study_roots(app_state, config_file, reviewer):
+        token = read_run_marker_token(root)
+        if token is not None:
+            return root, token
+    return None, None
+
+
+def _reviewer_config_file(reviewer: Any) -> Path | None:
+    """Resolve *reviewer*'s config file path when backed by a real directory."""
+    directory = getattr(reviewer, "_directory", None)
+    iface = getattr(reviewer, "_interface", None)
+    user_file = getattr(iface, "user_file", None) if iface is not None else None
+    if isinstance(directory, (str, os.PathLike)) and isinstance(user_file, str) and user_file:
+        try:
+            return (Path(directory) / user_file).expanduser().resolve()
+        except OSError:
+            return None
+    return None
+
+
 def _reviewer(request: Request):
     reviewer = request.app.state.reviewer
     if reviewer is not None:
+        _root, marker = _current_run_marker(request.app.state, reviewer=reviewer)
+        if marker is not None and getattr(reviewer, "_loaded_run_marker", None) != marker:
+            try:
+                reviewer.load_flows(reload=True)
+                reviewer._loaded_run_marker = marker
+            except Exception:
+                log.exception("Failed to reload single-config reviewer after run marker update")
         return reviewer
     # Root-server: unprefixed routes (``/record``, ``/save``, …) serve the
     # hub — permalink ``/`` in CIP-0022 mode, else ``{root}/_referia.md``
@@ -1508,6 +1595,47 @@ async def clear_filters(request: Request):
     return templates.TemplateResponse(request, "review_panel.html", ctx)
 
 
+def _save_with_run_guard(
+    request: Request,
+    reviewer: Any,
+    *,
+    config_file: Path | None = None,
+    stage_id: str | None = None,
+) -> HTMLResponse:
+    """Persist reviewer state, refusing writes to unfinished stages of an active run."""
+    eff_config_file = config_file or _reviewer_config_file(reviewer)
+    for root in _candidate_study_roots(request.app.state, eff_config_file, reviewer):
+        lock_info = read_active_run_lock(root)
+        if lock_info is None:
+            continue
+        if is_stage_unfinished_in_run(
+            lock_info,
+            study_root=root,
+            stage_id=stage_id,
+            config_file=eff_config_file,
+        ):
+            run_id = _esc(str(lock_info.get("run_id") or "active"))
+            return HTMLResponse(
+                f'<span class="status-warning">&#9888; Save refused while pipeline run '
+                f"{run_id} is active on unfinished stages.</span>"
+            )
+        marker = read_run_marker_token(root)
+        if marker is not None and getattr(reviewer, "_loaded_run_marker", None) != marker:
+            try:
+                reviewer.load_flows(reload=True)
+                reviewer._loaded_run_marker = marker
+            except Exception as exc:
+                _log_route_error("Save reload", exc)
+                return HTMLResponse(_user_error_html("Save"))
+
+    try:
+        reviewer.save_flows()
+        return HTMLResponse('<span class="status-ok">&#10003; Saved</span>')
+    except Exception as exc:
+        _log_route_error("Save", exc)
+        return HTMLResponse(_user_error_html("Save"))
+
+
 @router.post("/save", response_class=HTMLResponse)
 async def save(request: Request):
     """Persist the current in-memory reviewer state to output files.
@@ -1521,12 +1649,7 @@ async def save(request: Request):
     stale or unintended values, so we deliberately avoid it.
     """
     reviewer = _reviewer(request)
-    try:
-        reviewer.save_flows()
-        return HTMLResponse('<span class="status-ok">&#10003; Saved</span>')
-    except Exception as exc:
-        _log_route_error("Save", exc)
-        return HTMLResponse(_user_error_html("Save"))
+    return _save_with_run_guard(request, reviewer)
 
 
 @router.post("/reload", response_class=HTMLResponse)
@@ -1839,8 +1962,11 @@ def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
         log.exception("Config not accessible: %s", config_file)
         raise HTTPException(status_code=404, detail="Config not accessible") from exc
 
+    _root, marker = _current_run_marker(app_state, config_file=config_file)
+    cache_stamp: Any = mtime if marker is None else (mtime, marker)
+
     cached = app_state.reviewer_cache.get(key)
-    if cached is not None and cached[0] == mtime:
+    if cached is not None and cached[0] == cache_stamp:
         return cached[1]
 
     # Builds are CPU-bound Python, so concurrent builds share the GIL and slow
@@ -1848,10 +1974,11 @@ def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
     # waiting so a request queued behind a build of the same page reuses it.
     with _REVIEWER_BUILD_LOCK:
         cached = app_state.reviewer_cache.get(key)
-        if cached is None or cached[0] != mtime:
-            app_state.reviewer_cache[key] = (
-                mtime, _build_reviewer(app_state, config_file, user_file)
-            )
+        if cached is None or cached[0] != cache_stamp:
+            rev = _build_reviewer(app_state, config_file, user_file)
+            if marker is not None:
+                rev._loaded_run_marker = marker
+            app_state.reviewer_cache[key] = (cache_stamp, rev)
         return app_state.reviewer_cache[key][1]
 
 
@@ -1892,8 +2019,8 @@ def _build_reviewer(app_state, config_file: Path, user_file: str):
         ) from exc
 
 
-def _root_reviewer(request: Request, config_path: str):
-    """Resolve and return the ``WebReviewer`` for a root-mode request."""
+def _resolve_root_config_file(request: Request, config_path: str) -> tuple[Path, str]:
+    """Resolve ``(config_file, user_file)`` for a root-mode *config_path*."""
     tree = getattr(request.app.state, "permalink_tree", None)
     if tree is not None:
         from fastapi import HTTPException
@@ -1902,12 +2029,13 @@ def _root_reviewer(request: Request, config_path: str):
         entry = lookup_permalink(tree, config_path or "/")
         if entry is None:
             raise HTTPException(status_code=404, detail="Config not found")
-        return _get_cached_reviewer(
-            request.app.state, entry.path, entry.path.name
-        )
-    config_file, user_file = _resolve_config_path(
-        request.app.state.root, config_path
-    )
+        return entry.path, entry.path.name
+    return _resolve_config_path(request.app.state.root, config_path)
+
+
+def _root_reviewer(request: Request, config_path: str):
+    """Resolve and return the ``WebReviewer`` for a root-mode request."""
+    config_file, user_file = _resolve_root_config_file(request, config_path)
     return _get_cached_reviewer(request.app.state, config_file, user_file)
 
 
@@ -2386,61 +2514,6 @@ def _config_path_prefix(config_path: str) -> str:
     return f"/{clean}" if clean else ""
 
 
-def _build_populate_compute_spec(btn_spec: dict, field: str) -> dict | list | None:
-    """Extract or construct a compute spec from a PopulateButton widget spec.
-
-    Supports both YAML formats (see populate_field docstring), including a
-    list of compute steps under ``args.compute`` (same as Jupyter
-    ``run_populate``). Returns ``None`` if neither format provides enough
-    information.
-    """
-    args = btn_spec.get("args", {})
-    compute_spec = args.get("compute")
-    target = args.get("target", field)
-
-    if compute_spec is None:
-        top_fn = btn_spec.get("function")
-        if top_fn:
-            view_args = {
-                k: ({"display": v} if isinstance(v, str) else v)
-                for k, v in args.items()
-            }
-            compute_spec = {
-                "field": target,
-                "function": top_fn,
-                "view_args": view_args,
-                "refresh": True,
-            }
-
-    return compute_spec
-
-
-def _compute_output_fields(compute_spec, default_target: str) -> list[str]:
-    """Collect output field names from a dict or list compute spec."""
-    if isinstance(compute_spec, list):
-        cols: list[str] = []
-        for step in compute_spec:
-            if isinstance(step, dict):
-                cols.extend(_compute_output_fields(step, default_target))
-        # Preserve order, drop empties / placeholders.
-        seen: set[str] = set()
-        out: list[str] = []
-        for c in cols:
-            if not c or c == "_" or c in seen:
-                continue
-            seen.add(c)
-            out.append(c)
-        return out or [str(default_target)]
-    if isinstance(compute_spec, dict):
-        compute_fields = compute_spec.get("field", default_target)
-        if isinstance(compute_fields, list):
-            return [str(c) for c in compute_fields if c and c != "_"] or [
-                str(default_target)
-            ]
-        return [str(compute_fields)] if compute_fields else [str(default_target)]
-    return [str(default_target)]
-
-
 def _specs_with_options_field(reviewer, column: str) -> list[dict]:
     """Widget specs whose options or option-labels come from *column*."""
     out: list[dict] = []
@@ -2539,109 +2612,6 @@ def _populate_status_html(
     return '<span class="status-ok">&#10003; Populated</span>'
 
 
-def _populate_batch_size(spec: dict) -> int:
-    """Return ``args.batch`` (default 10). ``0`` is unbounded this request."""
-    raw = (spec.get("args") or {}).get("batch")
-    if raw is None or raw == "":
-        return 10
-    try:
-        n = int(raw)
-    except (TypeError, ValueError):
-        return 10
-    return n if n >= 0 else 10
-
-
-def _populate_concurrency(spec: dict) -> int:
-    """Return ``args.concurrency`` (default 1, serial) for populate-all (CIP-002B)."""
-    raw = (spec.get("args") or {}).get("concurrency")
-    try:
-        n = int(raw)
-    except (TypeError, ValueError):
-        return 1
-    return n if n >= 1 else 1
-
-
-def _value_is_filled(value: Any, spec: dict | None = None) -> bool:
-    """True when a populate target already has a usable value (CIP-001D skip)."""
-    if spec:
-        return _populate_button_filled(spec, value)
-    return _populate_target_filled(value)
-
-
-def _column_series(reviewer, column: str):
-    """Return a partition Series for *column* without joining every flow."""
-    data = getattr(reviewer, "_data", None)
-    store = getattr(data, "_d", None)
-    if not isinstance(store, dict):
-        return None
-    for frame in store.values():
-        try:
-            cols = getattr(frame, "columns", [])
-            if column in cols:
-                return frame[column]
-        except Exception:
-            continue
-    return None
-
-
-def _count_filled_target(
-    reviewer, column: str, working: list, spec: dict | None = None
-) -> int | None:
-    """How many working indices already have a filled populate target.
-
-    Reads the cache (or other) partition Series. Does not ``set_index``
-    per row. ``None`` means the column is not on a partition we can see,
-    so listing chrome keeps the row-count badge.
-    """
-    if not column or not working:
-        return 0 if working == [] and column else None
-    series = _column_series(reviewer, column)
-    if series is None:
-        return None
-    try:
-        values = series.reindex(working)
-        iterable = values.tolist()
-    except Exception:
-        iterable = []
-        for idx in working:
-            try:
-                iterable.append(series.loc[idx])
-            except Exception:
-                iterable.append(None)
-    n = 0
-    for val in iterable:
-        if _value_is_filled(val, spec):
-            n += 1
-    return n
-
-
-def _count_empty_inputs(
-    reviewer, target: str, input_col: str, working: list, spec: dict | None = None
-) -> int:
-    """Working rows that are unfilled and have nothing in *input_col*.
-
-    These rows are passed over by ``skip_empty``, so they can never fill.
-    Reads partition Series like :func:`_count_filled_target`; returns 0 when
-    either column is not on a partition we can see.
-    """
-    if not target or not input_col or not working:
-        return 0
-    targets = _column_series(reviewer, target)
-    inputs = _column_series(reviewer, input_col)
-    if targets is None or inputs is None:
-        return 0
-    try:
-        target_vals = targets.reindex(working).tolist()
-        input_vals = inputs.reindex(working).tolist()
-    except Exception:
-        return 0
-    return sum(
-        1
-        for t_val, i_val in zip(target_vals, input_vals)
-        if not _value_is_filled(t_val, spec) and not _populate_input_nonempty(i_val)
-    )
-
-
 def _populate_empty_counts(reviewer, specs, working: list) -> dict[str, int]:
     """``route_key → empty-input count`` for PopulateButtons with ``skip_empty``."""
     counts: dict[str, int] = {}
@@ -2686,28 +2656,6 @@ def _working_index_list(reviewer) -> list:
         return list(reviewer.working_indices())
     except Exception:
         return list(reviewer.index_list())
-
-
-def _refresh_if_checked(reviewer, spec: dict) -> bool:
-    """True when the per-row Refresh classification checkbox is on."""
-    field = _populate_refresh_if_field(spec)
-    if not field:
-        return False
-    try:
-        return _checkbox_checked(reviewer.get_value(field))
-    except Exception:
-        return False
-
-
-def _clear_refresh_if(reviewer, spec: dict) -> None:
-    """Uncheck the once-button gate after a successful overwrite."""
-    field = _populate_refresh_if_field(spec)
-    if not field:
-        return
-    try:
-        reviewer.set_value(field, False)
-    except Exception:
-        log.debug("Could not clear refresh_if field %s", field)
 
 
 def _populate_paused_fields(reviewer) -> set:
@@ -2763,118 +2711,15 @@ def _is_singleton_output_reviewer(reviewer) -> bool:
     return isinstance(stores, dict) and isinstance(stores.get("output"), pd.Series)
 
 
-def _is_persisted_cache_target(reviewer, target: str | None) -> bool:
-    """True when *target* belongs to a cache partition backed by a configured store."""
-    if not target:
-        return False
-    data = getattr(reviewer, "_data", None)
-    if data is None:
-        return False
-    col = target
-    name_map = getattr(data, "_name_column_map", None)
-    if isinstance(name_map, dict) and col in name_map:
-        col = name_map[col]
-    get_col_type = getattr(data, "get_column_type", None)
-    types_map = getattr(data, "types", None)
-    iface = getattr(data, "interface", None)
-    if not callable(get_col_type) or not isinstance(types_map, dict):
-        return False
-    try:
-        col_type = get_col_type(col)
-    except Exception:
-        return False
-    if not col_type or col_type not in types_map.get("cache", ()):
-        return False
-    return hasattr(iface, "__contains__") and col_type in iface
-
-
 def _flush_after_populate_batch(reviewer, target: str | None = None) -> bool:
-    """CIP-001D flush so a batch is on disk before the next POST.
-
-    When *target* lives on a persisted cache store, flush only cache partitions
-    via ``save_cache_flows`` so mid-batch checkpoints do not re-explode output
-    stores on every batch; otherwise fall back to ``save_flows``.
-
-    Returns ``False`` when the flush raised, so the caller can stop chaining:
-    computing further batches that cannot be saved only loses more work.
-    """
-    flush = None
-    if _is_persisted_cache_target(reviewer, target):
-        cand = getattr(reviewer, "save_cache_flows", None)
-        if callable(cand):
-            flush = cand
-    if flush is None:
-        flush = getattr(reviewer, "save_flows", None)
-    if not callable(flush):
-        return True
-    try:
-        flush()
-    except Exception as exc:
-        _log_route_error("Populate all batch flush", exc, target=target)
-        return False
-    return True
-
-
-def _refresh_ticked_indices(reviewer, spec: dict, working: list) -> set:
-    """Working rows whose ``refresh_if`` checkbox is on, for populate-all.
-
-    Reads the partition Series when it is visible, so a large store is not
-    walked row by row; otherwise asks each row. The caller restores the index.
-    """
-    field = _populate_refresh_if_field(spec)
-    if not field:
-        return set()
-    series = _column_series(reviewer, field)
-    if series is not None:
-        try:
-            values = series.reindex(working).tolist()
-            return {i for i, val in zip(working, values) if _checkbox_checked(val)}
-        except Exception:
-            log.debug("Could not read refresh_if column %s in one pass", field)
-    ticked = set()
-    for idx in working:
-        try:
-            reviewer.set_index(idx)
-        except Exception:
-            continue
-        if _refresh_if_checked(reviewer, spec):
-            ticked.add(idx)
-    return ticked
-
-
-def _unfilled_working(
-    reviewer,
-    column: str,
-    working: list,
-    spec: dict | None = None,
-    refresh: set | None = None,
-) -> tuple[list, int] | None:
-    """Split *working* into indices to run and a filled count, in one read.
-
-    Rows in *refresh* (ticked ``refresh_if``) run even when already filled.
-
-    Avoids ``set_index`` + ``get_value`` on every already-filled row, which
-    dominates incremental populate-all runs over large stores. ``None`` when
-    the target column is not on a partition we can see; callers then walk
-    every row as before.
-    """
-    if not column:
-        return None
-    series = _column_series(reviewer, column)
-    if series is None:
-        return None
-    try:
-        values = series.reindex(working).tolist()
-    except Exception:
-        return None
-    unfilled = []
-    n_filled = 0
-    for idx, val in zip(working, values):
-        if _value_is_filled(val, spec) and not (refresh and idx in refresh):
-            n_filled += 1
-        else:
-            unfilled.append(idx)
-    return unfilled, n_filled
+    """CIP-001D flush so a batch is on disk before the next POST."""
+    return flush_after_populate_batch(
+        reviewer,
+        target=target,
+        on_error=lambda exc, tgt: _log_route_error(
+            "Populate all batch flush", exc, target=tgt
+        ),
+    )
 
 
 def _run_populate_all_and_respond(
@@ -2887,12 +2732,7 @@ def _run_populate_all_and_respond(
     *,
     paused: bool = False,
 ) -> HTMLResponse:
-    """Run at most ``args.batch`` rows; return a progress chip.
-
-    Runs unfilled rows, plus filled rows whose ``refresh_if`` checkbox is on.
-    A row that succeeds has its checkbox cleared, as the per-row button does,
-    so later batches do not run it again.
-    """
+    """Run at most ``args.batch`` rows via the shared populate runner; return a chip."""
     compute_spec = _build_populate_compute_spec(btn_spec, field)
     if compute_spec is None:
         return HTMLResponse(
@@ -2900,133 +2740,50 @@ def _run_populate_all_and_respond(
         )
 
     label = str((btn_spec.get("args") or {}).get("description") or "Populate")
-    target = _populate_button_target(btn_spec)
-    batch = _populate_batch_size(btn_spec)
-    concurrency = _populate_concurrency(btn_spec)
     skip_filled = _populate_skip_filled(btn_spec)
-    skip_empty = _populate_skip_empty_field(btn_spec)
     remembered = _populate_progress(reviewer).get(str(field)) or {}
     seen: set[str] = set()
     if not skip_filled:
         seen = {str(x) for x in (remembered.get("overwrite_seen") or [])}
-    if paused:
-        _set_populate_paused(reviewer, field, True)
-    else:
-        _set_populate_paused(reviewer, field, False)
+    _set_populate_paused(reviewer, field, bool(paused))
 
-    saved = None
-    try:
-        saved = reviewer.get_index()
-    except Exception:
-        pass
-
-    try:
-        working = list(reviewer.working_indices())
-    except Exception:
-        working = list(reviewer.index_list())
+    working = _working_index_list(reviewer)
     n_total = len(working)
-    n_empty = (
-        _count_empty_inputs(reviewer, target, skip_empty, working, btn_spec)
-        if skip_empty and not paused
-        else int(remembered.get("n_empty", 0) or 0)
-    )
-    n_ok = 0
-    n_fail = 0
-    n_skipped = 0
-    n_classified = 0
-    n_attempted = 0
     populated: list = []
-    to_run: list = []
     saved_ok = True
-    try:
-        if not paused:
-            candidates = working
-            ticked: set = set()
-            if skip_filled:
-                ticked = _refresh_ticked_indices(reviewer, btn_spec, working)
-                split = _unfilled_working(
-                    reviewer, target, working, btn_spec, refresh=ticked
-                )
-                if split is not None:
-                    candidates, n_prefilled = split
-                    n_skipped += n_prefilled
-                    n_classified += n_prefilled
-            for idx in candidates:
-                try:
-                    reviewer.set_index(idx)
-                    current = reviewer.get_value(target)
-                except Exception:
-                    current = None
-                idx_key = str(idx)
-                if skip_filled:
-                    if idx not in ticked and _value_is_filled(current, btn_spec):
-                        n_skipped += 1
-                        n_classified += 1
-                        continue
-                elif idx_key in seen:
-                    n_skipped += 1
-                    n_classified += 1
-                    continue
-                if skip_empty:
-                    try:
-                        points = reviewer.get_value(skip_empty)
-                    except Exception:
-                        points = None
-                    if not _populate_input_nonempty(points):
-                        n_skipped += 1
-                        continue
-                if batch and n_attempted >= batch:
-                    break
-                if concurrency > 1:
-                    to_run.append(idx)
-                else:
-                    try:
-                        reviewer.run_populate({"compute": compute_spec})
-                        n_ok += 1
-                        populated.append(idx)
-                    except Exception as exc:
-                        n_fail += 1
-                        _log_route_error("Populate all", exc, field=field, index=idx)
-                n_attempted += 1
-                if not skip_filled:
-                    seen.add(idx_key)
-            if to_run:
-                try:
-                    failures = reviewer.run_populate_batch(
-                        to_run, {"compute": compute_spec}, concurrency=concurrency
-                    )
-                except Exception as exc:
-                    failures = {idx: exc for idx in to_run}
-                for idx in to_run:
-                    exc = failures.get(idx)
-                    if exc is None:
-                        n_ok += 1
-                        populated.append(idx)
-                    else:
-                        n_fail += 1
-                        _log_route_error("Populate all", exc, field=field, index=idx)
-            for idx in populated:
-                if idx in ticked:
-                    reviewer.set_index(idx)
-                    _clear_refresh_if(reviewer, btn_spec)
-            n_classified += n_ok
-            if n_ok or n_skipped:
-                saved_ok = _flush_after_populate_batch(reviewer, target=target)
+
+    if not paused:
+        step = run_populate_step_batch(
+            reviewer,
+            field,
+            btn_spec,
+            indices=working,
+            overwrite_seen=seen,
+            on_row_error=lambda exc, f, idx: _log_route_error(
+                "Populate all", exc, field=f, index=idx
+            ),
+            on_flush_error=lambda exc, tgt: _log_route_error(
+                "Populate all batch flush", exc, target=tgt
+            ),
+        )
+        n_ok = step.n_ok
+        n_fail = step.n_fail
+        n_skipped = step.n_skipped
+        n_classified = step.n_classified
+        n_empty = step.n_empty
+        populated = step.populated
+        seen = step.overwrite_seen
+        saved_ok = step.saved_ok
+    else:
+        n_ok = int(remembered.get("n_ok", 0) or 0)
+        n_fail = int(remembered.get("n_fail", 0) or 0)
+        n_skipped = int(remembered.get("n_skipped", 0) or 0)
+        n_empty = int(remembered.get("n_empty", 0) or 0)
+        n_total = int(remembered.get("n_total", n_total) or n_total)
+        if "n_classified" in remembered:
+            n_classified = int(remembered.get("n_classified") or 0)
         else:
-            n_ok = int(remembered.get("n_ok", 0) or 0)
-            n_fail = int(remembered.get("n_fail", 0) or 0)
-            n_skipped = int(remembered.get("n_skipped", 0) or 0)
-            n_total = int(remembered.get("n_total", n_total) or n_total)
-            if "n_classified" in remembered:
-                n_classified = int(remembered.get("n_classified") or 0)
-            else:
-                n_classified = n_ok + n_skipped
-    finally:
-        if saved is not None:
-            try:
-                reviewer.set_index(saved)
-            except Exception:
-                pass
+            n_classified = n_ok + n_skipped
 
     if n_ok == 0 and n_fail > 0 and n_skipped == 0:
         return HTMLResponse(_user_error_html("Populate all"))
@@ -3499,13 +3256,12 @@ async def root_clear_filters(request: Request, config_path: str):
 
 @root_router.post("/{config_path:path}/save", response_class=HTMLResponse)
 async def root_save(request: Request, config_path: str):
-    reviewer = _root_reviewer(request, config_path)
-    try:
-        reviewer.save_flows()
-        return HTMLResponse('<span class="status-ok">&#10003; Saved</span>')
-    except Exception as exc:
-        _log_route_error("Save", exc)
-        return HTMLResponse(_user_error_html("Save"))
+    config_file, user_file = _resolve_root_config_file(request, config_path)
+    reviewer = _get_cached_reviewer(request.app.state, config_file, user_file)
+    stage_hint = config_path.strip("/") or None
+    return _save_with_run_guard(
+        request, reviewer, config_file=config_file, stage_id=stage_hint
+    )
 
 
 @root_router.post("/{config_path:path}/reload", response_class=HTMLResponse)
