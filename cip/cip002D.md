@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002D"
 last_updated: "2026-12-23"
-status: "Proposed"
+status: "Accepted"
 compressed: false
 related_requirements: ["0010", "0018"]
 related_cips: ["001D", "0023", "0024", "002A", "002B", "002E", "002F"]
@@ -24,7 +24,7 @@ title: "referia run: execute a chained pipeline end to end"
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work (2026-12-23)
 - [ ] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
@@ -112,6 +112,21 @@ for stage in ordered stages:
 - `--dry-run` counts ticked rows, because ticks left in a saved store would otherwise cause unexpected LLM calls.
 - A failed row stops the run after its stage has saved. `--allow-partial` continues and lists the failures.
 
+### Runs and a running server
+
+These rules apply to every run, whether it starts from the command line or from `RunButton`.
+
+- **One run at a time.** The engine takes a lock file per study root and refuses to start while it is held. Both entry points use the same lock.
+- **No stale pages.** The server's page cache (`_get_cached_reviewer`) is keyed on the config file's modification time only. A run writes stores, not configs, so an open page would keep serving old data, and a later Save could overwrite the run's results. The engine therefore writes a run marker under the study root when each stage saves and when the run ends. The cache key includes that marker, so the next request rebuilds the page. A marker on disk works when the server and the run are separate processes, which they are for both entry points.
+- **Saves during a run.** While the lock is held, Save on a page belonging to a stage the run has not yet finished is refused with a message naming the run. Pages for stages the run has already finished are rebuilt from disk before they can be saved.
+
+### Starting part-way
+
+- `--from STAGE` runs `STAGE` and every later stage up to `--to`. Earlier stages are opened, not run, so each must already have saved output. If any lacks it, the run stops before calling anything and names the missing stages.
+- `--only STAGE` is `--from STAGE --to STAGE`.
+- `--to STAGE` without `--from` starts at the first stage with an `execute` list.
+- `--dry-run` reports missing ancestor outputs as well as row counts.
+
 ### Command
 
 ```
@@ -127,8 +142,7 @@ referia run --root . --to 08_temporal [--from STAGE] [--only STAGE]
 `RunButton` starts the same engine as a separate process and polls a status file, so closing the browser does not stop it. The page shows the current stage, rows done and failures.
 
 - It shows the dry-run counts and asks for confirmation first.
-- A lock file per study root prevents two runs at once.
-- The server caches each open page until its config file changes. When a run finishes, those entries must be cleared, or pages will show old data and a later Save could overwrite new results.
+- It uses the lock and run marker described under *Runs and a running server*.
 
 ## Alternatives considered
 
@@ -141,9 +155,10 @@ referia run --root . --to 08_temporal [--from STAGE] [--only STAGE]
 1. Add `inherit` edges to discovery, with tests on both dialogue studies.
 2. Extract the batch loop into `runner.py`; keep the web route's behaviour unchanged.
 3. Add `execute`, its checks and its exclusion from inheritance.
-4. Add `referia run`, including `--dry-run`.
-5. Add `RunButton`, the lock and cache clearing.
-6. Add `execute` lists to `dods-pub-dialogue`.
+4. Add the lock, the run marker in the page-cache key, and the Save guard.
+5. Add `referia run`, including `--dry-run` and the `--from` checks.
+6. Add `RunButton`.
+7. Add `execute` lists to `dods-pub-dialogue`.
 
 ## Backward Compatibility
 
@@ -155,8 +170,10 @@ Studies without `execute` behave as they do now. Discovery will return more edge
 - A synthetic study runs end to end with stub LLM and embedding calls. Its stores match those from pressing the buttons by hand.
 - The existing populate-all tests pass unchanged.
 - A failing row stops the run and leaves earlier stages saved.
-- A second run is refused while one is active.
-- After a run, an already open page serves the new data.
+- A second run is refused while one is active, whichever entry point started either.
+- After a command-line run, a page already open in a running server serves the new data.
+- Save on an unfinished stage's page is refused during a run.
+- `--from` with an ancestor that has never saved stops before any compute is called.
 
 ## Risks
 
@@ -174,8 +191,9 @@ Studies without `execute` behave as they do now. Discovery will return more edge
 - [ ] Inherit edges in discovery
 - [ ] Shared batch loop
 - [ ] `execute` key and checks
+- [ ] Lock, run marker and Save guard
 - [ ] `referia run`
-- [ ] `RunButton`, lock and cache clearing
+- [ ] `RunButton`
 - [ ] Study `execute` lists
 
 ## References
