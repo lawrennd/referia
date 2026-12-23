@@ -527,7 +527,18 @@ def test_run_button_status_before_and_after_process_exit(tmp_path, spawned):
         assert "did not start" in dead and "something broke" in dead
 
         unknown = client.post("/run-pipeline/run/status", data={"run_id": "other"}).text
-        assert "did not start" in unknown and "run-log" not in unknown
+        assert "did not start" in unknown and "run-log" not in unknown and "other" not in unknown
+
+        (root / "secret.log").write_text("top secret\n")
+        traversal = client.post(
+            "/run-pipeline/run/status", data={"run_id": "../secret"}
+        ).text
+        assert "top secret" not in traversal and "<script" not in traversal
+
+        xss = client.post(
+            "/run-pipeline/run/status", data={"run_id": "<script>alert(1)</script>"}
+        ).text
+        assert "<script" not in xss
 
 
 def test_run_button_refuses_when_locked_or_missing_ancestor(tmp_path, spawned):
@@ -551,8 +562,9 @@ def test_run_button_bad_settings(tmp_path, spawned, monkeypatch):
     root = _web_study(tmp_path, to="nope")
     app = create_app(user_file="01_copy.md", directory=str(root))
     with TestClient(app) as client:
-        assert "is not a stage" in client.post("/run-pipeline/run/plan").text
-        assert "is not a stage" in client.post("/run-pipeline/run/start").text
+        for action in ("plan", "start"):
+            resp = client.post(f"/run-pipeline/run/{action}").text
+            assert "Could not plan the run" in resp and "nope" not in resp
 
         def _boom(*a, **k):
             raise RuntimeError("secret detail")
@@ -613,3 +625,54 @@ def test_run_button_render_uses_name():
     html = render_widget({"type": "RunButton", "args": {"name": "a b", "description": "<Go>"}}, None)
     assert 'hx-post="/run-pipeline/a%20b/plan"' in html
     assert "&lt;Go&gt;" in html
+
+
+def test_plan_html_covers_every_stage_kind():
+    plan = RunPlan(
+        root=Path("."),
+        counted=True,
+        stages=[
+            StagePlan(id="s0", path="s0.md", run=False),
+            StagePlan(id="s1", path="s1.md", run=True, execute=["_a"],
+                      buttons=[_summary("_a", n_to_run=3, external=True)]),
+            StagePlan(id="s2", path="s2.md", run=True, execute=["_b"],
+                      error="FileNotFoundError: a.csv", uncounted_external=True),
+            StagePlan(id="s3", path="s3.md", run=True),
+        ],
+    )
+    html = run_routes._plan_html(plan, "run")
+    assert "s0: saved" in html
+    assert "_a: 3 of 2 row(s) to run [external]" in html
+    assert "may call an external service [external]" in html
+    assert "s3: save only" in html
+    assert "3 row(s) will call an external service." in html
+    assert "Uncounted rows may also call an external service in: s2." in html
+    assert "Run 3 stage(s)" in html
+
+
+def test_run_command_passes_from_and_only(tmp_path):
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    settings = {"to": None, "from_stage": "s1", "only": None,
+                "refresh": False, "allow_partial": False}
+    cmd = run_routes._run_command(request, tmp_path, settings, "rid")
+    assert cmd[cmd.index("--from") + 1] == "s1" and "--only" not in cmd
+    settings.update(from_stage=None, only="s2")
+    cmd = run_routes._run_command(request, tmp_path, settings, "rid")
+    assert cmd[cmd.index("--only") + 1] == "s2" and "--from" not in cmd
+    assert "--compute-profile" not in cmd and "--candidate-path" not in cmd
+
+
+def test_log_tail_missing_log_is_empty(tmp_path):
+    assert run_routes._log_tail(tmp_path, "no-such-run") == ""
+
+
+def test_study_root_needs_config_on_disk():
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as info:
+        run_routes._study_root(None, SimpleNamespace(), {"args": {}})
+    assert info.value.status_code == 404
+
+
+def test_execute_list_ignores_non_list():
+    assert pr._execute_list({"execute": "_a"}) == []

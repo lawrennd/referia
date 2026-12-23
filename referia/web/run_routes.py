@@ -106,7 +106,7 @@ def _plan(request: Request, root: Path, settings: dict, *, count_rows: bool) -> 
 
 
 def _route(name: str, action: str) -> str:
-    return _esc(f"/run-pipeline/{_url_path_segment(name)}/{action}")
+    return f"/run-pipeline/{_url_path_segment(name)}/{action}"
 
 
 def _plan_html(plan: RunPlan, name: str) -> str:
@@ -241,7 +241,34 @@ def _log_tail(root: Path, run_id: str) -> str:
     return "\n".join(lines.splitlines()[-_LOG_TAIL_LINES:])
 
 
-def _status_html(request: Request, root: Path, name: str, run_id: str) -> str:
+_PLAN_ERROR_HTML = (
+    '<span class="status-error">&#10007; Could not plan the run. Check the '
+    "RunButton settings (to, from, only, root); details are in the server log, "
+    "or run <code>referia run --dry-run</code> in the study.</span>"
+)
+
+
+def _known_run_id(request: Request, root: Path, requested: str) -> str | None:
+    """Return the server's own copy of ``requested`` if this study knows the run.
+
+    The id reaches HTML and the log path, so a value from the request is never
+    used directly: only ids this server started or the status file records.
+    """
+    status = read_run_status(root) or {}
+    candidates = [str(status["run_id"])] if status.get("run_id") else []
+    candidates.extend(_processes(request))
+    for run_id in candidates:
+        if run_id == requested:
+            return run_id
+    return None
+
+
+def _status_html(request: Request, root: Path, name: str, run_id: str | None) -> str:
+    if run_id is None:
+        return (
+            '<div class="run-status"><span class="status-error">&#10007; '
+            "Run did not start.</span></div>"
+        )
     status = read_run_status(root)
     if not status or status.get("run_id") != run_id:
         proc = _processes(request).get(run_id)
@@ -295,6 +322,7 @@ def _status_html(request: Request, root: Path, name: str, run_id: str) -> str:
 
 async def _plan_response(request: Request, reviewer: Any, name: str) -> HTMLResponse:
     spec = _run_button_spec(reviewer, name)
+    name = run_button_name(spec)
     root = _study_root(request, reviewer, spec)
     try:
         plan = await run_in_threadpool(
@@ -302,7 +330,7 @@ async def _plan_response(request: Request, reviewer: Any, name: str) -> HTMLResp
         )
     except PipelineRunError as exc:
         _log_route_error("Run plan", exc, name=name)
-        return HTMLResponse(_user_error_html("Run plan"))
+        return HTMLResponse(_PLAN_ERROR_HTML)
     except Exception as exc:
         _log_route_error("Run plan", exc, name=name)
         return HTMLResponse(_user_error_html("Run plan"))
@@ -311,6 +339,7 @@ async def _plan_response(request: Request, reviewer: Any, name: str) -> HTMLResp
 
 async def _start_response(request: Request, reviewer: Any, name: str) -> HTMLResponse:
     spec = _run_button_spec(reviewer, name)
+    name = run_button_name(spec)
     root = _study_root(request, reviewer, spec)
     active = read_active_run_lock(root)
     if active is not None:
@@ -323,7 +352,7 @@ async def _start_response(request: Request, reviewer: Any, name: str) -> HTMLRes
         plan = await run_in_threadpool(_plan, request, root, settings, count_rows=False)
     except PipelineRunError as exc:
         _log_route_error("Run start", exc, name=name)
-        return HTMLResponse(_user_error_html("Run start"))
+        return HTMLResponse(_PLAN_ERROR_HTML)
     if plan.missing_ancestors:
         return HTMLResponse(_plan_html(plan, name))
     run_id = _new_run_id()
@@ -342,10 +371,11 @@ async def _status_response(request: Request, reviewer: Any, name: str) -> HTMLRe
     spec = _run_button_spec(reviewer, name)
     root = _study_root(request, reviewer, spec)
     form = await request.form()
-    run_id = str(form.get("run_id") or "")
-    if not run_id:
+    requested = str(form.get("run_id") or "")
+    if not requested:
         raise HTTPException(status_code=400, detail="run_id required")
-    return HTMLResponse(_status_html(request, root, name, run_id))
+    run_id = _known_run_id(request, root, requested)
+    return HTMLResponse(_status_html(request, root, run_button_name(spec), run_id))
 
 
 @router.post("/run-pipeline/{name}/plan", response_class=HTMLResponse)
