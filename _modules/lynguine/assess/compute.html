@@ -92,6 +92,8 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.apply"><code class="docutils literal notranslate"><span class="pre">Compute.apply()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
@@ -102,6 +104,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.gca_"><code class="docutils literal notranslate"><span class="pre">Compute.gca_()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.gcf_"><code class="docutils literal notranslate"><span class="pre">Compute.gcf_()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.load_liquid"><code class="docutils literal notranslate"><span class="pre">Compute.load_liquid()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.plan"><code class="docutils literal notranslate"><span class="pre">Compute.plan()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
@@ -857,8 +860,9 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">is_dataclass</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">is_dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
@@ -891,6 +895,114 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..access.documents.outline</span><span class="w"> </span><span class="kn">import</span> <span class="n">pdf_outline_ranges</span>
 
 <span class="n">cntxt</span> <span class="o">=</span> <span class="n">Context</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"lynguine"</span><span class="p">)</span>
+
+
+<span class="c1">#: Effects whose ``call`` step may run on a worker thread (CIP-0034, decided</span>
+<span class="c1">#: 2026-12-23).</span>
+<span class="c1">#:</span>
+<span class="c1">#: ==============  ======  ========================================================</span>
+<span class="c1">#: effect          pooled  reason</span>
+<span class="c1">#: ==============  ======  ========================================================</span>
+<span class="c1">#: external        yes     Latency is network/server wait; the call returns a</span>
+<span class="c1">#:                         value and does not touch the frame.</span>
+<span class="c1">#: read-io         yes     Latency is disk or remote read; same return-value shape.</span>
+<span class="c1">#: pure            no      CPU-bound in Python, so the GIL gives no speed-up and</span>
+<span class="c1">#:                         ordering stays easiest to reason about.</span>
+<span class="c1">#: pure-seeded     no      Seeded RNG state must be consumed in a fixed order.</span>
+<span class="c1">#: state-passing   no      Output depends on state threaded between calls.</span>
+<span class="c1">#: (undeclared)    no      Unknown functions are assumed unsafe until declared.</span>
+<span class="c1">#: ==============  ======  ========================================================</span>
+<span class="c1">#:</span>
+<span class="c1">#: An entry is pooled only when it also needs no compute context and has no</span>
+<span class="c1">#: ``function_args`` (those resolve other compute functions against ``data``).</span>
+<span class="c1">#: Callers that pool ``call`` must still run ``plan`` and ``apply`` on one thread.</span>
+<span class="n">POOLABLE_EFFECTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"external"</span><span class="p">,</span> <span class="s2">"read-io"</span><span class="p">})</span>
+
+<span class="n">_CANDIDATES_LOCK</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ComputePlan</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Everything ``call`` and ``apply`` need for one compute entry at one index.</span>
+
+<span class="sd">    Built by ``Compute.plan`` while the frame is focused; ``call`` never reads</span>
+<span class="sd">    the frame, so a plan with ``parallel_safe=True`` may be called off-thread.</span>
+<span class="sd">    """</span>
+
+    <span class="n">index</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">function_name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">callable_fn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+    <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span>
+    <span class="n">columns</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">multi_output</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">separator</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">missing_vals</span><span class="p">:</span> <span class="nb">list</span>
+    <span class="n">force_write</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">on_error</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">memo_key</span><span class="p">:</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">pending_digest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">needs_context</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">effect</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">parallel_safe</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">pre_error</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ComputeOutcome</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Result of ``Compute.call``: a value, or the exception it raised."""</span>
+
+    <span class="n">ok</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">value</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">error</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_parallel_safe</span><span class="p">(</span><span class="n">list_function</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">compute</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Apply the ``POOLABLE_EFFECTS`` policy to one registry entry and compute spec."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">list_function</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">list_function</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"context"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"function_args"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">list_function</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"effect"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">POOLABLE_EFFECTS</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_function_attr</span><span class="p">(</span><span class="n">function</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return an attribute that ``gcf_`` set on ``function``, else ``None``.</span>
+
+<span class="sd">    Reads the instance ``__dict__`` so mock objects, which fabricate any</span>
+<span class="sd">    attribute on access, are treated as plain callables.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">vars</span><span class="p">(</span><span class="n">function</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_raise_pre_error</span><span class="p">(</span><span class="o">**</span><span class="n">_kwargs</span><span class="p">):</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"ComputePlan.pre_error is handled by Compute.call."</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extract_phase_computes</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the single phase list from ``interface``, or ``None`` if absent."""</span>
+    <span class="n">phase_keys</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">key</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"precompute"</span><span class="p">,</span> <span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"postcompute"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">interface</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">phase_keys</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Compute.run accepts exactly one phase key "</span>
+            <span class="sa">f</span><span class="s2">"(precompute/compute/postcompute); got </span><span class="si">{</span><span class="n">phase_keys</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">phase_keys</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">computes</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="n">phase_keys</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">computes</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="n">computes</span> <span class="o">=</span> <span class="p">[</span><span class="n">computes</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">computes</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_on_error_mode</span><span class="p">(</span><span class="n">compute</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1319,8 +1431,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_record_candidate_used</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">_CANDIDATES_LOCK</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_candidates_used</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Compute.candidates_used">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used">[docs]</a>
@@ -1693,6 +1806,10 @@
             <span class="p">)</span>
             <span class="c1"># kwargs.update(remove_nan(data.mapping(args)))</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The keyword arguments for the compute function are </span><span class="si">{</span><span class="n">kwargs</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">invoke</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">invoke</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">"""Call the registered function with resolved kwargs; never reads ``data``."""</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROFILE_DEVELOPMENT</span>
 
             <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_compute_profile"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="n">PROFILE_DEVELOPMENT</span><span class="p">:</span>
@@ -1722,6 +1839,8 @@
         <span class="k">if</span> <span class="s2">"docstr"</span> <span class="ow">in</span> <span class="n">list_function</span><span class="p">:</span>
             <span class="n">compute_function</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="n">list_function</span><span class="p">[</span><span class="s2">"docstr"</span><span class="p">]</span>
         <span class="n">compute_function</span><span class="o">.</span><span class="n">resolve_kwargs</span> <span class="o">=</span> <span class="n">resolve_kwargs</span>
+        <span class="n">compute_function</span><span class="o">.</span><span class="n">invoke</span> <span class="o">=</span> <span class="n">invoke</span>
+        <span class="n">compute_function</span><span class="o">.</span><span class="n">list_function</span> <span class="o">=</span> <span class="n">list_function</span>
         <span class="k">return</span> <span class="n">compute_function</span></div>
 
 
@@ -1751,17 +1870,8 @@
 <span class="sd">            or if more than one phase key is present.</span>
 <span class="sd">        """</span>
 
-        <span class="n">phase_keys</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">key</span>
-            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"precompute"</span><span class="p">,</span> <span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"postcompute"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">interface</span>
-        <span class="p">]</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">phase_keys</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"Compute.run accepts exactly one phase key "</span>
-                <span class="sa">f</span><span class="s2">"(precompute/compute/postcompute); got </span><span class="si">{</span><span class="n">phase_keys</span><span class="si">}</span><span class="s2">."</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">phase_keys</span><span class="p">:</span>
+        <span class="n">computes</span> <span class="o">=</span> <span class="n">_extract_phase_computes</span><span class="p">(</span><span class="n">interface</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">computes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="s2">"Interface does not contain a compute phase section "</span>
                 <span class="s2">"(precompute, compute, or postcompute)."</span>
@@ -1769,69 +1879,77 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
             <span class="k">return</span>
 
-        <span class="n">computes</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="n">phase_keys</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">computes</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-            <span class="n">computes</span> <span class="o">=</span> <span class="p">[</span><span class="n">computes</span><span class="p">]</span>
-
-        <span class="n">index</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">on_error_notices</span> <span class="o">=</span> <span class="p">[]</span>
 
         <span class="k">for</span> <span class="n">compute</span> <span class="ow">in</span> <span class="n">computes</span><span class="p">:</span>
-            <span class="k">if</span> <span class="s2">"function"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">:</span>
-                <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Compute entry has no function associated with it."</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-            <span class="n">on_error</span> <span class="o">=</span> <span class="n">_on_error_mode</span><span class="p">(</span><span class="n">compute</span><span class="p">)</span>
-            <span class="n">memo_on</span> <span class="o">=</span> <span class="n">_memo_inputs_enabled</span><span class="p">(</span><span class="n">compute</span><span class="p">)</span>
-            <span class="n">force_write</span> <span class="o">=</span> <span class="kc">False</span>
-            <span class="n">pending_digest</span> <span class="o">=</span> <span class="kc">None</span>
-            <span class="n">memo_key</span> <span class="o">=</span> <span class="kc">None</span>
-            <span class="n">compute_succeeded</span> <span class="o">=</span> <span class="kc">False</span>
-            <span class="c1"># Some computes return multiple outputs, in which case field is a list of columns</span>
-            <span class="n">multi_output</span> <span class="o">=</span> <span class="kc">False</span> 
-            <span class="n">column_output</span> <span class="o">=</span> <span class="kc">False</span>
-            <span class="k">if</span> <span class="s2">"field"</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">:</span>
-                <span class="n">columns</span> <span class="o">=</span> <span class="n">compute</span><span class="p">[</span><span class="s2">"field"</span><span class="p">]</span>
-                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-                    <span class="n">multi_output</span> <span class="o">=</span> <span class="kc">True</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">columns</span><span class="p">]</span>
+            <span class="n">compute_plan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compute</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">compute_plan</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compute_plan</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">compute_plan</span><span class="p">))</span>
+
+<div class="viewcode-block" id="Compute.plan">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.plan">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">compute</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ComputePlan | None"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Read the focused row and decide what one compute entry should do (CIP-0034).</span>
+
+<span class="sd">        Returns ``None`` when there is nothing to call: a soft-fill skip (outputs</span>
+<span class="sd">        present, no refresh) or an input-memo hit. Otherwise the plan carries</span>
+<span class="sd">        fully resolved kwargs, so ``call`` does not touch ``data``.</span>
+
+<span class="sd">        Missing ``function`` and an invalid ``on_error`` always raise. Other</span>
+<span class="sd">        failures while preparing raise under ``on_error: raise``; under</span>
+<span class="sd">        ``empty`` they are carried as ``pre_error`` for ``apply`` to record.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="s2">"function"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">:</span>
+            <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Compute entry has no function associated with it."</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+        <span class="n">on_error</span> <span class="o">=</span> <span class="n">_on_error_mode</span><span class="p">(</span><span class="n">compute</span><span class="p">)</span>
+        <span class="n">memo_on</span> <span class="o">=</span> <span class="n">_memo_inputs_enabled</span><span class="p">(</span><span class="n">compute</span><span class="p">)</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span>
+
+        <span class="c1"># Some computes return multiple outputs, in which case field is a list of columns</span>
+        <span class="n">multi_output</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="s2">"field"</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">:</span>
+            <span class="n">columns</span> <span class="o">=</span> <span class="n">compute</span><span class="p">[</span><span class="s2">"field"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+                <span class="n">multi_output</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">columns</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">columns</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">columns</span> <span class="o">=</span> <span class="kc">None</span>
 
-            <span class="c1"># Check if we need to refresh the data    </span>
-            <span class="k">if</span> <span class="s2">"refresh"</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">:</span>
-                <span class="n">refresh</span> <span class="o">=</span> <span class="n">compute</span><span class="p">[</span><span class="s2">"refresh"</span><span class="p">]</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">refresh</span> <span class="o">=</span> <span class="kc">False</span>
-                
-            <span class="n">fname</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"function"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">compute_prep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prep</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
-                <span class="n">fname</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">]</span><span class="o">.</span><span class="vm">__name__</span>
-                <span class="n">fargs</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"args"</span><span class="p">]</span>
-                <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="c1"># No fields to update, just run the compute</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running compute function </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with no field(s) stored for index=</span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with refresh=</span><span class="se">\"</span><span class="si">{</span><span class="n">refresh</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and arguments </span><span class="se">\"</span><span class="si">{</span><span class="n">fargs</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-                    <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
-                    <span class="k">continue</span>
+        <span class="n">refresh</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refresh"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"refresh"</span> <span class="ow">in</span> <span class="n">compute</span> <span class="k">else</span> <span class="kc">False</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
+        <span class="n">separator</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"separator"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">---</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">accumulating</span> <span class="o">=</span> <span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"append"</span><span class="p">,</span> <span class="s2">"prepend"</span><span class="p">]</span>
 
-                <span class="c1"># Get mode parameter early to determine if we need to run compute</span>
-                <span class="n">mode</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
-                <span class="n">accumulating</span> <span class="o">=</span> <span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"append"</span><span class="p">,</span> <span class="s2">"prepend"</span><span class="p">]</span>
+        <span class="n">fname</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"function"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="n">force_write</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">pending_digest</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">memo_key</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">list_function</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">compute_prep</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prep</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+            <span class="n">function</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">]</span>
+            <span class="n">fname</span> <span class="o">=</span> <span class="n">function</span><span class="o">.</span><span class="vm">__name__</span>
+            <span class="n">fargs</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"args"</span><span class="p">]</span>
+            <span class="n">list_function</span> <span class="o">=</span> <span class="n">_function_attr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">"list_function"</span><span class="p">)</span>
 
+            <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="c1"># If we're not refreshing, need to determine which columns aren't set so they can be refreshed.</span>
-                <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[]</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span><span class="p">:</span>
                     <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">:</span>
                         <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
                             <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
                             <span class="k">continue</span>
-                        <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="s2">"_"</span><span class="p">:</span> <span class="c1"># If the column is called "_" then ignore that argument</span>
+                        <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="s2">"_"</span><span class="p">:</span>  <span class="c1"># If the column is called "_" then ignore that argument</span>
                             <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
                             <span class="k">continue</span>
                         <span class="n">val</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_value_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
                         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="n">isna</span><span class="p">(</span><span class="n">val</span><span class="p">):</span>
-                            <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span> <span class="c1"># The value is missing.</span>
+                            <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># The value is missing.</span>
                         <span class="k">else</span><span class="p">:</span>
                             <span class="n">missing_vals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
@@ -1846,122 +1964,214 @@
                     <span class="ow">or</span> <span class="n">accumulating</span>
                     <span class="ow">or</span> <span class="p">(</span><span class="n">memo_on</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">accumulating</span><span class="p">)</span>
                 <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">should_run</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="kc">None</span>
 
-                <span class="k">if</span> <span class="n">should_run</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">memo_on</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">accumulating</span><span class="p">:</span>
-                        <span class="n">resolve_kwargs</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
-                            <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">],</span> <span class="s2">"resolve_kwargs"</span><span class="p">,</span> <span class="kc">None</span>
-                        <span class="p">)</span>
-                        <span class="k">if</span> <span class="n">resolve_kwargs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                            <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_kwargs</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
-                            <span class="n">pending_digest</span> <span class="o">=</span> <span class="n">_input_memo_digest</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
-                            <span class="n">memo_key</span> <span class="o">=</span> <span class="p">(</span>
-                                <span class="n">_memo_index_key</span><span class="p">(</span><span class="n">index</span><span class="p">),</span>
-                                <span class="n">fname</span><span class="p">,</span>
-                                <span class="nb">tuple</span><span class="p">(</span><span class="n">columns</span><span class="p">),</span>
-                            <span class="p">)</span>
-                            <span class="k">if</span> <span class="p">(</span>
-                                <span class="ow">not</span> <span class="n">refresh</span>
-                                <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">)</span>
-                                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">memo_key</span><span class="p">)</span> <span class="o">==</span> <span class="n">pending_digest</span>
-                            <span class="p">):</span>
-                                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
-                                    <span class="s2">"Skipping compute function </span><span class="se">\"</span><span class="si">%s</span><span class="se">\"</span><span class="s2"> at index=</span><span class="se">\"</span><span class="si">%s</span><span class="se">\"</span><span class="s2"> "</span>
-                                    <span class="s2">"(input memo unchanged)."</span><span class="p">,</span>
-                                    <span class="n">fname</span><span class="p">,</span>
-                                    <span class="n">index</span><span class="p">,</span>
-                                <span class="p">)</span>
-                                <span class="k">continue</span>
-                            <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">):</span>
-                                <span class="c1"># Inputs changed while outputs are present — must write.</span>
-                                <span class="n">force_write</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">invoke</span> <span class="o">=</span> <span class="n">_function_attr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">"invoke"</span><span class="p">)</span>
+            <span class="n">resolve_kwargs</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">function</span><span class="p">,</span> <span class="s2">"resolve_kwargs"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">resolved</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">memo_on</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">accumulating</span> <span class="ow">and</span> <span class="n">resolve_kwargs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_kwargs</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
+                <span class="n">pending_digest</span> <span class="o">=</span> <span class="n">_input_memo_digest</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span> <span class="n">resolved</span><span class="p">)</span>
+                <span class="n">memo_key</span> <span class="o">=</span> <span class="p">(</span><span class="n">_memo_index_key</span><span class="p">(</span><span class="n">index</span><span class="p">),</span> <span class="n">fname</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">columns</span><span class="p">))</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="ow">not</span> <span class="n">refresh</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">memo_key</span><span class="p">)</span> <span class="o">==</span> <span class="n">pending_digest</span>
+                <span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                        <span class="s2">"Skipping compute function </span><span class="se">\"</span><span class="si">%s</span><span class="se">\"</span><span class="s2"> at index=</span><span class="se">\"</span><span class="si">%s</span><span class="se">\"</span><span class="s2"> "</span>
+                        <span class="s2">"(input memo unchanged)."</span><span class="p">,</span>
+                        <span class="n">fname</span><span class="p">,</span>
+                        <span class="n">index</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">return</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">missing_vals</span><span class="p">):</span>
+                    <span class="c1"># Inputs changed while outputs are present — must write.</span>
+                    <span class="n">force_write</span> <span class="o">=</span> <span class="kc">True</span>
 
-                    <span class="c1"># Compute the function and get the new values</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running compute function </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> storing in field(s) </span><span class="se">\"</span><span class="si">{</span><span class="n">columns</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with index=</span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with refresh=</span><span class="se">\"</span><span class="si">{</span><span class="n">refresh</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and arguments </span><span class="se">\"</span><span class="si">{</span><span class="n">fargs</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-
-                    <span class="n">new_vals</span> <span class="o">=</span> <span class="n">compute_prep</span><span class="p">[</span><span class="s2">"function"</span><span class="p">](</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
-                    <span class="n">compute_succeeded</span> <span class="o">=</span> <span class="kc">True</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="k">continue</span>
-            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">on_error</span> <span class="o">!=</span> <span class="s2">"empty"</span><span class="p">:</span>
-                    <span class="k">raise</span>
-                <span class="c1"># Lynguine's Logger.error accepts only message % args (no exc_info).</span>
-                <span class="c1"># Log the exception class only — message text can contain paths.</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
-                    <span class="s2">"Compute function </span><span class="si">%s</span><span class="s2"> failed at index </span><span class="si">%s</span><span class="s2"> (</span><span class="si">%s</span><span class="s2">); storing an empty value and continuing."</span><span class="p">,</span>
-                    <span class="n">fname</span><span class="p">,</span>
-                    <span class="n">index</span><span class="p">,</span>
-                    <span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
-                <span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">on_error_notices</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"function"</span><span class="p">:</span> <span class="n">fname</span><span class="p">,</span> <span class="s2">"index"</span><span class="p">:</span> <span class="n">index</span><span class="p">})</span>
-                <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="k">continue</span>
-                <span class="c1"># ``{}`` is not a missing value, so ``refresh: false`` will not</span>
-                <span class="c1"># run this entry again. A tuple keeps multi-output unpacking.</span>
-                <span class="n">new_vals</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">({}</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">)</span> <span class="k">if</span> <span class="n">multi_output</span> <span class="k">else</span> <span class="p">{}</span>
-                <span class="n">mode</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mode"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span>
-                <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
-                <span class="n">compute_succeeded</span> <span class="o">=</span> <span class="kc">False</span>
-                <span class="n">pending_digest</span> <span class="o">=</span> <span class="kc">None</span>
-                   
-            <span class="k">if</span> <span class="n">multi_output</span><span class="p">:</span>
-                <span class="k">try</span><span class="p">:</span>
-                    <span class="n">new_vals</span> <span class="o">=</span> <span class="n">_unpack_multi_output</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span> <span class="n">columns</span><span class="p">,</span> <span class="n">new_vals</span><span class="p">)</span>
-                <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">unpack_exc</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">unpack_exc</span><span class="p">))</span>
-                    <span class="k">raise</span>
+            <span class="k">if</span> <span class="n">invoke</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">kwargs</span> <span class="o">=</span> <span class="n">resolved</span> <span class="k">if</span> <span class="n">resolved</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">function</span><span class="o">.</span><span class="n">resolve_kwargs</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">fargs</span><span class="p">)</span>
+                <span class="n">callable_fn</span> <span class="o">=</span> <span class="n">invoke</span>
+                <span class="n">parallel_safe</span> <span class="o">=</span> <span class="n">_is_parallel_safe</span><span class="p">(</span><span class="n">list_function</span><span class="p">,</span> <span class="n">fargs</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">new_vals</span> <span class="o">=</span> <span class="p">[</span><span class="n">new_vals</span><span class="p">]</span>
+                <span class="c1"># Not built by ``gcf_``: the function reads ``data`` itself, so</span>
+                <span class="c1"># it can only run in place.</span>
+                <span class="k">def</span><span class="w"> </span><span class="nf">callable_fn</span><span class="p">(</span><span class="n">_function</span><span class="o">=</span><span class="n">function</span><span class="p">,</span> <span class="n">_fargs</span><span class="o">=</span><span class="n">fargs</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="n">_function</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="o">**</span><span class="n">_fargs</span><span class="p">)</span>
 
-            <span class="c1"># Get separator parameter for write operation (mode was retrieved earlier)</span>
-            <span class="n">separator</span> <span class="o">=</span> <span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"separator"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">---</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span>
-            
-            <span class="c1"># Distribute the updated values to the columns</span>
-            <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">new_val</span><span class="p">,</span> <span class="n">missing_val</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">new_vals</span><span class="p">,</span> <span class="n">missing_vals</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="s2">"_"</span><span class="p">:</span>
-                    <span class="k">continue</span>
-                <span class="c1"># Always write for append/prepend modes, respect refresh/missing_val for replace</span>
-                <span class="n">should_write</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="p">(</span><span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"append"</span><span class="p">,</span> <span class="s2">"prepend"</span><span class="p">])</span> <span class="ow">or</span>  <span class="c1"># Accumulating modes always write</span>
-                    <span class="n">refresh</span> <span class="ow">or</span>                           <span class="c1"># Explicit refresh requested</span>
-                    <span class="n">missing_val</span> <span class="ow">or</span>                       <span class="c1"># Field is empty</span>
-                    <span class="n">force_write</span>                          <span class="c1"># Memo miss with present outputs</span>
-                <span class="p">)</span>
-                
-                <span class="k">if</span> <span class="n">should_write</span> <span class="ow">and</span> <span class="n">data</span><span class="o">.</span><span class="n">ismutable</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
-                    <span class="c1"># Apply write mode logic</span>
-                    <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"append"</span> <span class="ow">or</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"prepend"</span><span class="p">:</span>
-                        <span class="c1"># Read current value for append/prepend modes</span>
-                        <span class="k">try</span><span class="p">:</span>
-                            <span class="n">current_val</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_value_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
-                            <span class="c1"># Check if current value is non-empty</span>
-                            <span class="k">if</span> <span class="n">current_val</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">isna</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-                                <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"append"</span><span class="p">:</span>
-                                    <span class="c1"># Append: current + separator + new</span>
-                                    <span class="n">new_val</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span> <span class="o">+</span> <span class="n">separator</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">new_val</span><span class="p">)</span>
-                                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Appending to column </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with separator."</span><span class="p">)</span>
-                                <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"prepend"</span><span class="p">:</span>
-                                    <span class="c1"># Prepend: new + separator + current</span>
-                                    <span class="n">new_val</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">new_val</span><span class="p">)</span> <span class="o">+</span> <span class="n">separator</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span>
-                                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Prepending to column </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with separator."</span><span class="p">)</span>
-                        <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
-                            <span class="c1"># Column doesn't exist yet, just use new value</span>
-                            <span class="k">pass</span>
-                    <span class="k">elif</span> <span class="n">mode</span> <span class="o">!=</span> <span class="s2">"replace"</span><span class="p">:</span>
-                        <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Invalid mode '</span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">' specified for compute operation. Valid modes are: 'replace', 'append', 'prepend'."</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-                        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
-                    
-                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Setting column </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> in data structure to value </span><span class="se">\"</span><span class="si">{</span><span class="n">new_val</span><span class="si">}</span><span class="se">\"</span><span class="s2"> from compute (mode: </span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>
-                    <span class="n">data</span><span class="o">.</span><span class="n">set_value_column</span><span class="p">(</span><span class="n">new_val</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>
+                <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="n">parallel_safe</span> <span class="o">=</span> <span class="kc">False</span>
 
-            <span class="k">if</span> <span class="p">(</span>
-                <span class="n">compute_succeeded</span>
-                <span class="ow">and</span> <span class="n">pending_digest</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="ow">and</span> <span class="n">memo_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="p">):</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="p">[</span><span class="n">memo_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">pending_digest</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Planned compute function </span><span class="se">\"</span><span class="si">{</span><span class="n">fname</span><span class="si">}</span><span class="se">\"</span><span class="s2"> storing in field(s) </span><span class="se">\"</span><span class="si">{</span><span class="n">columns</span><span class="si">}</span><span class="se">\"</span><span class="s2"> "</span>
+                <span class="sa">f</span><span class="s2">"with index=</span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with refresh=</span><span class="se">\"</span><span class="si">{</span><span class="n">refresh</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and arguments </span><span class="se">\"</span><span class="si">{</span><span class="n">fargs</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">on_error</span> <span class="o">!=</span> <span class="s2">"empty"</span><span class="p">:</span>
+                <span class="k">raise</span>
+            <span class="k">return</span> <span class="n">ComputePlan</span><span class="p">(</span>
+                <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span>
+                <span class="n">function_name</span><span class="o">=</span><span class="n">fname</span><span class="p">,</span>
+                <span class="n">callable_fn</span><span class="o">=</span><span class="n">_raise_pre_error</span><span class="p">,</span>
+                <span class="n">kwargs</span><span class="o">=</span><span class="p">{},</span>
+                <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">,</span>
+                <span class="n">multi_output</span><span class="o">=</span><span class="n">multi_output</span><span class="p">,</span>
+                <span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span><span class="p">,</span>
+                <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+                <span class="n">separator</span><span class="o">=</span><span class="n">separator</span><span class="p">,</span>
+                <span class="n">missing_vals</span><span class="o">=</span><span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span> <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[],</span>
+                <span class="n">force_write</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">on_error</span><span class="o">=</span><span class="n">on_error</span><span class="p">,</span>
+                <span class="n">memo_key</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                <span class="n">pending_digest</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                <span class="n">needs_context</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">list_function</span> <span class="ow">and</span> <span class="n">list_function</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"context"</span><span class="p">)),</span>
+                <span class="n">effect</span><span class="o">=</span><span class="n">list_function</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"effect"</span><span class="p">)</span> <span class="k">if</span> <span class="n">list_function</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="n">parallel_safe</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">pre_error</span><span class="o">=</span><span class="n">exc</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">ComputePlan</span><span class="p">(</span>
+            <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span>
+            <span class="n">function_name</span><span class="o">=</span><span class="n">fname</span><span class="p">,</span>
+            <span class="n">callable_fn</span><span class="o">=</span><span class="n">callable_fn</span><span class="p">,</span>
+            <span class="n">kwargs</span><span class="o">=</span><span class="n">kwargs</span><span class="p">,</span>
+            <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">,</span>
+            <span class="n">multi_output</span><span class="o">=</span><span class="n">multi_output</span><span class="p">,</span>
+            <span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span><span class="p">,</span>
+            <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span>
+            <span class="n">separator</span><span class="o">=</span><span class="n">separator</span><span class="p">,</span>
+            <span class="n">missing_vals</span><span class="o">=</span><span class="n">missing_vals</span><span class="p">,</span>
+            <span class="n">force_write</span><span class="o">=</span><span class="n">force_write</span><span class="p">,</span>
+            <span class="n">on_error</span><span class="o">=</span><span class="n">on_error</span><span class="p">,</span>
+            <span class="n">memo_key</span><span class="o">=</span><span class="n">memo_key</span><span class="p">,</span>
+            <span class="n">pending_digest</span><span class="o">=</span><span class="n">pending_digest</span><span class="p">,</span>
+            <span class="n">needs_context</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">list_function</span> <span class="ow">and</span> <span class="n">list_function</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"context"</span><span class="p">)),</span>
+            <span class="n">effect</span><span class="o">=</span><span class="n">list_function</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"effect"</span><span class="p">)</span> <span class="k">if</span> <span class="n">list_function</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">parallel_safe</span><span class="o">=</span><span class="n">parallel_safe</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Compute.call">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.call">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">call</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">plan</span><span class="p">:</span> <span class="s2">"ComputePlan"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ComputeOutcome"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Run the planned function and capture its value or exception (CIP-0034).</span>
+
+<span class="sd">        Never reads or writes the frame. Safe on a worker thread when</span>
+<span class="sd">        ``plan.parallel_safe`` is true; this method does not check that flag.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">pre_error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ComputeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">plan</span><span class="o">.</span><span class="n">pre_error</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ComputeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">plan</span><span class="o">.</span><span class="n">callable_fn</span><span class="p">(</span><span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">kwargs</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ComputeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">exc</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Compute.apply">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.apply">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="s2">"CustomDataFrame"</span><span class="p">,</span> <span class="n">plan</span><span class="p">:</span> <span class="s2">"ComputePlan"</span><span class="p">,</span> <span class="n">outcome</span><span class="p">:</span> <span class="s2">"ComputeOutcome"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Write one outcome back to the frame at ``plan.index`` (CIP-0034).</span>
+
+<span class="sd">        Under ``on_error: raise`` a failed outcome re-raises its exception.</span>
+<span class="sd">        Under ``empty`` it logs the exception class, appends a notice, and</span>
+<span class="sd">        stores ``{}`` so ``refresh: false`` does not retry the entry.</span>
+<span class="sd">        """</span>
+        <span class="n">current</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">plan</span><span class="o">.</span><span class="n">index</span> <span class="ow">and</span> <span class="n">current</span> <span class="o">!=</span> <span class="n">plan</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
+            <span class="n">data</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+
+        <span class="n">fname</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">function_name</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">index</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">columns</span>
+        <span class="n">missing_vals</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">missing_vals</span>
+        <span class="n">mode</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">mode</span>
+        <span class="n">refresh</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">refresh</span>
+        <span class="n">force_write</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">force_write</span>
+
+        <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+            <span class="n">new_vals</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">value</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">on_error</span> <span class="o">!=</span> <span class="s2">"empty"</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">outcome</span><span class="o">.</span><span class="n">error</span>
+            <span class="c1"># Lynguine's Logger.error accepts only message % args (no exc_info).</span>
+            <span class="c1"># Log the exception class only — message text can contain paths.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                <span class="s2">"Compute function </span><span class="si">%s</span><span class="s2"> failed at index </span><span class="si">%s</span><span class="s2"> (</span><span class="si">%s</span><span class="s2">); storing an empty value and continuing."</span><span class="p">,</span>
+                <span class="n">fname</span><span class="p">,</span>
+                <span class="n">index</span><span class="p">,</span>
+                <span class="nb">type</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"on_error_notices"</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">on_error_notices</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">on_error_notices</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"function"</span><span class="p">:</span> <span class="n">fname</span><span class="p">,</span> <span class="s2">"index"</span><span class="p">:</span> <span class="n">index</span><span class="p">})</span>
+            <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="c1"># ``{}`` is not a missing value, so ``refresh: false`` will not</span>
+            <span class="c1"># run this entry again. A tuple keeps multi-output unpacking.</span>
+            <span class="n">new_vals</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">({}</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">)</span> <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">multi_output</span> <span class="k">else</span> <span class="p">{}</span>
+            <span class="n">missing_vals</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">multi_output</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">new_vals</span> <span class="o">=</span> <span class="n">_unpack_multi_output</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span> <span class="n">columns</span><span class="p">,</span> <span class="n">new_vals</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">unpack_exc</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">unpack_exc</span><span class="p">))</span>
+                <span class="k">raise</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">new_vals</span> <span class="o">=</span> <span class="p">[</span><span class="n">new_vals</span><span class="p">]</span>
+
+        <span class="n">separator</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">separator</span>
+
+        <span class="c1"># Distribute the updated values to the columns</span>
+        <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">new_val</span><span class="p">,</span> <span class="n">missing_val</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">new_vals</span><span class="p">,</span> <span class="n">missing_vals</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="s2">"_"</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="c1"># Always write for append/prepend modes, respect refresh/missing_val for replace</span>
+            <span class="n">should_write</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"append"</span><span class="p">,</span> <span class="s2">"prepend"</span><span class="p">])</span> <span class="ow">or</span>  <span class="c1"># Accumulating modes always write</span>
+                <span class="n">refresh</span> <span class="ow">or</span>                           <span class="c1"># Explicit refresh requested</span>
+                <span class="n">missing_val</span> <span class="ow">or</span>                       <span class="c1"># Field is empty</span>
+                <span class="n">force_write</span>                          <span class="c1"># Memo miss with present outputs</span>
+            <span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">should_write</span> <span class="ow">and</span> <span class="n">data</span><span class="o">.</span><span class="n">ismutable</span><span class="p">(</span><span class="n">column</span><span class="p">):</span>
+                <span class="c1"># Apply write mode logic</span>
+                <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"append"</span> <span class="ow">or</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"prepend"</span><span class="p">:</span>
+                    <span class="c1"># Read current value for append/prepend modes</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="n">current_val</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get_value_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+                        <span class="c1"># Check if current value is non-empty</span>
+                        <span class="k">if</span> <span class="n">current_val</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">isna</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                            <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"append"</span><span class="p">:</span>
+                                <span class="c1"># Append: current + separator + new</span>
+                                <span class="n">new_val</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span> <span class="o">+</span> <span class="n">separator</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">new_val</span><span class="p">)</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Appending to column </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with separator."</span><span class="p">)</span>
+                            <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"prepend"</span><span class="p">:</span>
+                                <span class="c1"># Prepend: new + separator + current</span>
+                                <span class="n">new_val</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">new_val</span><span class="p">)</span> <span class="o">+</span> <span class="n">separator</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">current_val</span><span class="p">)</span>
+                                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Prepending to column </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with separator."</span><span class="p">)</span>
+                    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+                        <span class="c1"># Column doesn't exist yet, just use new value</span>
+                        <span class="k">pass</span>
+                <span class="k">elif</span> <span class="n">mode</span> <span class="o">!=</span> <span class="s2">"replace"</span><span class="p">:</span>
+                    <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Invalid mode '</span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">' specified for compute operation. Valid modes are: 'replace', 'append', 'prepend'."</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
+
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Setting column </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2"> in data structure to value </span><span class="se">\"</span><span class="si">{</span><span class="n">new_val</span><span class="si">}</span><span class="se">\"</span><span class="s2"> from compute (mode: </span><span class="si">{</span><span class="n">mode</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>
+                <span class="n">data</span><span class="o">.</span><span class="n">set_value_column</span><span class="p">(</span><span class="n">new_val</span><span class="p">,</span> <span class="n">column</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span>
+            <span class="ow">and</span> <span class="n">plan</span><span class="o">.</span><span class="n">pending_digest</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">plan</span><span class="o">.</span><span class="n">memo_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="p">[</span><span class="n">plan</span><span class="o">.</span><span class="n">memo_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">pending_digest</span></div>
+
 
         
 

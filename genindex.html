@@ -92,6 +92,8 @@
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.apply"><code class="docutils literal notranslate"><span class="pre">Compute.apply()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
@@ -102,6 +104,7 @@
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.gca_"><code class="docutils literal notranslate"><span class="pre">Compute.gca_()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.gcf_"><code class="docutils literal notranslate"><span class="pre">Compute.gcf_()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.load_liquid"><code class="docutils literal notranslate"><span class="pre">Compute.load_liquid()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.plan"><code class="docutils literal notranslate"><span class="pre">Compute.plan()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
@@ -935,8 +938,12 @@
       </ul></li>
       <li><a href="modules/assess.html#referia.assess.review.Reviewer.add_views">add_views() (referia.assess.review.Reviewer method)</a>
 </li>
-      <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.apply">apply() (referia.assess.data.CustomDataFrame method)</a>
+      <li><a href="modules/assess.html#referia.assess.compute.Compute.apply">apply() (referia.assess.compute.Compute method)</a>
+
+      <ul>
+        <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.apply">(referia.assess.data.CustomDataFrame method)</a>
 </li>
+      </ul></li>
       <li><a href="modules/config.html#referia.config.dialect.ConfigVersionError.args">args (referia.config.dialect.ConfigVersionError attribute)</a>
 </li>
       <li><a href="modules/config.html#referia.config.dialect.DialectReport.as_dict">as_dict() (referia.config.dialect.DialectReport method)</a>
@@ -965,6 +972,8 @@
 <h2 id="C">C</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="modules/assess.html#referia.assess.compute.Compute.call">call() (referia.assess.compute.Compute method)</a>
+</li>
       <li><a href="modules/assess.html#referia.assess.compute.Compute.candidates_used">candidates_used() (referia.assess.compute.Compute method)</a>
 </li>
       <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.check_or_set_subseries">check_or_set_subseries() (referia.assess.data.CustomDataFrame method)</a>
@@ -1015,10 +1024,10 @@
 </li>
       <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.columns">columns (referia.assess.data.CustomDataFrame property)</a>
 </li>
-      <li><a href="modules/util.html#referia.util.widgets.Combobox">Combobox() (in module referia.util.widgets)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="modules/util.html#referia.util.widgets.Combobox">Combobox() (in module referia.util.widgets)</a>
+</li>
       <li><a href="modules/util.html#referia.util.text.comment_list">comment_list() (in module referia.util.text)</a>
 </li>
       <li><a href="modules/assess.html#referia.assess.compute.Compute">Compute (class in referia.assess.compute)</a>
@@ -1844,6 +1853,8 @@
 </li>
       <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.pivot_table">pivot_table() (referia.assess.data.CustomDataFrame method)</a>
 </li>
+      <li><a href="modules/assess.html#referia.assess.compute.Compute.plan">plan() (referia.assess.compute.Compute method)</a>
+</li>
       <li><a href="modules/util.html#referia.util.widgets.PlotlyFigureViewer">PlotlyFigureViewer (class in referia.util.widgets)</a>
 </li>
       <li><a href="modules/util.html#referia.util.widgets.PngImageFile">PngImageFile() (in module referia.util.widgets)</a>
@@ -1870,6 +1881,8 @@
         <li><a href="modules/assess.html#referia.assess.data.CustomDataFrame.preprocess">(referia.assess.data.CustomDataFrame method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="modules/util.html#referia.util.widgets.CreateDocButton.private">private (referia.util.widgets.CreateDocButton property)</a>
 
       <ul>
