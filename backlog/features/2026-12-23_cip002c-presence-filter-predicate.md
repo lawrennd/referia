@@ -1,6 +1,7 @@
 ---
 id: "2026-12-23_cip002c-presence-filter-predicate"
 title: "Presence filter: _is_empty_cell and the working_indices branch"
+category: "features"
 status: "Completed"
 priority: "Medium"
 created: "2026-12-23"

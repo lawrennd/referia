@@ -2392,6 +2392,79 @@ class TestRowsAndFilters:
         assert reviewer.get_filter_state()["complete"] == "any"
         assert set(reviewer.working_indices()) == {"a", "b"}
 
+    def test_presence_filter_defaults_normalisation(self):
+        from referia.assess.web_review import resolve_filter_defaults
+
+        specs = [{"field": "concerns", "type": "presence"}]
+        assert (
+            resolve_filter_defaults({"concerns": "Filled"}, filter_specs=specs)[
+                "concerns"
+            ]
+            == "filled"
+        )
+        assert (
+            resolve_filter_defaults({"concerns": "EMPTY"}, filter_specs=specs)[
+                "concerns"
+            ]
+            == "empty"
+        )
+        assert (
+            resolve_filter_defaults({"concerns": "Any"}, filter_specs=specs)[
+                "concerns"
+            ]
+            == "any"
+        )
+        assert (
+            resolve_filter_defaults({"concerns": "bogus"}, filter_specs=specs)[
+                "concerns"
+            ]
+            == "any"
+        )
+        assert (
+            resolve_filter_defaults({"concerns": True}, filter_specs=specs)[
+                "concerns"
+            ]
+            == "any"
+        )
+        # Also normalises case without explicit filter_specs.
+        assert resolve_filter_defaults({"concerns": "Filled"})["concerns"] == "filled"
+        assert resolve_filter_defaults({"concerns": "Empty"})["concerns"] == "empty"
+
+        reviewer, _, storage = _build_reviewer(
+            index_vals=["u1", "u2", "u3"],
+            col_vals={"concerns": None},
+            extra={
+                "display": {
+                    "layout": "inline_list",
+                    "filter_defaults": {"concerns": "EMPTY"},
+                },
+                "filters": [{"field": "concerns", "type": "presence"}],
+            },
+        )
+        storage[("u1", "concerns")] = []
+        storage[("u2", "concerns")] = ["issue"]
+        storage[("u3", "concerns")] = None
+        assert reviewer.get_filter_state()["concerns"] == "empty"
+        assert reviewer.working_indices() == ["u1", "u3"]
+        reviewer.set_filter_state({"concerns": "filled"})
+        assert reviewer.working_indices() == ["u2"]
+        reviewer.clear_filters()
+        assert reviewer.get_filter_state()["concerns"] == "empty"
+        assert reviewer.working_indices() == ["u1", "u3"]
+
+        reviewer_bad, _, _ = _build_reviewer(
+            index_vals=["u1", "u2"],
+            col_vals={"concerns": None},
+            extra={
+                "display": {
+                    "layout": "inline_list",
+                    "filter_defaults": {"concerns": "not-a-mode"},
+                },
+                "filters": [{"field": "concerns", "type": "presence"}],
+            },
+        )
+        assert reviewer_bad.get_filter_state()["concerns"] == "any"
+
     def test_date_range_keeps_undated_rows(self):
         """A When window must not hide rows with empty due/event (no when)."""
         reviewer, _, storage = _build_reviewer(

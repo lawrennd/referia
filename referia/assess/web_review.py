@@ -126,20 +126,39 @@ def resolve_relative_date(value: Any, *, today: date | None = None) -> str:
 
 
 def resolve_filter_defaults(
-    raw: dict[str, Any], *, today: date | None = None
+    raw: dict[str, Any],
+    *,
+    today: date | None = None,
+    filter_specs: Iterable[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Normalise ``display.filter_defaults`` for session filter state.
 
     Booleans become ``\"true\"`` / ``\"false\"``. Nested dicts (e.g. date_range)
     resolve relative date strings on each value. Tristate boolean strings
-    (``Any`` / ``True`` / ``False``, any capitalisation) become lowercase
-    ``any`` / ``true`` / ``false`` so they match the filter bar and
-    ``working_indices``.
+    (``Any`` / ``True`` / ``False``) and presence strings (``Any`` / ``Filled``
+    / ``Empty``) in any capitalisation become lowercase so they match the
+    filter bar and ``working_indices``; unknown values on a ``type: presence``
+    field fall back to ``\"any\"``.
     """
+    types_by_field: dict[str, str] = {}
+    for spec in filter_specs or ():
+        if isinstance(spec, dict) and spec.get("field"):
+            types_by_field[str(spec["field"])] = str(
+                spec.get("type") or "categorical"
+            )
+
     out: dict[str, Any] = {}
     for key, value in raw.items():
         name = str(key)
-        if isinstance(value, dict):
+        if types_by_field.get(name) == "presence":
+            if isinstance(value, str):
+                lowered = value.strip().lower()
+                out[name] = (
+                    lowered if lowered in {"any", "filled", "empty"} else "any"
+                )
+            else:
+                out[name] = "any"
+        elif isinstance(value, dict):
             out[name] = {
                 str(sub_key): (
                     resolve_relative_date(sub_val, today=today)
@@ -152,7 +171,7 @@ def resolve_filter_defaults(
             out[name] = "true" if value else "false"
         elif isinstance(value, str):
             lowered = value.strip().lower()
-            if lowered in {"any", "true", "false"}:
+            if lowered in {"any", "true", "false", "filled", "empty"}:
                 out[name] = lowered
             else:
                 out[name] = resolve_relative_date(value, today=today)
@@ -787,7 +806,7 @@ class WebReviewer:
         raw = self._display_config().get("filter_defaults")
         if not isinstance(raw, dict):
             return {}
-        return resolve_filter_defaults(raw)
+        return resolve_filter_defaults(raw, filter_specs=self.get_filter_specs())
 
     def get_filter_state(self) -> dict[str, Any]:
         """Return the current session filter/sort UI state."""

@@ -1439,6 +1439,13 @@ def _parse_filter_form(form, reviewer) -> dict:
             raw = form.get(f"filter__{field}")
             if raw is not None:
                 state[field] = str(raw)
+        elif ftype == "presence":
+            raw = form.get(f"filter__{field}")
+            if raw is not None:
+                lowered = str(raw).strip().lower()
+                state[field] = (
+                    lowered if lowered in {"any", "filled", "empty"} else "any"
+                )
         elif ftype == "date_range":
             after = form.get(f"filter__{field}__after") or ""
             before = form.get(f"filter__{field}__before") or ""
