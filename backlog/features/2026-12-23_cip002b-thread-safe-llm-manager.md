@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_cip002b-thread-safe-llm-manager"
 title: "Thread-safe LLMManager client creation and CostTracker logging"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -25,10 +25,10 @@ thread- and process-safe and needs no change.
 
 ## Acceptance Criteria
 
-- [ ] Concurrent `get_client` calls construct one client per configuration.
-- [ ] N concurrent `log_call`s produce exactly N records and the correct total cost.
-- [ ] A budget check and its subsequent log are atomic with respect to other threads.
-- [ ] Existing `referia/util/llm.py` tests pass unchanged.
+- [x] Concurrent `get_client` calls construct one client per configuration.
+- [x] N concurrent `log_call`s produce exactly N records and the correct total cost.
+- [x] A budget check and its subsequent log are atomic with respect to other threads.
+- [x] Existing `referia/util/llm.py` tests pass unchanged.
 
 ## Related
 
@@ -39,3 +39,8 @@ thread- and process-safe and needs no change.
 ### 2026-12-23
 
 Task created with Ready status after CIP-002B was accepted.
+
+Implemented in `referia/util/llm.py` with `tests/test_llm_thread_safety.py`
+(six tests; the client, cost and budget tests fail on the unlocked code).
+Marked Completed. `LLMManager.embed` still builds a fresh `OpenAI` client per
+call; that is outside this task.
