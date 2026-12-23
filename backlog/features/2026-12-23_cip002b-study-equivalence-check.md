@@ -62,5 +62,6 @@ provider nondeterminism at temperature 0, not concurrency. Differing units
 are paraphrases of the same unit's concerns (often sharing most phrases), with
 no sign of misplaced rows. No 429s at concurrency 8.
 
-Note: `02_extract.md` passes no `temperature`, so live runs use
-`llm_extract_phrases`' default of 0.2, not the write-up's 0.
+`02_extract.md` previously passed no `temperature`, so live runs used
+`llm_extract_phrases`' default of 0.2 rather than the write-up's 0; it now sets
+`temperature: 0` (dods-pub-dialogue 5f2cc24).
