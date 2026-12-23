@@ -161,6 +161,14 @@ exponential backoff handles 429s.
 
 ## Implementation Plan
 
+0. **Prerequisites** (backlog bugs, land first):
+   - `2026-12-23_populate-all-batch-flush-silent`: per-batch flushes must be
+     verifiably durable before more rows are computed per batch.
+   - `2026-12-23_populate-all-rescans-filled-rows`: on an incremental run
+     (2026-12-23, `02_extract`, 11,240 filled + ~930 new units) each 10-unit
+     batch spent ~50 s rescanning filled rows and ~13 s on calls. Concurrency
+     only addresses the 13 s, so the scan fix comes first and the benefit of
+     this CIP should be re-measured afterwards.
 1. **Lynguine CIP** (requires sign-off): `plan` / `call` / `apply` split with
    `run` unchanged; tests that `run` output is identical on the existing suite.
 2. **Referia**:
@@ -197,6 +205,7 @@ None filed yet; this is a performance change to CIP-001D populate-all.
 
 ## Implementation Status
 
+- [ ] Prerequisite bugs closed (silent batch flush, filled-row rescan)
 - [ ] Lynguine CIP for `plan` / `call` / `apply` agreed
 - [ ] Lynguine split implemented with regression tests
 - [ ] Referia `plan_populate` / `apply_populate`
