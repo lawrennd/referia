@@ -35,6 +35,7 @@ Usage:
 
 import os
 import logging
+import threading
 from typing import Optional, Dict, Any, List
 from functools import lru_cache
 
@@ -167,6 +168,9 @@ class CostTracker:
         self.total_cost = 0.0
         self.budget_per_run = budget_per_run
         self.calls = []
+        # Pooled populate calls (CIP-002B) log from several threads; totals,
+        # the call list and the budget check must move together.
+        self._lock = threading.Lock()
         
     def log_call(self, model: str, input_tokens: int, output_tokens: int, 
                  response_text: str = "") -> float:
@@ -186,29 +190,30 @@ class CostTracker:
             LLMBudgetError: If budget is exceeded
         """
         cost = self._calculate_cost(model, input_tokens, output_tokens)
-        self.total_tokens += input_tokens + output_tokens
-        self.total_cost += cost
-        
-        self.calls.append({
-            "model": model,
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "cost": cost,
-            "response_length": len(response_text)
-        })
-        
-        logger.info(
-            f"LLM call: model={model}, "
-            f"tokens={input_tokens + output_tokens}, "
-            f"cost=${cost:.4f}, "
-            f"total_cost=${self.total_cost:.4f}"
-        )
-        
-        if self.budget_per_run and self.total_cost > self.budget_per_run:
-            raise LLMBudgetError(
-                f"Budget exceeded: ${self.total_cost:.2f} > ${self.budget_per_run:.2f}"
+        with self._lock:
+            self.total_tokens += input_tokens + output_tokens
+            self.total_cost += cost
+
+            self.calls.append({
+                "model": model,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "cost": cost,
+                "response_length": len(response_text)
+            })
+
+            logger.info(
+                f"LLM call: model={model}, "
+                f"tokens={input_tokens + output_tokens}, "
+                f"cost=${cost:.4f}, "
+                f"total_cost=${self.total_cost:.4f}"
             )
-        
+
+            if self.budget_per_run and self.total_cost > self.budget_per_run:
+                raise LLMBudgetError(
+                    f"Budget exceeded: ${self.total_cost:.2f} > ${self.budget_per_run:.2f}"
+                )
+
         return cost
     
     def _calculate_cost(self, model: str, input_tokens: int, output_tokens: int) -> float:
@@ -225,15 +230,16 @@ class CostTracker:
     
     def get_summary(self) -> Dict[str, Any]:
         """Get summary of costs and usage."""
-        return {
-            "total_calls": len(self.calls),
-            "total_tokens": self.total_tokens,
-            "total_cost": self.total_cost,
-            "budget_remaining": (
-                self.budget_per_run - self.total_cost 
-                if self.budget_per_run else None
-            ),
-        }
+        with self._lock:
+            return {
+                "total_calls": len(self.calls),
+                "total_tokens": self.total_tokens,
+                "total_cost": self.total_cost,
+                "budget_remaining": (
+                    self.budget_per_run - self.total_cost
+                    if self.budget_per_run else None
+                ),
+            }
 
 
 class LLMManager:
@@ -267,6 +273,7 @@ class LLMManager:
         
         self.config = config or {}
         self.providers = {}
+        self._client_lock = threading.Lock()
         self.cost_tracker = CostTracker(
             budget_per_run=self.config.get("budget_per_run")
         )
@@ -308,9 +315,22 @@ class LLMManager:
         """
         cache_key = f"{provider}:{model}"
         
-        if cache_key in self.providers:
-            return self.providers[cache_key]
-        
+        # Fast path without the lock; the dict read is atomic.
+        client = self.providers.get(cache_key)
+        if client is not None:
+            return client
+
+        with self._client_lock:
+            # Another thread may have built the client while we waited.
+            client = self.providers.get(cache_key)
+            if client is None:
+                client = self._build_client(provider, model)
+                self.providers[cache_key] = client
+                logger.info(f"Created {provider} client for model {model}")
+        return client
+
+    def _build_client(self, provider: str, model: str):
+        """Construct a client for ``provider``; callers hold ``_client_lock``."""
         # Get API key from config or environment
         api_keys = self.config.get("api_keys", {})
         
@@ -334,9 +354,7 @@ class LLMManager:
             
         else:
             raise LLMConfigError(f"Unsupported provider: {provider}")
-        
-        self.providers[cache_key] = client
-        logger.info(f"Created {provider} client for model {model}")
+
         return client
     
     def _make_cache_key(self, messages: List, model: str, **kwargs) -> str:
@@ -555,6 +573,7 @@ class LLMManager:
 
 # Singleton instance
 _llm_manager = None
+_llm_manager_lock = threading.Lock()
 
 
 def get_llm_manager(config: Optional[Dict[str, Any]] = None) -> LLMManager:
@@ -569,7 +588,9 @@ def get_llm_manager(config: Optional[Dict[str, Any]] = None) -> LLMManager:
     """
     global _llm_manager
     if _llm_manager is None:
-        _llm_manager = LLMManager(config)
+        with _llm_manager_lock:
+            if _llm_manager is None:
+                _llm_manager = LLMManager(config)
     return _llm_manager
 
 
