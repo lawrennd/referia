@@ -1977,10 +1977,7 @@ def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
         if cached is None or cached[0] != cache_stamp:
             rev = _build_reviewer(app_state, config_file, user_file)
             if marker is not None:
-                try:
-                    rev._loaded_run_marker = marker
-                except Exception:
-                    pass
+                rev._loaded_run_marker = marker
             app_state.reviewer_cache[key] = (cache_stamp, rev)
         return app_state.reviewer_cache[key][1]
 
@@ -3259,12 +3256,8 @@ async def root_clear_filters(request: Request, config_path: str):
 
 @root_router.post("/{config_path:path}/save", response_class=HTMLResponse)
 async def root_save(request: Request, config_path: str):
-    config_file: Path | None = None
-    try:
-        config_file, _user_file = _resolve_root_config_file(request, config_path)
-    except Exception:
-        config_file = None
-    reviewer = _root_reviewer(request, config_path)
+    config_file, user_file = _resolve_root_config_file(request, config_path)
+    reviewer = _get_cached_reviewer(request.app.state, config_file, user_file)
     stage_hint = config_path.strip("/") or None
     return _save_with_run_guard(
         request, reviewer, config_file=config_file, stage_id=stage_hint

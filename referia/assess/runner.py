@@ -994,6 +994,13 @@ def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
     os.replace(tmp, path)
 
 
+def _unlink_quietly(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def pid_is_alive(pid: Any) -> bool:
     """Return ``True`` when *pid* names a live OS process."""
     try:
@@ -1027,18 +1034,10 @@ def read_active_run_lock(
     try:
         raw = json.loads(lock_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        if cleanup_stale:
-            try:
-                lock_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-        return None
+        raw = None
     if not isinstance(raw, dict) or not pid_is_alive(raw.get("pid")):
         if cleanup_stale:
-            try:
-                lock_path.unlink(missing_ok=True)
-            except OSError:
-                pass
+            _unlink_quietly(lock_path)
         return None
     return raw
 
@@ -1251,10 +1250,7 @@ class RunLockHandle:
                 if isinstance(current, dict) and current.get("run_id") == self.run_id:
                     self.lock_path.unlink(missing_ok=True)
         except (OSError, json.JSONDecodeError):
-            try:
-                self.lock_path.unlink(missing_ok=True)
-            except OSError:
-                pass
+            _unlink_quietly(self.lock_path)
 
     def __enter__(self) -> RunLockHandle:
         return self
