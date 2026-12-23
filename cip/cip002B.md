@@ -100,14 +100,16 @@ Alternatives considered and rejected:
 - Inputs still come only from declared fields via `row_args` / `column_args`.
 - Outputs still go only to the compute's declared `field:` targets, through
   `set_value_column`, and are persisted only by `save_flows`.
-- The pooled phase sees resolved values, never the data object. Any entry
-  whose registry descriptor sets `context: true` (such as `render_liquid`) or
-  whose specification supplies `function_args` (closures over `data`) has
-  `plan.parallel_safe == False` and runs on the serial main thread. All other
-  computes — vongole LLM seeds (`llm_extract_phrases`, `llm_complete`,
-  `llm_summarise`, `llm_embed`), referia classification helpers, and project
-  `_compute` candidates (`fetch_source`, external HTTP checks) — use the exact
-  same pooled call path.
+- The pooled phase sees resolved values, never the data object. Whether an
+  entry may be pooled is decided by lynguine (`plan.parallel_safe`, CIP-0034
+  *Pooling policy*): the entry must not need the compute context, must not use
+  `function_args`, and must declare a vongole `effect` of `external` or
+  `read-io`. Decision (2026-12-23): `pure`, `pure-seeded`, `state-passing` and
+  undeclared entries always run serially; the reasons are tabulated in
+  CIP-0034. Referia pools only plans that report `parallel_safe`, so LLM
+  seeds (`llm_extract_phrases`, `llm_embed`), HTTP fetches (`fetch_source`)
+  and other server-bound candidates share one path, and anything else keeps
+  today's serial behaviour. Referia never decides safety itself.
 - With deterministic settings (temperature 0, diskcache keyed on prompt,
   model and temperature) the stored results are identical to a serial run;
   writes happen in index order, so the store content does not depend on
@@ -122,7 +124,7 @@ keeping `run` behaviour identical:
 
 - `Compute.plan(data, compute) -> ComputePlan | None` — the existing
   should-run / memo / kwargs-resolution logic for the focused index, plus
-  `plan.parallel_safe`.
+  `plan.parallel_safe` (derived from the function's vongole `effect`).
 - `Compute.call(plan) -> ComputeOutcome` — invokes `plan.callable_fn(**plan.kwargs)`
   without `data`, including the `development`-profile candidate scope.
 - `Compute.apply(data, plan, outcome) -> None` — the existing write block
@@ -130,6 +132,14 @@ keeping `run` behaviour identical:
 - `Compute.run` becomes `plan → call → apply`.
 
 Referia's `Compute` subclass inherits `plan`, `call`, and `apply` unchanged.
+
+### Division of responsibility
+
+| Repository | Owns |
+|---|---|
+| lynguine | The `plan` / `call` / `apply` seam and the pooling rule (`parallel_safe`). |
+| vongole | The `effect` declaration on each function, carried on registry entries, and thread-safe client reuse in its LLM and embedding helpers. |
+| referia | The pool, `args.concurrency`, batch size, `chdir`, progress and the single flush. |
 
 ### Referia and vongole changes
 
@@ -196,8 +206,11 @@ exponential backoff handles 429s.
 1. **Lynguine CIP-0034** (requires sign-off): `plan` / `call` / `apply` split
    with `run` unchanged; tests that `run` output is identical on the existing
    suite.
-2. **Vongole**: reuse a thread-safe cached `OpenAI()` client in
-   `vongole.functions.llm` so concurrent calls share keep-alive connections.
+2. **Vongole**:
+   - Emit `"effect": spec.effect` on registry entries (admitted and
+     candidate), so lynguine can set `parallel_safe` (CIP-0034).
+   - Reuse a thread-safe cached `OpenAI()` client in
+     `vongole.functions.llm` so concurrent calls share keep-alive connections.
 3. **Referia**:
    - `WebReviewer.run_populate_batch` (serial `plan`, pooled `call` for
      `parallel_safe` entries, serial `apply` in index order, review-directory
@@ -224,7 +237,8 @@ are required for existing reviews. Progress chip, chaining, pause and
   threads never receive the data object, that `concurrency: 1` matches the
   current path, that multi-entry compute lists chain across entries, and that
   one failing row counts in `n_fail` without blocking the others.
-- `context: true` and `function_args` entries always run serially.
+- `context: true`, `function_args`, and non-`external` / non-`read-io`
+  entries always run serially, even when `args.concurrency > 1`.
 - Study check: run a 200-unit slice serially and with `concurrency: 8` at
   temperature 0 and compare `extracts.parquet` row for row.
 
@@ -242,6 +256,7 @@ are required for existing reviews. Progress chip, chaining, pause and
 - [x] Prerequisite bugs closed (silent batch flush, filled-row rescan; live batch 63 s → 12.5 s)
 - [ ] Lynguine CIP-0034 (`plan` / `call` / `apply`) accepted
 - [ ] Lynguine CIP-0034 split implemented with regression tests
+- [ ] Vongole emits `effect` on registry entries
 - [ ] Vongole `OpenAI` client reuse across threads
 - [ ] Referia `run_populate_batch` and `args.concurrency` support
 - [ ] Thread-safe `LLMManager` / `CostTracker`
