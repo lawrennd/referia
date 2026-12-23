@@ -1985,6 +1985,68 @@ class TestPopulateAllHelpers:
             "_embed": 2
         }
 
+    def test_count_empty_inputs_when_target_is_skip_empty_column(self):
+        import pandas as pd
+        from types import SimpleNamespace
+
+        from referia.web.routes import _count_empty_inputs, _populate_empty_counts
+
+        frame = pd.DataFrame(
+            {
+                "extraction_phrases": [
+                    [{"phrase": "x", "embedding": [0.1]}],
+                    [],
+                    None,
+                    [{"phrase": "y"}],
+                ]
+            },
+            index=["a", "b", "c", "d"],
+        )
+        reviewer = SimpleNamespace(_data=SimpleNamespace(_d={"cache": frame}))
+        spec = {
+            "type": "PopulateButton",
+            "field": "_embed",
+            "args": {
+                "target": "extraction_phrases",
+                "skip_empty": "extraction_phrases",
+                "filled_key": "embedding",
+            },
+        }
+        working = ["a", "b", "c", "d"]
+        assert _count_empty_inputs(
+            reviewer, "extraction_phrases", "extraction_phrases", working, spec
+        ) == 2
+        assert _populate_empty_counts(
+            reviewer,
+            [
+                spec,
+                {"type": "PopulateButton", "field": "_plain", "args": {"target": "x"}},
+                {"type": "Checkbox", "field": "complete"},
+            ],
+            working,
+        ) == {"_embed": 2}
+
+    def test_count_empty_inputs_guards(self):
+        from types import SimpleNamespace
+
+        from referia.web.routes import _count_empty_inputs
+
+        class Broken:
+            def reindex(self, _):
+                raise ValueError("duplicate index")
+
+        class Frame:
+            columns = ["t", "i"]
+
+            def __getitem__(self, _):
+                return Broken()
+
+        assert _count_empty_inputs(object(), "", "i", ["a"]) == 0
+        assert _count_empty_inputs(object(), "t", "i", []) == 0
+        assert _count_empty_inputs(object(), "t", "i", ["a"]) == 0
+        reviewer = SimpleNamespace(_data=SimpleNamespace(_d={"cache": Frame()}))
+        assert _count_empty_inputs(reviewer, "t", "i", ["a"]) == 0
+
 
 # ---------------------------------------------------------------------------
 # POST /generate-document/{n} and /edit-pdf/{n}
