@@ -26,6 +26,20 @@ from urllib.parse import quote, urlencode
 
 from lynguine.util.misc import markdown2html
 
+from referia.assess.runner import (
+    _arg_flag,
+    _checkbox_checked,
+    _nested_key_filled,
+    _populate_button_filled,
+    _populate_button_target,
+    _populate_filled_key,
+    _populate_input_nonempty,
+    _populate_refresh_if_field,
+    _populate_skip_empty_field,
+    _populate_skip_filled,
+    _populate_target_filled,
+)
+
 log = logging.getLogger(__name__)
 
 # Field names already warned about (avoid flooding logs on every re-render).
@@ -424,31 +438,6 @@ def _render_radio(spec: dict, value: Any) -> str:
     return label + f'<fieldset class="widget-radio">{radios}</fieldset>'
 
 
-def _checkbox_checked(value: Any) -> bool:
-    """Whether a Checkbox/Flag cell should render checked.
-
-    Soft-fill often stores ``\"True\"`` / ``\"False\"`` strings from Liquid.
-    Plain ``bool(value)`` treats every non-empty string as checked, so
-    ``\"False\"`` would appear selected.
-    """
-    import math
-
-    if value is None:
-        return False
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, float) and math.isnan(value):
-        return False
-    if isinstance(value, (int, float)) and value in (0, 1):
-        return bool(value)
-    text = str(value).strip().lower()
-    if text in ("true", "1", "yes"):
-        return True
-    if text in ("false", "0", "no", ""):
-        return False
-    return bool(value)
-
-
 def _scalar_equals(current: Any, expected: Any) -> bool:
     """Compare ``visible_if`` ``equals`` / ``value`` against a cell.
 
@@ -754,32 +743,6 @@ def _render_reload_button(spec: dict, value: Any) -> str:
     )
 
 
-def _populate_button_target(spec: dict) -> str:
-    """Return the target field name for a PopulateButton spec.
-
-    Supports two YAML formats:
-
-    * Simple (top-level ``field``): ``{type: PopulateButton, field: summary, ...}``
-    * Complex (``args.target`` or ``args.compute.field``):
-      ``{type: PopulateButton, args: {target: introSummary, compute: {field: introSummary}}}``
-
-    ``args.target`` / ``args.compute.field`` take priority when present because
-    the top-level ``field`` may be a button identifier, not the populate target.
-    When ``compute.field`` is a list (multi-output), prefer ``args.target`` or
-    the button's own ``field`` id — never return the list.
-    """
-    args = spec.get("args", {})
-    target = args.get("target")
-    if target:
-        return str(target)
-    compute_field = args.get("compute", {}).get("field")
-    if isinstance(compute_field, list):
-        return str(spec.get("field") or (compute_field[0] if compute_field else ""))
-    if compute_field:
-        return str(compute_field)
-    return str(spec.get("field") or "")
-
-
 def _populate_button_route_key(spec: dict) -> str:
     """URL segment for POST /populate/{key}.
 
@@ -823,71 +786,6 @@ def _requires_satisfied(value: Any) -> bool:
     return bool(value)
 
 
-def _populate_target_filled(value: Any) -> bool:
-    """True when a populate target already has a usable value (CIP-001D skip)."""
-    if value is None:
-        return False
-    if isinstance(value, float) and value != value:
-        return False
-    if isinstance(value, str) and value.strip() == "":
-        return False
-    if isinstance(value, (list, dict, tuple)) and len(value) == 0:
-        return False
-    return True
-
-
-def _populate_filled_key(spec: dict) -> str:
-    """Nested dict key that counts as filled (e.g. ``embedding`` on phrases)."""
-    raw = (spec.get("args") or {}).get("filled_key")
-    if raw is None or raw is False:
-        return ""
-    return str(raw).strip()
-
-
-def _nested_key_filled(value: Any, key: str) -> bool:
-    """True when every dict in *value* has a filled *key*."""
-    if isinstance(value, dict):
-        items = [value]
-    elif isinstance(value, (list, tuple)):
-        items = list(value)
-    else:
-        return False
-    if not items:
-        return False
-    for item in items:
-        if not isinstance(item, dict):
-            return False
-        if not _populate_target_filled(item.get(key)):
-            return False
-    return True
-
-
-def _populate_button_filled(spec: dict, value: Any) -> bool:
-    """Whether this PopulateButton's target is already done."""
-    key = _populate_filled_key(spec)
-    if key:
-        return _nested_key_filled(value, key)
-    return _populate_target_filled(value)
-
-
-_ARG_UNSET = object()
-
-
-def _arg_flag(spec: dict, key: str, *, default: bool = False) -> bool:
-    """Read a PopulateButton ``args`` boolean, with YAML-string tolerance."""
-    raw = (spec.get("args") or {}).get(key, _ARG_UNSET)
-    if raw is _ARG_UNSET or raw is None:
-        return default
-    if isinstance(raw, bool):
-        return raw
-    text = str(raw).strip().lower()
-    if text in {"1", "true", "yes", "on"}:
-        return True
-    if text in {"0", "false", "no", "off", ""}:
-        return False
-    return default
-
-
 def _populate_once(spec: dict) -> bool:
     """Grey the per-row button after a fill unless ``refresh_if`` is checked."""
     return _arg_flag(spec, "once", default=False)
@@ -901,65 +799,6 @@ def _populate_once_blocked_message(spec: dict) -> str:
     if _populate_refresh_if_field(spec):
         return "Already done. Check the refresh box to run again."
     return "Already done."
-
-
-def _populate_skip_filled(spec: dict) -> bool:
-    """Populate-all skips filled rows (CIP-001D). ``false`` is Refresh all."""
-    return _arg_flag(spec, "skip_filled", default=True)
-
-
-def _populate_refresh_if_field(spec: dict) -> str:
-    """Checkbox field that re-enables an ``once`` PopulateButton."""
-    raw = (spec.get("args") or {}).get("refresh_if")
-    if raw is None or raw is False:
-        return ""
-    return str(raw).strip()
-
-
-def _populate_skip_empty_field(spec: dict) -> str:
-    """Column that must hold at least one item before populate can run.
-
-    Classify uses ``skip_empty: extraction_phrases`` so a unit with 0
-    points greys the button and is passed over by populate-all.
-    """
-    raw = (spec.get("args") or {}).get("skip_empty")
-    if raw is None or raw is False:
-        return ""
-    return str(raw).strip()
-
-
-def _populate_input_nonempty(value: Any) -> bool:
-    """True when *value* has at least one classifiable item."""
-    if value is None:
-        return False
-    try:
-        if value != value:
-            return False
-    except Exception:
-        pass
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return False
-        if text[:1] in "[{":
-            try:
-                value = json.loads(text)
-            except Exception:
-                return True
-        else:
-            return True
-    if isinstance(value, dict):
-        return bool(value)
-    try:
-        items = list(value)
-    except TypeError:
-        return bool(value)
-    for item in items:
-        if isinstance(item, dict) and item:
-            return True
-        if item:
-            return True
-    return False
 
 
 def _blocked_populate_button(label: str, reason: str) -> str:

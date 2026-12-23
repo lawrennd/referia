@@ -52,6 +52,7 @@ docs/yaml_frontmatter_examples.md
 
 # LLM cache directory
 .llm_cache/
+.referia-run/
 .venv-vibesafe/
 .github/copilot-instructions.md
 CLAUDE.md
