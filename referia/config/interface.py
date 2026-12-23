@@ -601,11 +601,8 @@ class Interface(lynguine.config.interface.Interface):
         default_ignore = ["compute", "review", "execute"]
         inherit = self._data["inherit"]
 
-        if "append" not in inherit:
-            inherit["append"] = list(default_append)
-
-        if "ignore" not in inherit:
-            inherit["ignore"] = list(default_ignore)
+        inherit.setdefault("append", list(default_append))
+        inherit.setdefault("ignore", list(default_ignore))
 
         for ignore in default_ignore:
             if ignore not in inherit["ignore"]:
@@ -625,8 +622,6 @@ class Interface(lynguine.config.interface.Interface):
                 inherit["ignore"].remove(key)
 
         # CIP-002D: ``execute`` is never inherited, even via ``reuse`` or ``append``.
-        if "execute" not in inherit["ignore"]:
-            inherit["ignore"].append("execute")
         while "execute" in inherit["append"]:
             inherit["append"].remove("execute")
 

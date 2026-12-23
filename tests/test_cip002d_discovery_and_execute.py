@@ -462,3 +462,188 @@ class TestCheckExecuteValidation:
         assert len(results) == 1
         assert results[0]["ok"] is False
         assert results[0]["category"] == "unknown_execute_button"
+
+
+# ---------------------------------------------------------------------------
+# Edge cases: inherit resolution fallbacks, toposort filtering, error paths
+# ---------------------------------------------------------------------------
+
+
+class TestInheritResolutionFallbacks:
+    def test_toposort_ignores_unknown_self_and_duplicate_edges(self):
+        from referia.assess.compute.pipeline import _toposort_stages
+
+        edges = [
+            {"from": "a", "to": "zz"},
+            {"from": "a", "to": "a"},
+            {"from": "b", "to": "a"},
+            {"from": "b", "to": "a"},
+        ]
+        assert _toposort_stages(["a", "b", "a"], edges) == ["b", "a"]
+
+    def test_filename_without_suffix_resolves_md_stage_path(self, tmp_path: Path):
+        a = tmp_path / "a.md"
+        b = tmp_path / "b.md"
+        a.write_text("", encoding="utf-8")
+        b.write_text("", encoding="utf-8")
+        found = discover_pipeline_edges(
+            stages=[
+                {
+                    "id": "b",
+                    "path": str(b),
+                    "meta": {"inherit": {"directory": ".", "filename": "a"}},
+                },
+                {"id": "a", "path": str(a), "meta": {}},
+            ]
+        )
+        assert found["stages"] == ["a", "b"]
+
+    def test_root_used_as_base_dir_when_stage_has_no_path(self, tmp_path: Path):
+        found = discover_pipeline_edges(
+            tmp_path,
+            stages=[
+                {"id": "b", "meta": {"inherit": {"directory": ".", "filename": "a.md"}}},
+                {"id": "a", "meta": {}},
+            ],
+        )
+        assert found["stages"] == ["a", "b"]
+
+    def test_path_resolution_oserror_falls_back_to_stem(self, monkeypatch):
+        import pathlib
+
+        def _raise(self, *args, **kwargs):
+            raise OSError("unresolvable")
+
+        monkeypatch.setattr(pathlib.Path, "resolve", _raise)
+        found = discover_pipeline_edges(
+            stages=[
+                {
+                    "id": "b",
+                    "path": "/nowhere/b.md",
+                    "meta": {"inherit": {"directory": ".", "filename": "a.md"}},
+                },
+                {"id": "a", "path": "/nowhere/a.md", "meta": {}},
+            ]
+        )
+        assert found["stages"] == ["a", "b"]
+
+    def test_id_based_fallbacks_for_directory_and_filename_specs(self):
+        stages = [
+            {"id": "sub/a", "meta": {}},
+            {"id": "a2", "meta": {}},
+            {"id": "stage_x", "meta": {}},
+            {"id": "stage_y", "meta": {}},
+            {"id": "c1", "meta": {"inherit": {"directory": "sub", "filename": "a.md"}}},
+            {"id": "c2", "meta": {"inherit": {"directory": "other", "filename": "a2.md"}}},
+            {"id": "c3", "meta": {"inherit": [
+                {"directory": "stage_x"},
+                {"directory": "stage_x"},
+            ]}},
+            {"id": "c4", "meta": {"inherit": {"directory": "../grp/stage_y"}}},
+            {"id": "c5", "meta": {"inherit": {"directory": "nowhere"}}},
+            {"id": "c6", "meta": {"inherit": {"directory": "."}}},
+        ]
+        found = discover_pipeline_edges(stages=stages)
+        inh = {(e["from"], e["to"]) for e in found["edges"] if e["via"] == "inherit"}
+        assert inh == {
+            ("sub/a", "c1"),
+            ("a2", "c2"),
+            ("stage_x", "c3"),
+            ("stage_y", "c4"),
+        }
+        assert sum(1 for e in found["edges"] if e["to"] == "c3") == 1
+
+
+class TestExecuteFieldErrorPaths:
+    @pytest.mark.parametrize(
+        "raw, match",
+        [
+            ("_embed", "must be a list"),
+            (["ok", ""], "non-empty strings"),
+            ([3], "non-empty strings"),
+        ],
+    )
+    def test_interface_execute_fields_rejects_malformed(
+        self, tmp_path: Path, raw, match
+    ):
+        iface = Interface(
+            data={"referia_config_version": 2, "execute": raw},
+            directory=str(tmp_path),
+            user_file="_referia.yml",
+            unbounded_paths=True,
+        )
+        with pytest.raises(ValueError, match=match):
+            iface.execute_fields()
+
+    def test_interface_execute_fields_strips_names(self, tmp_path: Path):
+        iface = Interface(
+            data={"referia_config_version": 2, "execute": [" a ", "b"]},
+            directory=str(tmp_path),
+            user_file="_referia.yml",
+            unbounded_paths=True,
+        )
+        assert iface.execute_fields() == ["a", "b"]
+
+    @staticmethod
+    def _stub_reviewer(data):
+        from types import SimpleNamespace
+
+        reviewer = object.__new__(WebReviewer)
+        reviewer._interface = SimpleNamespace(_data=data)
+        return reviewer
+
+    def test_web_reviewer_fallback_without_interface_method(self):
+        assert self._stub_reviewer({}).execute_fields() == []
+        assert self._stub_reviewer(None).execute_fields() == []
+        assert self._stub_reviewer({"execute": [" a "]}).execute_fields() == ["a"]
+        assert self._stub_reviewer({}).resolve_execute_specs() == []
+        with pytest.raises(ValueError, match="must be a list"):
+            self._stub_reviewer({"execute": None}).execute_fields()
+        with pytest.raises(ValueError, match="non-empty strings"):
+            self._stub_reviewer({"execute": [""]}).execute_fields()
+
+
+class TestCheckExecuteEdgeCases:
+    def test_empty_execute_list_passes(self, tmp_path: Path):
+        yml = tmp_path / "_referia.yml"
+        yml.write_text("referia_config_version: 2\nexecute: []\n", encoding="utf-8")
+        assert _check_one(yml, tmp_path)["ok"] is True
+
+    def test_execute_without_review_reports_no_buttons(self, tmp_path: Path):
+        yml = tmp_path / "_referia.yml"
+        yml.write_text(
+            "referia_config_version: 2\nexecute:\n  - _embed\n", encoding="utf-8"
+        )
+        res = _check_one(yml, tmp_path)
+        assert res["category"] == "unknown_execute_button"
+        assert "declares no PopulateButton" in res["suggested_fix"]
+
+    def test_interface_expansion_failure_falls_back_to_raw_review(
+        self, tmp_path: Path, monkeypatch
+    ):
+        import referia.config.interface as iface_mod
+
+        def _boom(*args, **kwargs):
+            raise RuntimeError("expansion failed")
+
+        monkeypatch.setattr(iface_mod, "Interface", _boom)
+        yml = tmp_path / "_referia.yml"
+        yml.write_text(
+            "referia_config_version: 2\n"
+            "review:\n"
+            "  - type: PopulateButton\n"
+            "    field: _embed\n"
+            "execute:\n"
+            "  - _embed\n",
+            encoding="utf-8",
+        )
+        from referia.check import _stage_populate_button_fields
+        import yaml
+
+        data = yaml.safe_load(yml.read_text(encoding="utf-8"))
+        assert _stage_populate_button_fields(data, yml) == {"_embed"}
+
+    def test_find_top_level_key_context_missing_key(self):
+        from referia.check import _find_top_level_key_context
+
+        assert _find_top_level_key_context("title: x\n", "execute") == (None, [])
