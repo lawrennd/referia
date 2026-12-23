@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_populate-all-rescans-filled-rows"
 title: "Populate-all rescans every filled row on each batch"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -88,3 +88,7 @@ Task created with Proposed status after timing `02_extract` populate-all from
 
 Implemented on branch `populate-all-flush-and-rescan`; moved to In Progress
 pending merge and a re-timed live run.
+
+Merged in referia #117; re-timed live on `02_extract` (port 8002): 10-unit
+batch dropped from ~63 s to ~12.5 s (10–12 s OpenAI calls + 0.12 s parquet
+save + 1.3–2.2 s inter-batch round-trip). Marked Completed.
