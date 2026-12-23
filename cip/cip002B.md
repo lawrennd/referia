@@ -19,10 +19,10 @@ tags:
 - compute
 - llm
 - performance
-title: "Concurrent Populate-All: Serial Read, Pooled Pure Call, Serial Write"
+title: "Concurrent Populate-All: Serial Read, Pooled Server-Bound Call, Serial Write"
 ---
 
-# CIP-002B: Concurrent Populate-All: Serial Read, Pooled Pure Call, Serial Write
+# CIP-002B: Concurrent Populate-All: Serial Read, Pooled Server-Bound Call, Serial Write
 
 ## Status
 
@@ -50,8 +50,9 @@ computes (not specific to a single LLM helper):
 1. **Read (serial).** For each candidate row, focus the index, decide whether
    the compute should run (refresh / missing / memo rules unchanged), and
    resolve the keyword arguments from `args`, `row_args`, `column_args`, etc.
-2. **Call (pooled).** Call the underlying pure function with those resolved
-   keyword arguments in a bounded thread pool. Threads receive values only —
+2. **Call (pooled).** Call the underlying function with those resolved
+   keyword arguments in a bounded thread pool, for entries lynguine marks
+   `parallel_safe` (declared `external` or `read-io`). Threads receive values only —
    no reviewer, no `CustomDataFrame`, no store handle.
 3. **Write (serial).** In index order, focus each row and write the results to
    the declared target fields with the existing write rules (mode, mutability,
@@ -254,10 +255,10 @@ are required for existing reviews. Progress chip, chaining, pause and
 ## Implementation Status
 
 - [x] Prerequisite bugs closed (silent batch flush, filled-row rescan; live batch 63 s → 12.5 s)
-- [ ] Lynguine CIP-0034 (`plan` / `call` / `apply`) accepted
-- [ ] Lynguine CIP-0034 split implemented with regression tests
-- [ ] Vongole emits `effect` on registry entries
-- [ ] Vongole `OpenAI` client reuse across threads
+- [x] Lynguine CIP-0034 (`plan` / `call` / `apply`) accepted
+- [x] Lynguine CIP-0034 split implemented with regression tests (lynguine #133; closed in #135)
+- [x] Vongole emits `effect` on registry entries (vongole #41)
+- [ ] Vongole `OpenAI` client reuse across threads (vongole #42, open)
 - [ ] Referia `run_populate_batch` and `args.concurrency` support
 - [ ] Thread-safe `LLMManager` / `CostTracker`
 - [ ] Study config updated and serial/concurrent equivalence checked
