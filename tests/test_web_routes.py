@@ -1332,6 +1332,51 @@ class TestPostPopulateAll:
         assert "Segment document all filtered" not in response.text
         assert 'class="inline-listing"' not in response.text
 
+    def test_concurrency_runs_one_batch_and_counts_failures(self):
+        reviewer = self._listing_reviewer()
+        reviewer.get_value.return_value = ""
+        btn = reviewer.get_review_specs.return_value[0]
+        btn["args"]["concurrency"] = 4
+        reviewer.working_indices.return_value = ["a", "b", "c"]
+        reviewer.run_populate_batch.return_value = {"b": RuntimeError("boom")}
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert response.status_code == 200
+        reviewer.run_populate.assert_not_called()
+        reviewer.run_populate_batch.assert_called_once()
+        args, kwargs = reviewer.run_populate_batch.call_args
+        assert args[0] == ["a", "b", "c"]
+        assert args[1] == {"compute": {"field": "units", "function": "document_segment"}}
+        assert kwargs == {"concurrency": 4}
+        assert "Segment document 2/3" in response.text
+        assert "1 failed" in response.text
+        assert "boom" not in response.text
+
+    def test_concurrency_batch_error_fails_every_row(self):
+        reviewer = self._listing_reviewer()
+        reviewer.get_value.return_value = ""
+        btn = reviewer.get_review_specs.return_value[0]
+        btn["args"]["concurrency"] = "8"
+        reviewer.run_populate_batch.side_effect = OSError("no such directory")
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert response.status_code == 200
+        assert "no such directory" not in response.text
+        assert "Segment document 2/2" not in response.text
+
+    def test_populate_concurrency_parsing(self):
+        from referia.web.routes import _populate_concurrency
+
+        assert _populate_concurrency({}) == 1
+        assert _populate_concurrency({"args": {"concurrency": 8}}) == 8
+        assert _populate_concurrency({"args": {"concurrency": "3"}}) == 3
+        assert _populate_concurrency({"args": {"concurrency": 0}}) == 1
+        assert _populate_concurrency({"args": {"concurrency": "lots"}}) == 1
+
     def test_populate_all_returns_chip_when_row_swap_fails(self):
         reviewer = self._listing_reviewer()
         reviewer.get_value.return_value = ""

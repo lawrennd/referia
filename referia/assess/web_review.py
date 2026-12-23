@@ -2352,6 +2352,71 @@ class WebReviewer:
             os.chdir(_orig)
         self._sync_candidate_store_status()
 
+    def run_populate_batch(
+        self, indices: list, compute_interface: dict, concurrency: int = 1
+    ) -> dict:
+        """Run a populate compute over *indices*, pooling server-bound calls (CIP-002B).
+
+        Each compute entry runs across the whole batch before the next entry,
+        so entry *k + 1* sees the columns entry *k* wrote. Within an entry,
+        rows are planned serially; plans that lynguine marks ``parallel_safe``
+        are called in a thread pool of at most *concurrency* workers, and all
+        writes happen serially in index order. Other entries (compute context,
+        ``function_args``, effects outside ``external`` / ``read-io``) run
+        plan → call → apply row by row, exactly as :meth:`run_populate`.
+
+        A row whose plan, call or write raises is recorded and skips the
+        remaining entries; the other rows carry on.
+
+        :param indices: Row indices to populate, in order.
+        :param compute_interface: ``{"compute": <spec or list of specs>}``.
+        :param concurrency: Maximum worker threads; ``1`` runs everything serially.
+        :return: Mapping from each failed index to its exception.
+        """
+        import os
+        from concurrent.futures import ThreadPoolExecutor
+
+        entries = compute_interface.get("compute") or []
+        if not isinstance(entries, list):
+            entries = [entries]
+        compute = self._data._compute
+        compute.on_error_notices = []
+        failed: dict = {}
+
+        _orig = os.getcwd()
+        try:
+            os.chdir(self._directory)
+            for entry in entries:
+                pooled = []
+                for idx in indices:
+                    if idx in failed:
+                        continue
+                    try:
+                        self._data.set_index(idx)
+                        plan = compute.plan(self._data, entry)
+                        if plan is None:
+                            continue
+                        if concurrency > 1 and plan.parallel_safe:
+                            pooled.append(plan)
+                        else:
+                            compute.apply(self._data, plan, compute.call(plan))
+                    except Exception as exc:
+                        failed[idx] = exc
+                if not pooled:
+                    continue
+                workers = min(concurrency, len(pooled))
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    outcomes = list(pool.map(compute.call, pooled))
+                for plan, outcome in zip(pooled, outcomes):
+                    try:
+                        compute.apply(self._data, plan, outcome)
+                    except Exception as exc:
+                        failed[plan.index] = exc
+        finally:
+            os.chdir(_orig)
+        self._sync_candidate_store_status()
+        return failed
+
     # ------------------------------------------------------------------
     # Document generation (CIP-000B remaining work)
     # ------------------------------------------------------------------

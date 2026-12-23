@@ -2522,6 +2522,16 @@ def _populate_batch_size(spec: dict) -> int:
     return n if n >= 0 else 10
 
 
+def _populate_concurrency(spec: dict) -> int:
+    """Return ``args.concurrency`` (default 1, serial) for populate-all (CIP-002B)."""
+    raw = (spec.get("args") or {}).get("concurrency")
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return 1
+    return n if n >= 1 else 1
+
+
 def _value_is_filled(value: Any, spec: dict | None = None) -> bool:
     """True when a populate target already has a usable value (CIP-001D skip)."""
     if spec:
@@ -2825,6 +2835,7 @@ def _run_populate_all_and_respond(
     label = str((btn_spec.get("args") or {}).get("description") or "Populate")
     target = _populate_button_target(btn_spec)
     batch = _populate_batch_size(btn_spec)
+    concurrency = _populate_concurrency(btn_spec)
     skip_filled = _populate_skip_filled(btn_spec)
     skip_empty = _populate_skip_empty_field(btn_spec)
     remembered = _populate_progress(reviewer).get(str(field)) or {}
@@ -2858,6 +2869,7 @@ def _run_populate_all_and_respond(
     n_classified = 0
     n_attempted = 0
     populated: list = []
+    to_run: list = []
     saved_ok = True
     try:
         if not paused:
@@ -2894,16 +2906,34 @@ def _run_populate_all_and_respond(
                         continue
                 if batch and n_attempted >= batch:
                     break
-                try:
-                    reviewer.run_populate({"compute": compute_spec})
-                    n_ok += 1
-                    populated.append(idx)
-                except Exception as exc:
-                    n_fail += 1
-                    _log_route_error("Populate all", exc, field=field, index=idx)
+                if concurrency > 1:
+                    to_run.append(idx)
+                else:
+                    try:
+                        reviewer.run_populate({"compute": compute_spec})
+                        n_ok += 1
+                        populated.append(idx)
+                    except Exception as exc:
+                        n_fail += 1
+                        _log_route_error("Populate all", exc, field=field, index=idx)
                 n_attempted += 1
                 if not skip_filled:
                     seen.add(idx_key)
+            if to_run:
+                try:
+                    failures = reviewer.run_populate_batch(
+                        to_run, {"compute": compute_spec}, concurrency=concurrency
+                    )
+                except Exception as exc:
+                    failures = {idx: exc for idx in to_run}
+                for idx in to_run:
+                    exc = failures.get(idx)
+                    if exc is None:
+                        n_ok += 1
+                        populated.append(idx)
+                    else:
+                        n_fail += 1
+                        _log_route_error("Populate all", exc, field=field, index=idx)
             n_classified += n_ok
             if n_ok or n_skipped:
                 saved_ok = _flush_after_populate_batch(reviewer, target=target)
