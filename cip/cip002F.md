@@ -1,0 +1,174 @@
+---
+author: "Neil Lawrence"
+created: "2026-12-23"
+id: "002F"
+last_updated: "2026-12-23"
+status: "Proposed"
+compressed: false
+related_requirements: ["0010"]
+related_cips: ["0022", "0023", "002D", "002E"]
+tags:
+- cip
+- pipeline
+- multiverse
+- parameters
+- stores
+title: "Variant folders: run a pipeline under different parameters"
+---
+
+# CIP-002F: Variant folders: run a pipeline under different parameters
+
+**Repository:** `lawrennd/referia`.
+**Order:** 4 of 5. Depends on CIP-002D. Works without CIP-002E, but restarting is then less efficient.
+
+## Status
+
+- [x] Proposed - Initial idea documented
+- [ ] Accepted - Approved, ready to start work
+- [ ] In Progress - Actively being implemented
+- [ ] Implemented - Work complete, awaiting verification
+- [ ] Closed - Verified and complete
+- [ ] Rejected - Will not be implemented
+- [ ] Deferred - Postponed
+
+## Summary
+
+Let a study declare named variants, each a small set of parameter changes. Each variant gets its own folder, which shares every store before the first changed stage and owns every store from that stage on. The primary run stays where it is.
+
+## Motivation
+
+Stage outputs have fixed paths, so running with k = 60 overwrites the results for k = 75. Copying the study for every configuration would work, but would mean 600 copies in `dods-pub-dialogue`, most of them identical.
+
+Only choices that alter a costly stage need their own folder:
+
+| Choice | Needs a folder? | Why |
+|---|---|---|
+| Prompt arm, k | Yes | Changes extraction or clustering, and everything after |
+| Lens run, σ² rule | No | `04_grain` already computes every arm in one pass |
+| Baseline, threshold | No | Cheap to vary on finished results |
+
+For that study, this means **four variant folders plus the primary run**, not 600.
+
+## Detailed Description
+
+### Declaring variants
+
+```yaml
+# _data/10_multiverse/variants.yml
+- name: k60
+  set: {03_cluster: {n_vq: 60}}
+- name: k90
+  set: {03_cluster: {n_vq: 90}}
+- name: prompt_b
+  set: {02_extract: {prompt_variant: B_broader}}
+- name: prompt_c
+  set: {02_extract: {prompt_variant: C_no_decon}}
+```
+
+Names are chosen by the analyst and used as folder names. Unknown stages or parameters are errors. The grid is written out rather than generated, so the cost is visible in the file.
+
+### Folder contents
+
+```
+_variants/k60/
+  *.md                          links to the stage configs
+  _data/03_cluster/parameters.yml    real file, n_vq: 60
+  _data/<other>/parameters.yml       links
+  _data/corpus/phrases.parquet       link to the primary run
+  _data/corpus/codebook.parquet      real file, owned by k60
+  _data/corpus/...                   real files for later stages
+```
+
+- The **first changed stage** is the earliest stage with a changed parameter. Its outputs, and those of every later stage, are real files.
+- Earlier stores are links, so all variants with the same prompt share one set of extracts and embeddings.
+- Stage configs are the same files as in the primary run. No page needs to know about variants.
+
+This was tried on synthetic data with two values of k, with links for the shared stores and candidate code loaded from the study root. Each folder received its own codebook and later stores, and the primary corpus folder gained no files. LLM, lens and fingerprint computes were not part of the trial.
+
+### Protecting shared stores
+
+Saving to a linked file would overwrite the primary run. So:
+
+- the runner refuses to run a stage before a variant's first changed stage
+- before saving, it checks that every file to be written is real and inside the variant folder
+- after a run, it confirms that the linked stores have not changed
+
+The save functions themselves should also refuse to write through a link that leaves the variant folder, because a reviewer could open a variant page and press Save.
+
+### Keeping variants current
+
+A variant records the hashes of its shared inputs. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
+
+### Serving pages
+
+Permalink mode scans the whole study root and raises an error when two pages share a permalink. Linked configs would trigger that, so `_variants` must be skipped by the page scan, and by the hub and directory listings. To browse a variant, serve its folder as the root.
+
+Serving also needs the study's candidate code. Referia refuses a candidate path that resolves outside the served root, so a linked `_compute` folder is rejected. This happened in testing. Add an option to name the study root as the project root when serving a variant, rather than copying the code or loosening the check.
+
+### Commands
+
+```
+referia run --root . --variant k60 --to 08_temporal
+referia run --root . --all-variants --to 08_temporal --dry-run
+referia variants --root . [list | clean NAME]
+```
+
+Variants run one after another at first, because LLM rate limits are shared.
+
+### Privacy and size
+
+Variant folders contain extracted phrases, so `_variants/` must be added to `.gitignore` before the first run. Each prompt variant needs its own extracts and embeddings; an earlier `embeds.parquet` for this study was about 620 MB (CIP-002B). The k variants share those files. `--dry-run` should report the expected number of external calls.
+
+## Alternatives considered
+
+- **Add the parameters to each filename** (`codebook_k60.parquet`). Every stage would need templated paths, and pages would have to know about variants.
+- **Add a variant column to every store.** Changes the grain of every stage and rewrites large files for each addition.
+- **Folders named by hash.** Exact and collision-free, but unreadable. CIP-002E's record gives the same safety with readable names.
+- **Git branches.** The stores are not committed, so branches would not separate them.
+- **Full copies.** Safe and simple. Kept as a fallback for systems where links are unavailable.
+
+## Implementation Plan
+
+1. Read and check `variants.yml`; find each variant's first changed stage.
+2. Build folders with links, or copies where links are unavailable.
+3. Add write protection in the runner and the save functions.
+4. Exclude `_variants` from page discovery.
+5. Add `--variant`, `--all-variants` and `referia variants`.
+6. Report variants whose shared inputs have changed.
+
+## Backward Compatibility
+
+Studies without a variants file are unaffected. Primary store paths do not change.
+
+## Testing Strategy
+
+- Two variants of a synthetic study leave every primary file byte-identical.
+- Saving an upstream page inside a variant is refused.
+- A variant with no parameter changes gives the same results as the primary run.
+- Changing a primary store marks the affected variants out of date.
+- The server starts and lists each page once when `_variants` exists.
+- Copy mode and link mode give the same results.
+
+## Open questions
+
+- Where should `variants.yml` live? Proposed: with the multiverse stage, since that stage reads it.
+- Are links reliable where the studies are kept, for example on a synced drive? If not, copy mode should be the default there.
+
+## Related Requirements
+
+- REQ-0010: dialogue analysis runs from chained referia configs
+
+## Implementation Status
+
+- [ ] Variant file and checks
+- [ ] Folder builder
+- [ ] Write protection
+- [ ] Page discovery exclusion
+- [ ] Commands
+- [ ] Out-of-date reporting
+
+## References
+
+- `referia/config/permalinks.py`
+- `referia/assess/web_review.py` (`allowed_roots`, `project_root`)
+- DODS tenet: stores are read or written, never both

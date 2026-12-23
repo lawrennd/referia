@@ -65,6 +65,9 @@ Each CIP can have one of the following statuses:
 - [CIP-002A](./cip002A.md): Development compute profile, candidate paths, and unadmitted-compute banner (Implemented; REQ-001B / REQ-000B / REQ-0011)
 - [CIP-002B](./cip002B.md): Concurrent populate-all — serial read, pooled pure call, serial write (Proposed; extends CIP-001D; needs a lynguine plan/call/apply CIP)
 - [CIP-002C](./cip002C.md): Presence filter — show rows where a field is filled or empty (Proposed; REQ-0017)
+- [CIP-002D](./cip002D.md): `referia run` — execute a chained pipeline end to end, by command or button (Proposed; REQ-0010 / REQ-0018)
+- [CIP-002E](./cip002E.md): Skip unchanged computes across runs (Proposed; depends on CIP-002D; needs lynguine and vongole changes)
+- [CIP-002F](./cip002F.md): Variant folders — run a pipeline under different parameters (Proposed; depends on CIP-002D)
 
 ## Creating a Good CIP
 
