@@ -39,7 +39,10 @@ dependencies = [
     "pypandoc",
     "pypdftk",
     "pdfannots",
-    "lynguine[documents,parquet]",
+    # gsheets: Google Sheets IO left lynguine core in CIP-0029. fake: referia
+    # tests use `type: fake` (mimesis is still a lynguine core dependency, so
+    # this just makes the need explicit for when it leaves).
+    "lynguine[documents,parquet,gsheets,fake]",
     "vongole>=0.1.0a12",
     "gspread-pandas; sys_platform == 'darwin'",
     "appscript; sys_platform == 'darwin'",
