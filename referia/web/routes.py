@@ -2749,12 +2749,15 @@ def _is_persisted_cache_target(reviewer, target: str | None) -> bool:
     return hasattr(iface, "__contains__") and col_type in iface
 
 
-def _flush_after_populate_batch(reviewer, target: str | None = None) -> None:
-    """Best-effort CIP-001D flush so a batch is on disk before the next POST.
+def _flush_after_populate_batch(reviewer, target: str | None = None) -> bool:
+    """CIP-001D flush so a batch is on disk before the next POST.
 
     When *target* lives on a persisted cache store, flush only cache partitions
     via ``save_cache_flows`` so mid-batch checkpoints do not re-explode output
     stores on every batch; otherwise fall back to ``save_flows``.
+
+    Returns ``False`` when the flush raised, so the caller can stop chaining:
+    computing further batches that cannot be saved only loses more work.
     """
     flush = None
     if _is_persisted_cache_target(reviewer, target):
@@ -2764,11 +2767,42 @@ def _flush_after_populate_batch(reviewer, target: str | None = None) -> None:
     if flush is None:
         flush = getattr(reviewer, "save_flows", None)
     if not callable(flush):
-        return
+        return True
     try:
         flush()
     except Exception as exc:
-        log.debug("populate-all batch flush failed: %s", exc)
+        _log_route_error("Populate all batch flush", exc, target=target)
+        return False
+    return True
+
+
+def _unfilled_working(
+    reviewer, column: str, working: list, spec: dict | None = None
+) -> tuple[list, int] | None:
+    """Split *working* into unfilled indices and a filled count, in one read.
+
+    Avoids ``set_index`` + ``get_value`` on every already-filled row, which
+    dominates incremental populate-all runs over large stores. ``None`` when
+    the target column is not on a partition we can see; callers then walk
+    every row as before.
+    """
+    if not column:
+        return None
+    series = _column_series(reviewer, column)
+    if series is None:
+        return None
+    try:
+        values = series.reindex(working).tolist()
+    except Exception:
+        return None
+    unfilled = []
+    n_filled = 0
+    for idx, val in zip(working, values):
+        if _value_is_filled(val, spec):
+            n_filled += 1
+        else:
+            unfilled.append(idx)
+    return unfilled, n_filled
 
 
 def _run_populate_all_and_respond(
@@ -2824,9 +2858,17 @@ def _run_populate_all_and_respond(
     n_classified = 0
     n_attempted = 0
     populated: list = []
+    saved_ok = True
     try:
         if not paused:
-            for idx in working:
+            candidates = working
+            if skip_filled:
+                split = _unfilled_working(reviewer, target, working, btn_spec)
+                if split is not None:
+                    candidates, n_prefilled = split
+                    n_skipped += n_prefilled
+                    n_classified += n_prefilled
+            for idx in candidates:
                 try:
                     reviewer.set_index(idx)
                     current = reviewer.get_value(target)
@@ -2864,7 +2906,7 @@ def _run_populate_all_and_respond(
                     seen.add(idx_key)
             n_classified += n_ok
             if n_ok or n_skipped:
-                _flush_after_populate_batch(reviewer, target=target)
+                saved_ok = _flush_after_populate_batch(reviewer, target=target)
         else:
             n_ok = int(remembered.get("n_ok", 0) or 0)
             n_fail = int(remembered.get("n_fail", 0) or 0)
@@ -2886,7 +2928,12 @@ def _run_populate_all_and_respond(
 
     n_done = n_skipped + n_ok
     remaining = n_total - n_done
-    chain = (not paused) and remaining > 0 and not (n_ok == 0 and n_fail > 0)
+    chain = (
+        (not paused)
+        and saved_ok
+        and remaining > 0
+        and not (n_ok == 0 and n_fail > 0)
+    )
     progress_payload = {
         "n_ok": n_ok,
         "n_fail": n_fail,
@@ -2914,6 +2961,11 @@ def _run_populate_all_and_respond(
         paused=paused,
         chain=chain,
     )
+    if not saved_ok:
+        chip += (
+            '<span class="status-error">&#10007; Batch not saved to disk; '
+            "populate-all stopped. See server log.</span>"
+        )
     row_parts: list[str] = []
     if populated:
         try:

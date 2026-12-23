@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -1817,6 +1818,70 @@ class TestPostPopulateAll:
         assert response.status_code == 200
         assert "populate-progress" in response.text
         assert "disk full" not in response.text
+
+    def test_flush_failure_stops_chaining_and_says_not_saved(self, caplog):
+        reviewer = self._listing_reviewer()
+        reviewer.working_indices.return_value = ["a", "b", "c"]
+        btn = reviewer.get_review_specs.return_value[0]
+        btn["args"]["batch"] = 1
+        reviewer.get_value.return_value = ""
+        reviewer.save_flows.side_effect = OSError("disk full")
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client, caplog.at_level("ERROR"):
+                response = client.post("/populate-all/_segment")
+        assert response.status_code == 200
+        assert reviewer.run_populate.call_count == 1
+        assert 'hx-trigger="load delay:50ms"' not in response.text
+        assert "not saved to disk" in response.text
+        assert "disk full" not in response.text
+        assert any("batch flush" in r.getMessage() for r in caplog.records)
+
+    def test_flush_success_keeps_chaining(self):
+        reviewer = self._listing_reviewer()
+        reviewer.working_indices.return_value = ["a", "b", "c"]
+        btn = reviewer.get_review_specs.return_value[0]
+        btn["args"]["batch"] = 1
+        reviewer.get_value.return_value = ""
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert 'hx-trigger="load delay:50ms"' in response.text
+        assert "not saved" not in response.text
+
+    def test_skip_filled_preselects_from_column_without_visiting_filled(self):
+        reviewer = self._listing_reviewer()
+        working = [f"r{i}" for i in range(6)]
+        reviewer.working_indices.return_value = working
+        btn = reviewer.get_review_specs.return_value[0]
+        btn["args"]["batch"] = 2
+        values = {"r0": "x", "r1": "y", "r2": "", "r3": "z", "r4": "", "r5": ""}
+        reviewer._data._d = {
+            "cache": pd.DataFrame({"units": values}).rename_axis("Name")
+        }
+        visited = []
+        current = {"idx": None}
+
+        def _set(idx):
+            current["idx"] = idx
+            visited.append(idx)
+
+        reviewer.set_index.side_effect = _set
+        reviewer.get_value.side_effect = lambda _c: values.get(current["idx"], "")
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert response.status_code == 200
+        assert reviewer.run_populate.call_count == 2
+        populated_visits = [v for v in visited if v in working]
+        assert "r0" not in populated_visits
+        assert "r1" not in populated_visits
+        assert "r3" not in populated_visits
+        assert populated_visits[:2] == ["r2", "r4"]
+        # 3 filled + 2 populated of 6.
+        assert "5/6" in response.text
 
     def test_flush_skipped_when_save_flows_missing(self):
         reviewer = self._listing_reviewer()
