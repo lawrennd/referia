@@ -171,6 +171,92 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Output format: 'text' (default) or 'json'.",
     )
 
+    run = subparsers.add_parser(
+        "run",
+        help="Run a chained pipeline's execute buttons stage by stage",
+        description=(
+            "Open each layout: referia stage under --root in pipeline order, "
+            "run the PopulateButtons listed in its execute key over every "
+            "row, save, and move on (CIP-002D).  Stages before the run range "
+            "are not run; their saved outputs must already exist.  After "
+            "changing parameters, pass --refresh: filled rows are otherwise "
+            "kept."
+        ),
+    )
+    run.add_argument(
+        "--root",
+        default=".",
+        metavar="DIR",
+        help="Study root holding the stage markdown files (default: .).",
+    )
+    run.add_argument(
+        "--to",
+        default=None,
+        metavar="STAGE",
+        help="Last stage to run; its ancestors are in scope (default: every stage).",
+    )
+    run.add_argument(
+        "--from",
+        dest="from_stage",
+        default=None,
+        metavar="STAGE",
+        help="First stage to run; earlier stages must already have saved output.",
+    )
+    run.add_argument(
+        "--only",
+        default=None,
+        metavar="STAGE",
+        help="Run a single stage (same as --from STAGE --to STAGE).",
+    )
+    run.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report stages, buttons and row counts without running anything.",
+    )
+    run.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Rerun filled rows instead of skipping them.",
+    )
+    run.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="Continue past stages with failed rows and list the failures.",
+    )
+    run.add_argument(
+        "--yes",
+        action="store_true",
+        help="Do not ask for confirmation before external (e.g. LLM) calls.",
+    )
+    run.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format for --dry-run and the run summary.",
+    )
+    run.add_argument(
+        "--entry-point",
+        dest="entry_point",
+        default="cli",
+        help=argparse.SUPPRESS,
+    )
+    run.add_argument("--run-id", dest="run_id", default=None, help=argparse.SUPPRESS)
+    run.add_argument(
+        "--compute-profile",
+        dest="compute_profile",
+        choices=["restricted", "unrestricted", "development"],
+        default=None,
+        help="Compute profile override, as for serve.",
+    )
+    run.add_argument(
+        "--candidate-path",
+        dest="candidate_paths",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Candidate function path (repeatable; requires --compute-profile development).",
+    )
+
     return parser
 
 
@@ -184,6 +270,8 @@ def main(argv=None):
         _check(args)
     elif args.command == "migrate":
         _migrate(args)
+    elif args.command == "run":
+        _run(args)
     else:
         parser.print_help()
         sys.exit(1)
@@ -353,3 +441,169 @@ def _migrate(args):
 
     errors = [r for r in results if r.get("action") == "error"]
     sys.exit(1 if errors else 0)
+
+
+def _format_run_plan(plan) -> str:
+    lines = [f"Study root: {plan.root}"]
+    for stage in plan.stages:
+        if not stage.run:
+            state = "missing output: " + ", ".join(stage.missing_outputs) if stage.missing_outputs else "saved"
+            lines.append(f"  {stage.id}  (not run; {state})")
+            continue
+        if not stage.execute:
+            lines.append(f"  {stage.id}  open and save (no execute list)")
+            continue
+        lines.append(f"  {stage.id}")
+        if stage.error:
+            lines.append(f"    rows not counted (inputs not ready): {stage.error}")
+            if stage.uncounted_external:
+                lines.append("    may call an external service  [external]")
+        for btn in stage.buttons:
+            ext = "  [external]" if btn.has_external_effect else ""
+            ticked = f", {btn.n_ticked_refresh} ticked for refresh" if btn.n_ticked_refresh else ""
+            lines.append(
+                f"    {btn.field}: {btn.n_to_run} of {btn.n_total} row(s) to run"
+                f"{ticked}{ext}"
+            )
+    lines.append(f"Rows calling an external service: {plan.n_external_rows}")
+    if plan.uncounted_external_stages:
+        lines.append(
+            "Plus uncounted rows in: " + ", ".join(plan.uncounted_external_stages)
+        )
+    missing = plan.missing_ancestors
+    if missing:
+        lines.append("Cannot run: stages outside the run have no saved output: " + ", ".join(missing))
+    return "\n".join(lines)
+
+
+def _run_plan_json(plan) -> dict:
+    return {
+        "root": str(plan.root),
+        "n_external_rows": plan.n_external_rows,
+        "uncounted_external_stages": plan.uncounted_external_stages,
+        "missing_ancestors": plan.missing_ancestors,
+        "stages": [
+            {
+                "id": s.id,
+                "path": s.path,
+                "run": s.run,
+                "execute": s.execute,
+                "missing_outputs": s.missing_outputs,
+                "error": s.error,
+                "buttons": [
+                    {
+                        "field": b.field,
+                        "n_total": b.n_total,
+                        "n_to_run": b.n_to_run,
+                        "n_ticked_refresh": b.n_ticked_refresh,
+                        "n_skipped_filled": b.n_skipped_filled,
+                        "n_empty_inputs": b.n_empty_inputs,
+                        "external": b.has_external_effect,
+                    }
+                    for b in s.buttons
+                ],
+            }
+            for s in plan.stages
+        ],
+    }
+
+
+def _run(args):
+    """Implement ``referia run`` subcommand (CIP-002D)."""
+    import json
+
+    from referia.assess.pipeline_run import PipelineRunError, execute_run, plan_run
+    from referia.assess.runner import RunAlreadyActiveError
+
+    if args.candidate_paths and args.compute_profile != "development":
+        print("error: --candidate-path requires --compute-profile development.", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        plan = plan_run(
+            args.root,
+            to=args.to,
+            from_stage=args.from_stage,
+            only=args.only,
+            refresh=args.refresh,
+            compute_profile=args.compute_profile,
+            candidate_paths=args.candidate_paths,
+        )
+    except PipelineRunError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
+
+    if args.dry_run:
+        if args.format == "json":
+            print(json.dumps(_run_plan_json(plan), indent=2))
+        else:
+            print(_format_run_plan(plan))
+        sys.exit(1 if plan.missing_ancestors else 0)
+
+    if args.format == "text":
+        print(_format_run_plan(plan))
+    if plan.missing_ancestors:
+        sys.exit(2)
+    if plan.needs_confirmation and not args.yes:
+        what = f"{plan.n_external_rows} row(s)"
+        if plan.uncounted_external_stages:
+            what += " plus uncounted rows in " + ", ".join(plan.uncounted_external_stages)
+        if not sys.stdin.isatty():
+            print(
+                f"error: {what} would call an external service; pass --yes to confirm.",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+        answer = input(f"Run external calls for {what}? [y/N] ")
+        if answer.strip().lower() not in ("y", "yes"):
+            print("Cancelled.")
+            sys.exit(1)
+
+    def _report(event, info):
+        if args.format != "text":
+            return
+        if event == "stage_started":
+            print(f"> {info['stage']}")
+        elif event == "button_finished":
+            print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed")
+        elif event == "stage_saved":
+            print(f"  saved {info['stage']}")
+
+    try:
+        result = execute_run(
+            plan,
+            allow_partial=args.allow_partial,
+            entry_point=args.entry_point,
+            run_id=args.run_id,
+            compute_profile=args.compute_profile,
+            candidate_paths=args.candidate_paths,
+            on_event=_report,
+        )
+    except (PipelineRunError, RunAlreadyActiveError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
+
+    if args.format == "json":
+        print(json.dumps(
+            {
+                "run_id": result.run_id,
+                "state": result.state,
+                "error": result.error,
+                "stages": [
+                    {"id": s.id, "n_ok": s.n_ok, "n_fail": s.n_fail,
+                     "executed": s.executed, "failures": s.failures, "saved": s.saved}
+                    for s in result.stages
+                ],
+            },
+            indent=2,
+        ))
+    else:
+        for s in result.stages:
+            for field, rows in s.failures.items():
+                print(f"  failed in {s.id}/{field}: {', '.join(rows)}")
+        print(f"Run {result.run_id}: {result.state}" + (f" ({result.error})" if result.error else ""))
+    sys.exit(0 if result.ok else 1)
+
+
+if __name__ == "__main__":
+    main()

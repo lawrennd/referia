@@ -67,7 +67,7 @@ _PRESERVE_CLUSTER_TYPES = frozenset({"Section"})
 # Widget types that don't carry a data field (no column to refresh).
 _NON_FIELD_TYPES = frozenset(
     {"Label", "HTML", "HTMLMath", "Markdown",
-     "SaveButton", "ReloadButton", "PopulateButton"}
+     "SaveButton", "ReloadButton", "PopulateButton", "RunButton"}
 )
 
 # referia CIP-0010 display layouts (viewer/review chrome).
