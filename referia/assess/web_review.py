@@ -45,9 +45,11 @@ from __future__ import annotations
 import logging
 import math
 import re
+from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from lynguine import log as _lynguine_log
@@ -124,20 +126,39 @@ def resolve_relative_date(value: Any, *, today: date | None = None) -> str:
 
 
 def resolve_filter_defaults(
-    raw: dict[str, Any], *, today: date | None = None
+    raw: dict[str, Any],
+    *,
+    today: date | None = None,
+    filter_specs: Iterable[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Normalise ``display.filter_defaults`` for session filter state.
 
     Booleans become ``\"true\"`` / ``\"false\"``. Nested dicts (e.g. date_range)
     resolve relative date strings on each value. Tristate boolean strings
-    (``Any`` / ``True`` / ``False``, any capitalisation) become lowercase
-    ``any`` / ``true`` / ``false`` so they match the filter bar and
-    ``working_indices``.
+    (``Any`` / ``True`` / ``False``) and presence strings (``Any`` / ``Filled``
+    / ``Empty``) in any capitalisation become lowercase so they match the
+    filter bar and ``working_indices``; unknown values on a ``type: presence``
+    field fall back to ``\"any\"``.
     """
+    types_by_field: dict[str, str] = {}
+    for spec in filter_specs or ():
+        if isinstance(spec, dict) and spec.get("field"):
+            types_by_field[str(spec["field"])] = str(
+                spec.get("type") or "categorical"
+            )
+
     out: dict[str, Any] = {}
     for key, value in raw.items():
         name = str(key)
-        if isinstance(value, dict):
+        if types_by_field.get(name) == "presence":
+            if isinstance(value, str):
+                lowered = value.strip().lower()
+                out[name] = (
+                    lowered if lowered in {"any", "filled", "empty"} else "any"
+                )
+            else:
+                out[name] = "any"
+        elif isinstance(value, dict):
             out[name] = {
                 str(sub_key): (
                     resolve_relative_date(sub_val, today=today)
@@ -150,7 +171,7 @@ def resolve_filter_defaults(
             out[name] = "true" if value else "false"
         elif isinstance(value, str):
             lowered = value.strip().lower()
-            if lowered in {"any", "true", "false"}:
+            if lowered in {"any", "true", "false", "filled", "empty"}:
                 out[name] = lowered
             else:
                 out[name] = resolve_relative_date(value, today=today)
@@ -785,7 +806,7 @@ class WebReviewer:
         raw = self._display_config().get("filter_defaults")
         if not isinstance(raw, dict):
             return {}
-        return resolve_filter_defaults(raw)
+        return resolve_filter_defaults(raw, filter_specs=self.get_filter_specs())
 
     def get_filter_state(self) -> dict[str, Any]:
         """Return the current session filter/sort UI state."""
@@ -850,6 +871,20 @@ class WebReviewer:
                             self._coerce_bool_cell(_cell(idx, field)) is True
                         )
                         is want_true
+                    ]
+                elif ftype == "presence":
+                    if constraint is None:
+                        continue
+                    mode = str(constraint).strip().lower()
+                    if mode not in ("filled", "empty"):
+                        continue
+                    empty_values = spec.get("empty_values") or ()
+                    want_empty = mode == "empty"
+                    indices = [
+                        idx
+                        for idx in indices
+                        if self._is_empty_cell(_cell(idx, field), empty_values)
+                        is want_empty
                     ]
                 elif ftype == "date_range":
                     if not isinstance(constraint, dict):
@@ -967,6 +1002,46 @@ class WebReviewer:
         if text in ("false", "0", "no"):
             return False
         return None
+
+    @staticmethod
+    def _is_empty_cell(
+        val: Any, empty_values: Iterable[Any] | None = ()
+    ) -> bool:
+        """Return True when *val* counts as empty for ``type: presence`` filters.
+
+        Empty covers ``None``, NaN/NA, blank-after-strip strings, strings
+        matching an entry of *empty_values* after stripping, and zero-length
+        containers (``list``, ``tuple``, ``dict``, ``set``, ``frozenset``,
+        ``numpy.ndarray``). Everything else — including ``0``, ``0.0`` and
+        ``False`` — is filled.
+        """
+        if val is None or val is pd.NA or val is pd.NaT:
+            return True
+        if isinstance(val, np.ndarray):
+            if val.ndim == 0:
+                return WebReviewer._is_empty_cell(val.item(), empty_values)
+            return len(val) == 0
+        if isinstance(val, (float, np.floating)) and math.isnan(float(val)):
+            return True
+        if isinstance(val, str):
+            stripped = val.strip()
+            if not stripped:
+                return True
+            if empty_values:
+                if isinstance(empty_values, (str, bytes)):
+                    sentinels = {str(empty_values).strip()}
+                else:
+                    sentinels = {
+                        str(item).strip()
+                        for item in empty_values
+                        if item is not None
+                    }
+                if stripped in sentinels:
+                    return True
+            return False
+        if isinstance(val, (list, tuple, dict, set, frozenset)):
+            return len(val) == 0
+        return False
 
     @staticmethod
     def _contains_match(val: Any, query: str, mode: str = "words") -> bool:

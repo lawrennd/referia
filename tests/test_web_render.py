@@ -1935,6 +1935,42 @@ class TestInlineListRecordIndex:
         )
         assert 'value="any" selected' in bar
 
+    def test_presence_filter_select_and_label(self):
+        from referia.web.render import render_filter_bar
+
+        spec = {
+            "field": "concern_phrases",
+            "type": "presence",
+            "label": "Concerns",
+        }
+        bar_default = render_filter_bar([spec], [], {})
+        assert "Concerns&nbsp;" in bar_default
+        assert '<select name="filter__concern_phrases">' in bar_default
+        assert '<option value="any" selected>Any</option>' in bar_default
+        assert '<option value="filled">Filled</option>' in bar_default
+        assert '<option value="empty">Empty</option>' in bar_default
+
+        bar_empty = render_filter_bar(
+            [spec], [], {"concern_phrases": "Empty"}
+        )
+        assert '<option value="empty" selected>Empty</option>' in bar_empty
+        assert 'value="any" selected' not in bar_empty
+
+        bar_filled = render_filter_bar(
+            [{"field": "notes", "type": "presence"}],
+            [],
+            {"notes": "FILLED"},
+        )
+        assert "notes&nbsp;" in bar_filled
+        assert '<option value="filled" selected>Filled</option>' in bar_filled
+
+        bar_invalid = render_filter_bar(
+            [spec], [], {"concern_phrases": "bogus"}
+        )
+        assert '<option value="any" selected>Any</option>' in bar_invalid
+        assert 'value="filled" selected' not in bar_invalid
+        assert 'value="empty" selected' not in bar_invalid
+
 
 class TestInlineListing:
     def test_directory_listing_shape_with_complete_checkbox(self):

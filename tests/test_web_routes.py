@@ -3219,3 +3219,70 @@ class TestListingChromeHelpers:
         assert "corpus" in response.text
         assert "p49" not in response.text
 
+    def test_post_filters_presence_empty_and_filled(self, tmp_path):
+        import yaml
+
+        scores = [
+            {"id": "u_empty_list", "title": "Unit empty list", "concerns": []},
+            {
+                "id": "u_sentinel",
+                "title": "Unit sentinel",
+                "concerns": "NO_CONCERN",
+            },
+            {
+                "id": "u_filled",
+                "title": "Unit with phrase",
+                "concerns": ["safety"],
+            },
+        ]
+        (tmp_path / "units.yml").write_text(yaml.safe_dump(scores))
+        (tmp_path / "_referia.yml").write_text(
+            "referia_config_version: 2\n"
+            "title: Presence route test\n"
+            "display:\n"
+            "  layout: inline_list\n"
+            "input:\n"
+            "  type: yaml\n"
+            "  filename: units.yml\n"
+            "  index: id\n"
+            "review:\n"
+            "  - type: Text\n"
+            "    field: title\n"
+            "filters:\n"
+            "  - field: concerns\n"
+            "    type: presence\n"
+            "    label: Concerns\n"
+            "    empty_values: [NO_CONCERN]\n"
+        )
+
+        app = create_app(user_file="_referia.yml", directory=str(tmp_path))
+        with TestClient(app) as client:
+            empty_resp = client.post(
+                "/filters", data={"filter__concerns": "empty"}
+            )
+            assert empty_resp.status_code == 200
+            assert 'data-index="u_empty_list"' in empty_resp.text
+            assert 'data-index="u_sentinel"' in empty_resp.text
+            assert 'data-index="u_filled"' not in empty_resp.text
+            assert (
+                '<option value="empty" selected>Empty</option>'
+                in empty_resp.text
+            )
+
+            filled_resp = client.post(
+                "/filters", data={"filter__concerns": "filled"}
+            )
+            assert filled_resp.status_code == 200
+            assert 'data-index="u_filled"' in filled_resp.text
+            assert 'data-index="u_empty_list"' not in filled_resp.text
+            assert 'data-index="u_sentinel"' not in filled_resp.text
+            assert (
+                '<option value="filled" selected>Filled</option>'
+                in filled_resp.text
+            )
+
+            clear_resp = client.post("/filters/clear")
+            assert clear_resp.status_code == 200
+            assert 'data-index="u_empty_list"' in clear_resp.text
+            assert 'data-index="u_filled"' in clear_resp.text
+
