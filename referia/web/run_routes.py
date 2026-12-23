@@ -106,7 +106,7 @@ def _plan(request: Request, root: Path, settings: dict, *, count_rows: bool) -> 
 
 
 def _route(name: str, action: str) -> str:
-    return f"/run-pipeline/{_url_path_segment(name)}/{action}"
+    return _esc(f"/run-pipeline/{_url_path_segment(name)}/{action}")
 
 
 def _plan_html(plan: RunPlan, name: str) -> str:
