@@ -2641,7 +2641,7 @@ wheels = [
 [[package]]
 name = "lynguine"
 version = "0.1.2"
-source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#9c0a179f2ff98dc7efd6a5814e693205c7a96b11" }
+source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#6ab913c1327a9d8c98f4372ca36c43ddf6518da1" }
 dependencies = [
     { name = "anyascii" },
     { name = "bibtexparser" },
@@ -6152,7 +6152,7 @@ wheels = [
 [[package]]
 name = "vongole"
 version = "0.1.0a12"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#566932739f46f78603dcabacd664f76d8edebcd3" }
+source = { git = "https://github.com/lawrennd/vongole.git?branch=main#544d6b45baf5a84cfa6061326f602a156fd34880" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },

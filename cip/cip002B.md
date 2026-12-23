@@ -270,7 +270,7 @@ are required for existing reviews. Progress chip, chaining, pause and
 - [x] Lynguine CIP-0034 split implemented with regression tests (lynguine #133; closed in #135)
 - [x] Vongole emits `effect` on registry entries (vongole #41)
 - [x] Vongole `OpenAI` client reuse across threads (vongole #42)
-- [ ] Referia `run_populate_batch` and `args.concurrency` support
+- [x] Referia `run_populate_batch` and `args.concurrency` support
 - [x] Thread-safe `LLMManager` / `CostTracker`
 - [ ] Study config updated and serial/concurrent equivalence checked
 

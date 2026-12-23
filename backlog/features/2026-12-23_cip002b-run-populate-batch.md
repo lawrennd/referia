@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_cip002b-run-populate-batch"
 title: "Concurrent populate-all: WebReviewer.run_populate_batch and args.concurrency"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -28,14 +28,14 @@ commits that carry CIP-0034, entry `effect`, and the shared OpenAI client.
 
 ## Acceptance Criteria
 
-- [ ] `os.chdir(self._directory)` is held across the whole batch (`plan → pool → apply`).
-- [ ] Multi-entry compute lists run entry by entry across the batch, so entry *k + 1* sees columns written by entry *k*.
-- [ ] Per-row `n_ok` / `n_fail`: one failing row does not abort the others; flush happens once via `_flush_after_populate_batch`.
-- [ ] `context: true`, `function_args`, and entries not declared `external` / `read-io` run serially even when `concurrency > 1`.
-- [ ] Pooled threads never receive the data object.
-- [ ] Progress chip, chaining, pause and `skip_filled` / `once` / `refresh_if` behave as today.
-- [ ] Tests with a stub compute that sleeps and records thread identity cover row placement, index order, serial equivalence at `concurrency: 1`, multi-entry chaining and partial failure.
-- [ ] `uv.lock` points at lynguine and vongole commits that include CIP-0034 and vongole #41 / #42.
+- [x] `os.chdir(self._directory)` is held across the whole batch (`plan → pool → apply`).
+- [x] Multi-entry compute lists run entry by entry across the batch, so entry *k + 1* sees columns written by entry *k*.
+- [x] Per-row `n_ok` / `n_fail`: one failing row does not abort the others; flush happens once via `_flush_after_populate_batch`.
+- [x] `context: true`, `function_args`, and entries not declared `external` / `read-io` run serially even when `concurrency > 1`.
+- [x] Pooled threads never receive the data object.
+- [x] Progress chip, chaining, pause and `skip_filled` / `once` / `refresh_if` behave as today.
+- [x] Tests with a stub compute that sleeps and records thread identity cover row placement, index order, serial equivalence at `concurrency: 1`, multi-entry chaining and partial failure.
+- [x] `uv.lock` points at lynguine and vongole commits that include CIP-0034 and vongole #41 / #42.
 
 ## Implementation Notes
 
@@ -52,3 +52,11 @@ Work in a worktree; the live `/Users/neil/lawrennd/referia` checkout serves
 ### 2026-12-23
 
 Task created with Ready status after CIP-002B was accepted.
+
+Implemented on branch `cip002b-run-populate-batch`. Within each compute entry,
+rows are planned serially in index order; `parallel_safe` plans are pooled and
+applied in index order afterwards, while other plans are called and applied at
+their row (non-`gcf` callables read the focused frame). A row that fails is
+dropped from later entries. The route skips, counts and flushes exactly as the
+serial path does, then runs one `run_populate_batch` per request. Lock bumped
+to lynguine 6ab913c and vongole 544d6b4; full suite 1630 passed.
