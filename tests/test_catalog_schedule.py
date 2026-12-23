@@ -33,6 +33,9 @@ def test_example_root_declares_schedule_store_and_exclude():
     defaults = root["display"]["filter_defaults"]
     assert "when" in defaults
     assert "date" not in defaults
+    filters_by_field = {f["field"]: f for f in root["filters"]}
+    assert filters_by_field["notes"]["type"] == "presence"
+    assert filters_by_field["notes"]["empty_values"] == ["TBD", "-"]
 
 
 def test_example_views_reuse_parent_and_own_chrome():

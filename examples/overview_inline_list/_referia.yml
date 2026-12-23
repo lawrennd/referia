@@ -117,6 +117,10 @@ filters:
   - field: title
     type: contains
     label: Title
+  - field: notes
+    type: presence
+    label: Notes
+    empty_values: [TBD, "-"]
   - field: date
     type: date_range
     label: Opened

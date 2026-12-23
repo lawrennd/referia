@@ -1538,6 +1538,26 @@ def render_filter_bar(
                     f'<option value="{opt}"{sel}>{opt_label}</option>'
                 )
             parts.append("</select></label>")
+        elif ftype == "presence":
+            selected = (
+                str(current).strip().lower()
+                if current is not None and str(current).strip() != ""
+                else "any"
+            )
+            if selected not in {"any", "filled", "empty"}:
+                selected = "any"
+            parts.append(f"<label>{label}&nbsp;")
+            parts.append(f'<select name="filter__{fname}">')
+            for opt, opt_label in (
+                ("any", "Any"),
+                ("filled", "Filled"),
+                ("empty", "Empty"),
+            ):
+                sel = " selected" if selected == opt else ""
+                parts.append(
+                    f'<option value="{opt}"{sel}>{opt_label}</option>'
+                )
+            parts.append("</select></label>")
         elif ftype == "date_range":
             after = ""
             before = ""
