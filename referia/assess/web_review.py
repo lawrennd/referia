@@ -1580,6 +1580,57 @@ class WebReviewer:
         self._flatten_entries(self._review_raw(), specs, preserve_sections=True)
         return specs
 
+    def execute_fields(self) -> list[str]:
+        """Return ordered ``execute`` PopulateButton field names for this stage (CIP-002D)."""
+        fn = getattr(self._interface, "execute_fields", None)
+        if callable(fn):
+            return list(fn())
+        raw_data = getattr(self._interface, "_data", None)
+        raw = raw_data.get("execute") if isinstance(raw_data, dict) else None
+        if raw is None and (not isinstance(raw_data, dict) or "execute" not in raw_data):
+            return []
+        if not isinstance(raw, list):
+            raise ValueError(
+                f"'execute' must be a list of PopulateButton field names, "
+                f"got {type(raw).__name__}"
+            )
+        out: list[str] = []
+        for item in raw:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError(
+                    f"'execute' entries must be non-empty strings, got {item!r}"
+                )
+            out.append(item.strip())
+        return out
+
+    def resolve_execute_specs(self) -> list[dict]:
+        """Resolve each ``execute`` entry to its ``PopulateButton`` spec in ``review``.
+
+        Walks this stage's flattened ``review`` specs (including nested
+        ``Section`` clusters and expanded templates). Raises ``KeyError`` if
+        any declared ``execute`` field name does not match a ``PopulateButton``.
+        """
+        names = self.execute_fields()
+        if not names:
+            return []
+        leaves: list[dict] = []
+        self._flatten_entries(self._review_raw(), leaves, preserve_sections=False)
+        by_field: dict[str, dict] = {}
+        for spec in leaves:
+            if spec.get("type") == "PopulateButton" and spec.get("field"):
+                field_name = str(spec["field"])
+                by_field.setdefault(field_name, spec)
+        resolved: list[dict] = []
+        missing = [name for name in names if name not in by_field]
+        if missing:
+            raise KeyError(
+                f"execute references unknown PopulateButton field(s): "
+                f"{', '.join(missing)}"
+            )
+        for name in names:
+            resolved.append(by_field[name])
+        return resolved
+
     def _stacked_interface_specs(self, view_options=None):
         from referia.config.inherit_view import (
             InheritViewOptions,
