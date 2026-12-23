@@ -62,6 +62,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0027](./cip0027.md): Migrate developer packaging from Poetry to uv (Implemented; parallel to lynguine CIP-001B; REQ-000A)
 - [CIP-0028](./cip0028.md): Re-express bound YAML compute; make restricted the sole profile (Closed; REQ-001B; lynguine CIP-001E / vongole CIP-0002)
 - [CIP-0029](./cip0029.md): CIP-0021 Phase 3 — inherit lynguine.Compute; compose vongole by registry (Closed)
+- [CIP-002B](./cip002B.md): Concurrent populate-all — serial read, pooled pure call, serial write (Proposed; extends CIP-001D; needs a lynguine plan/call/apply CIP)
 
 ## Creating a Good CIP
 
