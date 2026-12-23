@@ -1,7 +1,7 @@
 ---
 id: "2026-12-22_populate-badge-counts-empty-rows"
 title: "Populate-all badge counts rows with no input as unfinished"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-22"
 last_updated: "2026-12-22"
