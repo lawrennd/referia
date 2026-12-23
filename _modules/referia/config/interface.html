@@ -329,12 +329,13 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.from_file"><code class="docutils literal notranslate"><span class="pre">Interface.from_file()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.directory"><code class="docutils literal notranslate"><span class="pre">Interface.directory</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.user_file"><code class="docutils literal notranslate"><span class="pre">Interface.user_file</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.interface_layers"><code class="docutils literal notranslate"><span class="pre">Interface.interface_layers()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.execute_fields"><code class="docutils literal notranslate"><span class="pre">Interface.execute_fields()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.from_cwd_file"><code class="docutils literal notranslate"><span class="pre">Interface.from_cwd_file()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.from_yaml"><code class="docutils literal notranslate"><span class="pre">Interface.from_yaml()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.get"><code class="docutils literal notranslate"><span class="pre">Interface.get()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.get_cache_columns"><code class="docutils literal notranslate"><span class="pre">Interface.get_cache_columns()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.get_output_columns"><code class="docutils literal notranslate"><span class="pre">Interface.get_output_columns()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.interface_layers"><code class="docutils literal notranslate"><span class="pre">Interface.interface_layers()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.items"><code class="docutils literal notranslate"><span class="pre">Interface.items()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.keys"><code class="docutils literal notranslate"><span class="pre">Interface.keys()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/config.html#referia.config.interface.Interface.to_yaml"><code class="docutils literal notranslate"><span class="pre">Interface.to_yaml()</span></code></a></li>
@@ -1464,14 +1465,11 @@
 <span class="sd">        """</span>
         
         <span class="n">default_append</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"viewer"</span><span class="p">]</span>
-        <span class="n">default_ignore</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">]</span>
+        <span class="n">default_ignore</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">,</span> <span class="s2">"execute"</span><span class="p">]</span>
         <span class="n">inherit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">]</span>
 
-        <span class="k">if</span> <span class="s2">"append"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">:</span>
-            <span class="n">inherit</span><span class="p">[</span><span class="s2">"append"</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_append</span>
-
-        <span class="k">if</span> <span class="s2">"ignore"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">:</span>
-            <span class="n">inherit</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_ignore</span>
+        <span class="n">inherit</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"append"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">default_append</span><span class="p">))</span>
+        <span class="n">inherit</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">default_ignore</span><span class="p">))</span>
 
         <span class="k">for</span> <span class="n">ignore</span> <span class="ow">in</span> <span class="n">default_ignore</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">ignore</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">]:</span>
@@ -1485,8 +1483,14 @@
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="n">reuse</span> <span class="o">=</span> <span class="p">[</span><span class="n">reuse</span><span class="p">]</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">reuse</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"execute"</span><span class="p">:</span>
+                <span class="k">continue</span>
             <span class="k">while</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">]:</span>
                 <span class="n">inherit</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+
+        <span class="c1"># CIP-002D: ``execute`` is never inherited, even via ``reuse`` or ``append``.</span>
+        <span class="k">while</span> <span class="s2">"execute"</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">[</span><span class="s2">"append"</span><span class="p">]:</span>
+            <span class="n">inherit</span><span class="p">[</span><span class="s2">"append"</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="s2">"execute"</span><span class="p">)</span>
 
         <span class="c1"># Add links to parent assessment by placing in viewer, unless the</span>
         <span class="c1"># child owns chrome (`inherit.ignore` includes `viewer`; CIP-001C).</span>
@@ -1523,6 +1527,32 @@
 <span class="sd">        already merged and drop provenance). CIP-0018.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="n">collect_interface_layers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Interface.execute_fields">
+<a class="viewcode-back" href="../../../modules/config.html#referia.config.interface.Interface.execute_fields">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">execute_fields</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return this stage's own ``execute`` PopulateButton field names (CIP-002D).</span>
+
+<span class="sd">        Reads only ``self._data`` so ``execute`` is never inherited from an</span>
+<span class="sd">        ancestor interface. Returns ``[]`` when ``execute`` is omitted.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="s2">"execute"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"execute"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"'execute' must be a list of PopulateButton field names, "</span>
+                <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"'execute' entries must be non-empty strings, got </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">"</span>
+                <span class="p">)</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">out</span></div>
 </div>
 
 
