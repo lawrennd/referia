@@ -146,6 +146,7 @@ from referia.web.render import (
     _populate_target_filled,
     _populate_button_filled,
     _populate_filled_key,
+    _populate_filled_label,
     _checkbox_checked,
 )
 from referia.config.inherit_view import (
@@ -534,6 +535,7 @@ def _panel_response_context(
         listing_entries = _collect_listing_entries(
             reviewer, window["page_indices"], prefix
         )
+        listing_working = _working_index_list(reviewer)
         listing_html = render_inline_listing(
             listing_entries,
             review_specs,
@@ -547,7 +549,10 @@ def _panel_response_context(
             working_count=working_count,
             window=window,
             filled_counts=_populate_filled_counts(
-                reviewer, review_specs, _working_index_list(reviewer)
+                reviewer, review_specs, listing_working
+            ),
+            empty_counts=_populate_empty_counts(
+                reviewer, review_specs, listing_working
             ),
         )
         index_selector = ""
@@ -584,6 +589,9 @@ def _panel_response_context(
             review_specs,
             count=len(populate_working),
             filled_counts=_populate_filled_counts(
+                reviewer, review_specs, populate_working
+            ),
+            empty_counts=_populate_empty_counts(
                 reviewer, review_specs, populate_working
             ),
         ) + render_form(review_specs, row_data)
@@ -2568,6 +2576,49 @@ def _count_filled_target(
     return n
 
 
+def _count_empty_inputs(
+    reviewer, target: str, input_col: str, working: list, spec: dict | None = None
+) -> int:
+    """Working rows that are unfilled and have nothing in *input_col*.
+
+    These rows are passed over by ``skip_empty``, so they can never fill.
+    Reads partition Series like :func:`_count_filled_target`; returns 0 when
+    either column is not on a partition we can see.
+    """
+    if not target or not input_col or not working:
+        return 0
+    targets = _column_series(reviewer, target)
+    inputs = _column_series(reviewer, input_col)
+    if targets is None or inputs is None:
+        return 0
+    try:
+        target_vals = targets.reindex(working).tolist()
+        input_vals = inputs.reindex(working).tolist()
+    except Exception:
+        return 0
+    return sum(
+        1
+        for t_val, i_val in zip(target_vals, input_vals)
+        if not _value_is_filled(t_val, spec) and not _populate_input_nonempty(i_val)
+    )
+
+
+def _populate_empty_counts(reviewer, specs, working: list) -> dict[str, int]:
+    """``route_key → empty-input count`` for PopulateButtons with ``skip_empty``."""
+    counts: dict[str, int] = {}
+    for spec in iter_spec_leaves(specs):
+        if not isinstance(spec, dict) or spec.get("type") != "PopulateButton":
+            continue
+        key = _populate_button_route_key(spec)
+        input_col = _populate_skip_empty_field(spec)
+        if not key or not input_col:
+            continue
+        counts[key] = _count_empty_inputs(
+            reviewer, _populate_button_target(spec), input_col, working, spec
+        )
+    return counts
+
+
 def _populate_filled_counts(reviewer, specs, working: list) -> dict[str, int]:
     """``route_key → filled count`` for PopulateButtons in *specs*."""
     counts: dict[str, int] = {}
@@ -2762,6 +2813,11 @@ def _run_populate_all_and_respond(
     except Exception:
         working = list(reviewer.index_list())
     n_total = len(working)
+    n_empty = (
+        _count_empty_inputs(reviewer, target, skip_empty, working, btn_spec)
+        if skip_empty and not paused
+        else int(remembered.get("n_empty", 0) or 0)
+    )
     n_ok = 0
     n_fail = 0
     n_skipped = 0
@@ -2836,6 +2892,7 @@ def _run_populate_all_and_respond(
         "n_fail": n_fail,
         "n_skipped": n_skipped,
         "n_classified": n_classified,
+        "n_empty": n_empty,
         "n_total": n_total,
     }
     if not skip_filled:
@@ -2852,6 +2909,8 @@ def _run_populate_all_and_respond(
         n_fail=n_fail,
         n_skipped=n_skipped,
         n_classified=n_classified,
+        n_empty=n_empty,
+        filled_label=_populate_filled_label(btn_spec),
         paused=paused,
         chain=chain,
     )

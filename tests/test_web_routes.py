@@ -1651,6 +1651,53 @@ class TestPostPopulateAll:
         assert 'hx-swap-oob="true"' in response.text
         assert 'hx-trigger="load' not in response.text
 
+    def test_skip_empty_rows_leave_badge_denominator(self):
+        import pandas as pd
+        from types import SimpleNamespace
+
+        reviewer = self._listing_reviewer()
+        btn = {
+            "type": "PopulateButton",
+            "field": "_embed",
+            "args": {
+                "description": "Embed",
+                "target": "embedding",
+                "skip_empty": "extraction_phrases",
+                "filled_label": "embedded",
+                "batch": 10,
+                "compute": {"field": "embedding", "function": "llm_embed"},
+            },
+        }
+        reviewer.get_widget_specs.return_value = [btn]
+        reviewer.get_review_specs.return_value = [btn]
+        indices = ["done-a", "empty-a", "done-b", "empty-b", "empty-c"]
+        reviewer.working_indices.return_value = indices
+        frame = pd.DataFrame(
+            {
+                "embedding": [[0.1], None, [0.2], None, None],
+                "extraction_phrases": [["x"], [], ["y"], [], None],
+            },
+            index=indices,
+        )
+        reviewer._data = SimpleNamespace(_d={"cache": frame})
+        current = {"idx": None}
+
+        def _set_index(idx):
+            current["idx"] = idx
+
+        def _get_value(col):
+            return frame.at[current["idx"], col]
+
+        reviewer.set_index.side_effect = _set_index
+        reviewer.get_value.side_effect = _get_value
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_embed")
+        assert response.status_code == 200
+        reviewer.run_populate.assert_not_called()
+        assert "2/2 embedded · 3 empty" in response.text
+
     def test_skip_empty_all_empty_completes_without_loop(self):
         reviewer = self._listing_reviewer()
         btn = {
@@ -1937,6 +1984,68 @@ class TestPopulateAllHelpers:
         assert _populate_filled_counts(reviewer, [spec], ["a", "b", "c", "d"]) == {
             "_embed": 2
         }
+
+    def test_count_empty_inputs_when_target_is_skip_empty_column(self):
+        import pandas as pd
+        from types import SimpleNamespace
+
+        from referia.web.routes import _count_empty_inputs, _populate_empty_counts
+
+        frame = pd.DataFrame(
+            {
+                "extraction_phrases": [
+                    [{"phrase": "x", "embedding": [0.1]}],
+                    [],
+                    None,
+                    [{"phrase": "y"}],
+                ]
+            },
+            index=["a", "b", "c", "d"],
+        )
+        reviewer = SimpleNamespace(_data=SimpleNamespace(_d={"cache": frame}))
+        spec = {
+            "type": "PopulateButton",
+            "field": "_embed",
+            "args": {
+                "target": "extraction_phrases",
+                "skip_empty": "extraction_phrases",
+                "filled_key": "embedding",
+            },
+        }
+        working = ["a", "b", "c", "d"]
+        assert _count_empty_inputs(
+            reviewer, "extraction_phrases", "extraction_phrases", working, spec
+        ) == 2
+        assert _populate_empty_counts(
+            reviewer,
+            [
+                spec,
+                {"type": "PopulateButton", "field": "_plain", "args": {"target": "x"}},
+                {"type": "Checkbox", "field": "complete"},
+            ],
+            working,
+        ) == {"_embed": 2}
+
+    def test_count_empty_inputs_guards(self):
+        from types import SimpleNamespace
+
+        from referia.web.routes import _count_empty_inputs
+
+        class Broken:
+            def reindex(self, _):
+                raise ValueError("duplicate index")
+
+        class Frame:
+            columns = ["t", "i"]
+
+            def __getitem__(self, _):
+                return Broken()
+
+        assert _count_empty_inputs(object(), "", "i", ["a"]) == 0
+        assert _count_empty_inputs(object(), "t", "i", []) == 0
+        assert _count_empty_inputs(object(), "t", "i", ["a"]) == 0
+        reviewer = SimpleNamespace(_data=SimpleNamespace(_d={"cache": Frame()}))
+        assert _count_empty_inputs(reviewer, "t", "i", ["a"]) == 0
 
 
 # ---------------------------------------------------------------------------

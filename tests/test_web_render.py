@@ -2984,6 +2984,65 @@ class TestPopulateProgressChip:
         assert 'hx-swap-oob="true"' in html
         assert "Classify 1018/2013" in html
 
+    def test_oob_badge_excludes_empty_rows_and_uses_label(self):
+        from referia.web.render import render_populate_progress_chip
+
+        html = render_populate_progress_chip(
+            label="Embed",
+            field="_embed",
+            n_done=11240,
+            n_total=11240,
+            n_skipped=11240,
+            n_classified=7145,
+            n_empty=4095,
+            filled_label="embedded",
+        )
+        assert "7145/7145 embedded · 4095 empty" in html
+        assert "11240 classified" not in html
+
+
+class TestPopulateBadgeText:
+    def test_badge_text_and_label(self):
+        from referia.web.render import _populate_badge_text, _populate_filled_label
+
+        assert _populate_badge_text(3, 10) == "3/10 classified"
+        assert _populate_badge_text(3, 10, 4, "embedded") == "3/6 embedded · 4 empty"
+        assert _populate_filled_label(None) == "classified"
+        assert _populate_filled_label({"args": {"filled_label": " "}}) == "classified"
+        assert _populate_filled_label({"args": {"filled_label": "embedded"}}) == "embedded"
+
+    def test_chrome_and_listing_pass_empty_counts(self):
+        from referia.web.render import populate_all_chrome_html, render_inline_listing
+
+        specs = [
+            {
+                "type": "PopulateButton",
+                "field": "_embed",
+                "args": {
+                    "description": "Embed",
+                    "all": True,
+                    "target": "embedding",
+                    "skip_empty": "extraction_phrases",
+                    "filled_label": "embedded",
+                },
+            }
+        ]
+        chrome = populate_all_chrome_html(
+            specs,
+            count=11240,
+            filled_counts={"_embed": 7145},
+            empty_counts={"_embed": 4095},
+        )
+        assert "7145/7145 embedded · 4095 empty" in chrome
+        listing = render_inline_listing(
+            [{"index": "u1", "data": {"Name": "u1"}}],
+            specs,
+            working_count=11240,
+            filled_counts={"_embed": 7145},
+            empty_counts={"_embed": 4095},
+        )
+        assert "7145/7145 embedded · 4095 empty" in listing
+
 
 class TestPopulateHelpers:
     def test_target_filled_and_arg_flags(self):
