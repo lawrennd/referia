@@ -598,14 +598,14 @@ class Interface(lynguine.config.interface.Interface):
         """
         
         default_append = ["viewer"]
-        default_ignore = ["compute", "review"]
+        default_ignore = ["compute", "review", "execute"]
         inherit = self._data["inherit"]
 
         if "append" not in inherit:
-            inherit["append"] = default_append
+            inherit["append"] = list(default_append)
 
         if "ignore" not in inherit:
-            inherit["ignore"] = default_ignore
+            inherit["ignore"] = list(default_ignore)
 
         for ignore in default_ignore:
             if ignore not in inherit["ignore"]:
@@ -619,8 +619,16 @@ class Interface(lynguine.config.interface.Interface):
         if isinstance(reuse, str):
             reuse = [reuse]
         for key in reuse:
+            if key == "execute":
+                continue
             while key in inherit["ignore"]:
                 inherit["ignore"].remove(key)
+
+        # CIP-002D: ``execute`` is never inherited, even via ``reuse`` or ``append``.
+        if "execute" not in inherit["ignore"]:
+            inherit["ignore"].append("execute")
+        while "execute" in inherit["append"]:
+            inherit["append"].remove("execute")
 
         # Add links to parent assessment by placing in viewer, unless the
         # child owns chrome (`inherit.ignore` includes `viewer`; CIP-001C).
@@ -655,6 +663,29 @@ class Interface(lynguine.config.interface.Interface):
         already merged and drop provenance). CIP-0018.
         """
         return collect_interface_layers(self)
+
+    def execute_fields(self) -> list[str]:
+        """Return this stage's own ``execute`` PopulateButton field names (CIP-002D).
+
+        Reads only ``self._data`` so ``execute`` is never inherited from an
+        ancestor interface. Returns ``[]`` when ``execute`` is omitted.
+        """
+        if "execute" not in self._data:
+            return []
+        raw = self._data["execute"]
+        if not isinstance(raw, list):
+            raise ValueError(
+                f"'execute' must be a list of PopulateButton field names, "
+                f"got {type(raw).__name__}"
+            )
+        out: list[str] = []
+        for item in raw:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError(
+                    f"'execute' entries must be non-empty strings, got {item!r}"
+                )
+            out.append(item.strip())
+        return out
 
             
 def expand_load_review(details):

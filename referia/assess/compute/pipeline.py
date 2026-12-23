@@ -316,21 +316,72 @@ def compose_pipeline_manifest(
 def _assert_acyclic(ids: set[str], edges: Sequence[Mapping[str, str]]) -> None:
     adj: dict[str, list[str]] = {i: [] for i in ids}
     for e in edges:
-        adj[e["from"]].append(e["to"])
+        frm, to = e["from"], e["to"]
+        if frm in adj and to in ids:
+            adj[frm].append(to)
     state: dict[str, int] = {i: 0 for i in ids}  # 0=unseen 1=stack 2=done
+    stack: list[str] = []
 
     def visit(n: str) -> None:
         if state[n] == 1:
-            raise ValueError(f"pipeline has a cycle at {n!r}")
+            idx = stack.index(n) if n in stack else 0
+            cycle = " -> ".join([*stack[idx:], n])
+            raise ValueError(f"pipeline has a cycle: {cycle}")
         if state[n] == 2:
             return
         state[n] = 1
+        stack.append(n)
         for nxt in adj[n]:
             visit(nxt)
+        stack.pop()
         state[n] = 2
 
-    for n in ids:
+    for n in sorted(ids):
         visit(n)
+
+
+def _toposort_stages(
+    stage_ids: Sequence[str], edges: Sequence[Mapping[str, str]]
+) -> list[str]:
+    """Return *stage_ids* in deterministic topological order (parents first).
+
+    Ties among ready stages preserve their input order in *stage_ids*.
+    """
+    import heapq
+
+    pos: dict[str, int] = {}
+    unique_ids: list[str] = []
+    for sid in stage_ids:
+        if sid not in pos:
+            pos[sid] = len(unique_ids)
+            unique_ids.append(sid)
+
+    adj: dict[str, list[str]] = {sid: [] for sid in unique_ids}
+    in_degree: dict[str, int] = {sid: 0 for sid in unique_ids}
+    seen_pairs: set[tuple[str, str]] = set()
+    for e in edges:
+        frm, to = e["from"], e["to"]
+        if frm not in pos or to not in pos or frm == to:
+            continue
+        if (frm, to) in seen_pairs:
+            continue
+        seen_pairs.add((frm, to))
+        adj[frm].append(to)
+        in_degree[to] += 1
+
+    heap: list[tuple[int, str]] = [
+        (pos[sid], sid) for sid in unique_ids if in_degree[sid] == 0
+    ]
+    heapq.heapify(heap)
+    ordered: list[str] = []
+    while heap:
+        _, u = heapq.heappop(heap)
+        ordered.append(u)
+        for v in adj[u]:
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                heapq.heappush(heap, (pos[v], v))
+    return ordered
 
 
 def expand_stage_selection(
@@ -594,42 +645,130 @@ def _iter_role_stores(
     return out
 
 
+def _iter_inherit_specs(meta: Mapping[str, Any]):
+    """Yield ``inherit`` mapping entries declared on *meta*."""
+    raw = meta.get("inherit")
+    if isinstance(raw, Mapping):
+        yield raw
+    elif isinstance(raw, Sequence) and not isinstance(raw, (str, bytes)):
+        for item in raw:
+            if isinstance(item, Mapping):
+                yield item
+
+
+def _resolve_inherit_parent_id(
+    stage: Mapping[str, Any],
+    inh_spec: Mapping[str, Any],
+    *,
+    stage_id_set: set[str],
+    path_to_id: Mapping[Path, str],
+    root_path: Path | None,
+) -> str | None:
+    """Resolve an ``inherit`` mapping on *stage* to a stage id in *stage_id_set*."""
+    import os
+
+    raw_dir = os.path.expandvars(str(inh_spec.get("directory") or ".")).strip()
+    raw_file = inh_spec.get("filename")
+    file_str = (
+        os.path.expandvars(str(raw_file)).strip()
+        if raw_file is not None and str(raw_file).strip()
+        else None
+    )
+
+    stage_path = stage.get("path")
+    base_dir: Path | None = None
+    if stage_path:
+        base_dir = Path(str(stage_path)).parent
+    elif root_path is not None:
+        base_dir = root_path
+
+    if base_dir is not None:
+        try:
+            inh_dir = (base_dir / (raw_dir or ".")).resolve()
+            if file_str:
+                cand = (inh_dir / file_str).resolve()
+                if cand in path_to_id:
+                    return path_to_id[cand]
+                if cand.with_suffix(".md") in path_to_id:
+                    return path_to_id[cand.with_suffix(".md")]
+            elif inh_dir in path_to_id:
+                return path_to_id[inh_dir]
+        except OSError:
+            pass
+
+    if file_str and Path(file_str).name not in ("_referia.yml", "_referia.md"):
+        stem = Path(file_str).stem
+        if raw_dir in ("", ".", "./") and stem in stage_id_set:
+            return stem
+        rel_id = (Path(raw_dir) / stem).as_posix().lstrip("./")
+        if rel_id in stage_id_set:
+            return rel_id
+        if stem in stage_id_set:
+            return stem
+    elif raw_dir not in ("", ".", "./"):
+        norm_rel = Path(raw_dir).as_posix().lstrip("./")
+        if norm_rel in stage_id_set:
+            return norm_rel
+        dir_name = Path(raw_dir).name
+        if dir_name in stage_id_set:
+            return dir_name
+
+    return None
+
+
 def discover_pipeline_edges(
     root: str | Path | None = None,
     *,
     stages: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Infer producer→consumer edges from declared interface stores (CIP-0024).
+    """Infer stage ordering and edges from declared stores and ``inherit`` links.
 
-    *stages* is a sequence of mappings with ``id`` and ``meta`` (frontmatter
-    dict). When *stages* is omitted, load referia markdown under *root*
-    (``layout: referia``) via ``python-frontmatter`` when available.
+    *stages* is a sequence of mappings with ``id``, ``meta`` (frontmatter
+    dict), and optional ``path``. When *stages* is omitted, load referia
+    markdown under *root* (``layout: referia``) via ``python-frontmatter``
+    when available.
 
-    Returns ``{"stages": [...], "edges": [...], "orphans": [...]}`` where
-    edges are ``{"from", "to", "via", "write_role", "read_role"}`` and
-    orphans are reads with no declared writer (external seeds).
+    Returns ``{"stages": [...], "edges": [...], "orphans": [...], "producers": {...}}``
+    where ``stages`` is topologically sorted (parents before children),
+    edges are ``{"from", "to", "via", "write_role", "read_role"}`` (with
+    ``via == "inherit"`` for inheritance links), and ``orphans`` are reads
+    with no declared writer (external seeds). Raises ``ValueError`` on cycles.
     """
     from collections import defaultdict
 
+    root_path = Path(root).resolve() if root is not None else None
     if stages is None:
-        if root is None:
+        if root_path is None:
             raise ValueError("root or stages is required")
-        stages = _load_referia_stage_metas(Path(root))
+        stages = _load_referia_stage_metas(root_path)
 
     producers: dict[str, list[tuple[str, str]]] = defaultdict(list)
     consumers: dict[str, list[tuple[str, str]]] = defaultdict(list)
     stage_ids: list[str] = []
+    valid_stages: list[tuple[str, Mapping[str, Any], Mapping[str, Any]]] = []
+    path_to_id: dict[Path, str] = {}
     for stage in stages:
         sid = str(stage.get("id") or "")
         meta = stage.get("meta") or {}
         if not sid or not isinstance(meta, Mapping):
             continue
         stage_ids.append(sid)
+        valid_stages.append((sid, stage, meta))
+        raw_path = stage.get("path")
+        if raw_path:
+            try:
+                resolved = Path(str(raw_path)).resolve()
+                path_to_id[resolved] = sid
+                if resolved.name in ("_referia.yml", "_referia.md"):
+                    path_to_id.setdefault(resolved.parent, sid)
+            except OSError:
+                pass
         for role, key in _iter_role_stores(meta, WRITE_STORE_ROLES):
             producers[key].append((sid, role))
         for role, key in _iter_role_stores(meta, READ_STORE_ROLES):
             consumers[key].append((sid, role))
 
+    stage_id_set = set(stage_ids)
     edges: list[dict[str, str]] = []
     orphans: list[dict[str, str]] = []
     for store, cons in sorted(consumers.items()):
@@ -652,8 +791,36 @@ def discover_pipeline_edges(
                         "read_role": read_role,
                     }
                 )
+
+    seen_inherit: set[tuple[str, str]] = set()
+    for sid, stage, meta in valid_stages:
+        for inh_spec in _iter_inherit_specs(meta):
+            parent_id = _resolve_inherit_parent_id(
+                stage,
+                inh_spec,
+                stage_id_set=stage_id_set,
+                path_to_id=path_to_id,
+                root_path=root_path,
+            )
+            if parent_id is None or parent_id not in stage_id_set:
+                continue
+            if (parent_id, sid) in seen_inherit:
+                continue
+            seen_inherit.add((parent_id, sid))
+            edges.append(
+                {
+                    "from": parent_id,
+                    "to": sid,
+                    "via": "inherit",
+                    "write_role": "inherit",
+                    "read_role": "inherit",
+                }
+            )
+
+    _assert_acyclic(stage_id_set, edges)
+    ordered_stages = _toposort_stages(stage_ids, edges)
     return {
-        "stages": stage_ids,
+        "stages": ordered_stages,
         "edges": edges,
         "orphans": orphans,
         "producers": {k: [p for p, _ in v] for k, v in producers.items()},

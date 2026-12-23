@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002D"
 last_updated: "2026-12-23"
-status: "Accepted"
+status: "In Progress"
 compressed: false
 related_requirements: ["0010", "0018"]
 related_cips: ["001D", "0023", "0024", "002A", "002B", "002E", "002F"]
@@ -25,7 +25,7 @@ title: "referia run: execute a chained pipeline end to end"
 
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved, ready to start work (2026-12-23)
-- [ ] In Progress - Actively being implemented
+- [x] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
@@ -188,9 +188,9 @@ Studies without `execute` behave as they do now. Discovery will return more edge
 
 ## Implementation Status
 
-- [ ] Inherit edges in discovery
+- [x] Inherit edges in discovery
 - [ ] Shared batch loop
-- [ ] `execute` key and checks
+- [x] `execute` key and checks
 - [ ] Lock, run marker and Save guard
 - [ ] `referia run`
 - [ ] `RunButton`

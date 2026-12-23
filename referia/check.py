@@ -97,6 +97,150 @@ def _categorize_error(error_msg: str) -> tuple[str, str | None]:
     return "unknown", None
 
 
+def _collect_populate_button_fields_from_entries(entries: Any, out: set[str]) -> None:
+    """Recursively collect ``PopulateButton`` ``field`` names from review specs."""
+    if isinstance(entries, dict):
+        if entries.get("type") == "PopulateButton":
+            field = entries.get("field")
+            if isinstance(field, str) and field.strip():
+                out.add(field.strip())
+        for child_key in ("entries", "children", "body"):
+            if child_key in entries:
+                _collect_populate_button_fields_from_entries(
+                    entries[child_key], out
+                )
+    elif isinstance(entries, list):
+        for item in entries:
+            _collect_populate_button_fields_from_entries(item, out)
+
+
+def _stage_populate_button_fields(
+    data: dict[str, Any], yml_path: Path
+) -> set[str]:
+    """Return all ``PopulateButton`` field names declared in *data*'s ``review``.
+
+    Expands templates and review clusters via ``Interface`` (without loading
+    inherited parents or data stores), falling back to walking raw ``review``
+    entries if template/cluster expansion fails on partial configs.
+    """
+    import copy
+
+    found: set[str] = set()
+    _collect_populate_button_fields_from_entries(data.get("review"), found)
+    if "review" not in data:
+        return found
+    try:
+        from referia.config.interface import Interface
+
+        isolated = copy.deepcopy(data)
+        isolated.pop("inherit", None)
+        iface = Interface(
+            data=isolated,
+            directory=str(yml_path.parent),
+            user_file=yml_path.name,
+            unbounded_paths=True,
+        )
+        expanded_review = iface._data.get("review")
+        _collect_populate_button_fields_from_entries(expanded_review, found)
+    except Exception:
+        pass
+    return found
+
+
+def _find_top_level_key_context(
+    content: str, key: str
+) -> tuple[int | None, list[str]]:
+    """Locate ``^key:`` in *content* and return ``(1_indexed_line, context_lines)``."""
+    import re
+
+    lines = content.splitlines()
+    pattern = re.compile(rf"^{re.escape(key)}\s*:")
+    line_idx: int | None = None
+    for idx, text in enumerate(lines):
+        if pattern.match(text):
+            line_idx = idx
+            break
+    if line_idx is None:
+        return None, []
+    start = max(0, line_idx - 3)
+    end = min(len(lines), line_idx + 4)
+    context = [
+        f"{'→' if i == line_idx else ' '} {i + 1:4d} | {lines[i]}"
+        for i in range(start, end)
+    ]
+    return line_idx + 1, context
+
+
+def _validate_execute_declaration(
+    data: dict[str, Any],
+    yml_path: Path,
+    content: str,
+    base: dict[str, Any],
+) -> None:
+    """Validate ``execute:`` list against this stage's ``PopulateButton`` fields (CIP-002D)."""
+    if "execute" not in data:
+        return
+    raw_execute = data["execute"]
+    line_no, context = _find_top_level_key_context(content, "execute")
+
+    if not isinstance(raw_execute, list):
+        base["ok"] = False
+        base["line"] = line_no
+        base["context"] = context
+        base["category"] = "invalid_execute"
+        base["error"] = (
+            f"'execute' must be a list of PopulateButton field names, "
+            f"got {type(raw_execute).__name__}"
+        )
+        base["suggested_fix"] = (
+            "Write `execute:` as a YAML list of PopulateButton field names, "
+            "for example `execute: [_embed]`."
+        )
+        return
+
+    cleaned: list[str] = []
+    for item in raw_execute:
+        if not isinstance(item, str) or not item.strip():
+            base["ok"] = False
+            base["line"] = line_no
+            base["context"] = context
+            base["category"] = "invalid_execute"
+            base["error"] = (
+                f"'execute' entries must be non-empty strings, got {item!r}"
+            )
+            base["suggested_fix"] = (
+                "Ensure every entry under `execute:` is a non-empty string "
+                "naming a `PopulateButton` `field`."
+            )
+            return
+        cleaned.append(item.strip())
+
+    if not cleaned:
+        return
+
+    button_fields = _stage_populate_button_fields(data, yml_path)
+    missing = [name for name in cleaned if name not in button_fields]
+    if missing:
+        available = sorted(button_fields)
+        avail_hint = (
+            f" Available PopulateButton fields: {', '.join(available)}."
+            if available
+            else " This stage declares no PopulateButton widgets in `review:`."
+        )
+        base["ok"] = False
+        base["line"] = line_no
+        base["context"] = context
+        base["category"] = "unknown_execute_button"
+        base["error"] = (
+            "execute references unknown PopulateButton field(s): "
+            + ", ".join(missing)
+        )
+        base["suggested_fix"] = (
+            "Match each `execute:` entry to a `type: PopulateButton` `field:` "
+            "in this stage's `review:` section." + avail_hint
+        )
+
+
 # ---------------------------------------------------------------------------
 # Single-file checker
 # ---------------------------------------------------------------------------
@@ -172,6 +316,8 @@ def _check_one(
                     )
                 elif mode == "warn":
                     base["warnings"].append(msg)
+            if base["ok"]:
+                _validate_execute_declaration(data, yml_path, content, base)
         else:
             base["dialect"] = {
                 "version_declared": None,

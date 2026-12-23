@@ -2,7 +2,7 @@
 id: "2026-12-23_cip002d-execute-key-and-check"
 title: "Stage execute key: exclude from inheritance and validate in referia check"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -25,10 +25,10 @@ stage's `review` specs (or non-list / non-string `execute` declarations).
 
 ## Acceptance Criteria
 
-- [ ] `referia/config/interface.py::_process_parent` never copies `execute` from parent to child (alongside `viewer` / default-ignored keys; reject or strip `execute` from `reuse` / `append`).
-- [ ] Helper on `WebReviewer` / `Interface` returns the ordered `execute` field list (empty list when absent) and resolves each name to its `PopulateButton` spec.
-- [ ] `referia check` reports unknown `execute` button names and malformed `execute` values with clear diagnostics and non-zero exit code.
-- [ ] Unit tests cover inheritance exclusion, nested `Section` / template-expanded `PopulateButton` lookup, and `referia check` pass/fail cases.
+- [x] `referia/config/interface.py::_process_parent` never copies `execute` from parent to child (alongside `viewer` / default-ignored keys; reject or strip `execute` from `reuse` / `append`).
+- [x] Helper on `WebReviewer` / `Interface` returns the ordered `execute` field list (empty list when absent) and resolves each name to its `PopulateButton` spec.
+- [x] `referia check` reports unknown `execute` button names and malformed `execute` values with clear diagnostics and non-zero exit code.
+- [x] Unit tests cover inheritance exclusion, nested `Section` / template-expanded `PopulateButton` lookup, and `referia check` pass/fail cases.
 
 ## Implementation Notes
 
@@ -45,3 +45,5 @@ walk flattened review specs rather than only top-level `review` entries.
 ### 2026-12-23
 
 Task created with Ready status after CIP-002D was accepted.
+
+Completed: added `execute` to non-inheritable interface keys, added `Interface.execute_fields()` and `WebReviewer.resolve_execute_specs()`, and taught `referia check` to validate `execute` entries against stage `PopulateButton` specs.
