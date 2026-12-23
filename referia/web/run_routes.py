@@ -155,10 +155,11 @@ def _plan_html(plan: RunPlan, name: str) -> str:
         )
     warn_html = "".join(f'<p class="run-warning">{_esc(w)}</p>' for w in warnings)
     n_stages = len(plan.run_stages)
+    start_route = _esc(_route(name, "start"))
     return (
         f'<div class="run-plan-panel">{body}{warn_html}'
         f'<button type="button" class="widget-button run-confirm" '
-        f'hx-post="{_route(name, "start")}" hx-target="closest .run-panel" '
+        f'hx-post="{start_route}" hx-target="closest .run-panel" '
         f'hx-swap="innerHTML" hx-disabled-elt="this">Run {n_stages} stage(s)</button> '
         f'<button type="button" class="widget-button run-cancel" '
         f'onclick="this.closest(\'.run-panel\').innerHTML=\'\'">Cancel</button>'
