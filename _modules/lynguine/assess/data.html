@@ -206,6 +206,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.mutable"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.mutable</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.notna"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.notna()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.pivot_table"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.pivot_table()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.save_cache_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_cache_flows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.save_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_flows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_selector"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_selector()</span></code></a></li>
@@ -853,6 +854,7 @@
              
   <h1>Source code for lynguine.assess.data</h1><div class="highlight"><pre>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -1085,7 +1087,7 @@
         
         <span class="bp">self</span><span class="o">.</span><span class="n">at</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_AtAccessor</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">iloc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_IlocAccessor</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">loc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_locAccessor</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">loc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_LocAccessor</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_mapping_cache</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"lynguine.assess.data.DataObject initialiser called."</span><span class="p">)</span>
 
@@ -1183,13 +1185,31 @@
         <span class="n">column</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">column</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="n">column</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+                <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">column</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span>
+            <span class="p">)</span>
         <span class="n">typ</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_col_source</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span> <span class="ow">or</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">:</span>
             <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s1">'No column "</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s1">" available in store type "</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="s1">" for get_column_values.'</span>
             <span class="p">)</span>
             <span class="k">return</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">][</span><span class="n">column</span><span class="p">]</span>
+        <span class="n">store</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">store</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s1">'No column "</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s1">" available in singleton store type "</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="s1">" for get_column_values.'</span>
+                <span class="p">)</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">val</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">column</span><span class="p">]</span>
+            <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">([</span><span class="n">val</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">column</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">store</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'No column "</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s1">" available in store type "</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="s1">" for get_column_values.'</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">store</span><span class="p">[</span><span class="n">column</span><span class="p">]</span>
         
     <span class="k">def</span><span class="w"> </span><span class="nf">get_index</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -1436,6 +1456,14 @@
                 <span class="k">return</span> <span class="kc">True</span>
         <span class="k">return</span> <span class="kc">False</span>
         
+    <span class="k">def</span><span class="w"> </span><span class="nf">_is_singleton_store</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">typ</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if ``typ`` is backed by a rowless/singleton ``pd.Series``."""</span>
+        <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">],</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_col_source</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">column</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the source of a column.</span>
@@ -1443,7 +1471,7 @@
 <span class="sd">        :param column: The column to check.</span>
 <span class="sd">        """</span>
         <span class="k">for</span> <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
                     <span class="k">return</span> <span class="n">typ</span>
             <span class="k">elif</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
@@ -1615,14 +1643,27 @@
         <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span>
         
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">isseries</span><span class="p">(</span><span class="n">col</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
-            <span class="c1"># Keep the sub-DataFrame in sync with the main DataFrame.</span>
-            <span class="c1"># `self.at` writes to pandas' internal blocks but not to</span>
-            <span class="c1"># `self._d[typ]` (a separate object created by _distribute_data).</span>
-            <span class="c1"># Without this, save_flows reads stale values from self._d.</span>
             <span class="n">typ</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_col_source</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">],</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+            <span class="k">if</span> <span class="n">typ</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">],</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">ismutable</span><span class="p">(</span><span class="n">col</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Column </span><span class="se">\"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is immutable and cannot be modified."</span>
+                    <span class="p">)</span>
+                <span class="n">updated</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
+                <span class="n">updated</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> <span class="o">=</span> <span class="n">updated</span>
+                <span class="k">if</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_column_name_map</span> <span class="ow">and</span> <span class="n">is_valid_var</span><span class="p">(</span><span class="n">col</span><span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">update_name_column_map</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">col</span><span class="p">,</span> <span class="n">column</span><span class="o">=</span><span class="n">col</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                <span class="k">if</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_column_name_map</span> <span class="ow">and</span> <span class="n">is_valid_var</span><span class="p">(</span><span class="n">col</span><span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">update_name_column_map</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">col</span><span class="p">,</span> <span class="n">column</span><span class="o">=</span><span class="n">col</span><span class="p">)</span>
+                <span class="c1"># Keep the sub-DataFrame in sync with the main DataFrame.</span>
+                <span class="c1"># `self.at` writes to pandas' internal blocks but not to</span>
+                <span class="c1"># `self._d[typ]` (a separate object created by _distribute_data).</span>
+                <span class="c1"># Without this, save_flows reads stale values from self._d.</span>
+                <span class="k">if</span> <span class="n">typ</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">],</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_selector</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"A set_value() attempted when selector not set for a series column."</span><span class="p">)</span>
@@ -1693,9 +1734,12 @@
 
         <span class="n">df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span>
 
-        <span class="c1"># Don't allow adding a row if the type is parameters</span>
-        <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
-            <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Cannot add row to parameters type. Use set_value() to modify parameters."</span>
+        <span class="c1"># Don't allow adding a row if the type is a singleton/parameters store</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+                <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Cannot add row to parameters type. Use set_value() to modify parameters."</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Cannot add row to singleton store type. Use set_value() to modify."</span>
             <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
 
@@ -2087,16 +2131,18 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_dataframe_for_output_write</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">df</span><span class="p">,</span> <span class="n">details</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Build a write frame with a named index column (never pandas ``0``)."""</span>
         <span class="n">index_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_index_column_name</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">details</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-            <span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">index_name</span>
-        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span>
-            <span class="p">[</span>
-                <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">index_name</span><span class="p">),</span>
-                <span class="n">df</span><span class="p">,</span>
-            <span class="p">],</span>
-            <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">index_name</span>
+        <span class="k">if</span> <span class="n">index_name</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="n">index_name</span><span class="p">])</span>
+        <span class="n">idx_series</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+            <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">index</span><span class="p">),</span>
+            <span class="n">index</span><span class="o">=</span><span class="n">out</span><span class="o">.</span><span class="n">index</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span> <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">empty</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">index_name</span><span class="p">,</span> <span class="n">idx_series</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">to_flow</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">interface</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -2243,6 +2289,7 @@
             <span class="n">project_root</span><span class="o">=</span><span class="n">project_root</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">cdf</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">({},</span> <span class="n">compute</span><span class="o">=</span><span class="n">compute</span><span class="p">,</span> <span class="n">interface</span><span class="o">=</span><span class="n">interface</span><span class="p">)</span>
+        <span class="n">persisted_explode_frames</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="n">found_data</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="c1"># Parameters load after input in key_order; pre-read them so Access</span>
@@ -2325,7 +2372,59 @@
                     <span class="n">_materialise_remote</span><span class="p">(</span><span class="n">read_item</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]:</span> <span class="c1"># allow creation of non-inputs if they don't exist</span>
                     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-                        <span class="k">if</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">data_exists</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
+                        <span class="k">if</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">item</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+                            <span class="n">idx_spec</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">)</span>
+                            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">idx_spec</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">idx_spec</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                                    <span class="sa">f</span><span class="s2">"Singleton store '</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">' declaring 'select' must also "</span>
+                                    <span class="s2">"declare an explicit non-empty string 'index' column name."</span>
+                                <span class="p">)</span>
+                        <span class="n">is_child_grain_explode</span> <span class="o">=</span> <span class="p">(</span>
+                            <span class="n">key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]</span>
+                            <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"explode"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
+                            <span class="ow">and</span> <span class="ow">not</span> <span class="n">cdf</span><span class="o">.</span><span class="n">empty</span>
+                        <span class="p">)</span>
+                        <span class="k">if</span> <span class="n">is_child_grain_explode</span><span class="p">:</span>
+                            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                                <span class="sa">f</span><span class="s2">"Skipping read of child-grain explode store '</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">' "</span>
+                                <span class="sa">f</span><span class="s2">"into parent-grain frame (parent index '</span><span class="si">{</span><span class="n">cdf</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">'); "</span>
+                                <span class="s2">"snapshotting persisted output-only columns if store exists."</span>
+                            <span class="p">)</span>
+                            <span class="k">if</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">data_exists</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
+                                <span class="n">clean_explode_item</span> <span class="o">=</span> <span class="p">{</span>
+                                    <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
+                                    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                                    <span class="k">if</span> <span class="n">k</span>
+                                    <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
+                                        <span class="s2">"explode"</span><span class="p">,</span>
+                                        <span class="s2">"pack"</span><span class="p">,</span>
+                                        <span class="s2">"also_materialize"</span><span class="p">,</span>
+                                        <span class="s2">"omit_nested_keys"</span><span class="p">,</span>
+                                        <span class="s2">"columns"</span><span class="p">,</span>
+                                        <span class="s2">"select_columns"</span><span class="p">,</span>
+                                    <span class="p">)</span>
+                                <span class="p">}</span>
+                                <span class="n">exp_idx</span> <span class="o">=</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_store_index_name</span><span class="p">(</span>
+                                    <span class="n">item</span>
+                                <span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="p">[</span><span class="s2">"explode"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">)</span>
+                                <span class="k">if</span> <span class="n">exp_idx</span> <span class="ow">and</span> <span class="s2">"index"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">clean_explode_item</span><span class="p">:</span>
+                                    <span class="n">clean_explode_item</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">exp_idx</span>
+                                <span class="n">persisted_df</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_data</span><span class="p">(</span><span class="n">clean_explode_item</span><span class="p">)</span>
+                                <span class="k">if</span> <span class="p">(</span>
+                                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">persisted_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span>
+                                    <span class="ow">and</span> <span class="ow">not</span> <span class="n">persisted_df</span><span class="o">.</span><span class="n">empty</span>
+                                <span class="p">):</span>
+                                    <span class="k">if</span> <span class="n">exp_idx</span> <span class="ow">and</span> <span class="n">exp_idx</span> <span class="ow">in</span> <span class="n">persisted_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                                        <span class="n">persisted_df</span> <span class="o">=</span> <span class="n">persisted_df</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span>
+                                            <span class="n">exp_idx</span><span class="p">,</span> <span class="n">drop</span><span class="o">=</span><span class="kc">True</span>
+                                        <span class="p">)</span>
+                                    <span class="k">if</span> <span class="ow">not</span> <span class="n">persisted_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">is_unique</span><span class="p">:</span>
+                                        <span class="n">persisted_df</span> <span class="o">=</span> <span class="n">persisted_df</span><span class="p">[</span>
+                                            <span class="o">~</span><span class="n">persisted_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">duplicated</span><span class="p">(</span><span class="n">keep</span><span class="o">=</span><span class="s2">"first"</span><span class="p">)</span>
+                                        <span class="p">]</span>
+                                    <span class="n">persisted_explode_frames</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">persisted_df</span>
+                            <span class="n">newdf</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="n">cdf</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[])</span>
+                        <span class="k">elif</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">data_exists</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
                             <span class="n">newdf</span> <span class="o">=</span> <span class="n">cdf</span><span class="o">.</span><span class="n">_finalize_df</span><span class="p">(</span><span class="o">*</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_data</span><span class="p">(</span><span class="n">item</span><span class="p">))</span>
                         <span class="k">else</span><span class="p">:</span>
                             <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Data for type '</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">' not found, creating new.."</span><span class="p">)</span>
@@ -2336,43 +2435,132 @@
                                     <span class="n">columns</span> <span class="o">=</span> <span class="n">interface</span><span class="o">.</span><span class="n">get_cache_columns</span><span class="p">()</span>
                                 <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]:</span>
                                     <span class="n">columns</span> <span class="o">=</span> <span class="n">interface</span><span class="o">.</span><span class="n">get_output_columns</span><span class="p">()</span>
+                                <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+                                    <span class="n">columns</span> <span class="o">=</span> <span class="p">[]</span>
                                 <span class="k">else</span><span class="p">:</span>
                                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                                         <span class="sa">f</span><span class="s2">"Unrecognised key type </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2">. Valid data types are </span><span class="se">\"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="n">valid_data_types</span><span class="p">())</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span>
                                     <span class="p">)</span>
-                            <span class="n">newdf</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="n">cdf</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">)</span>
-                            <span class="c1"># Creating from cdf.index can leave index.name None</span>
-                            <span class="c1"># (e.g. empty RangeIndex); name it from the flow</span>
-                            <span class="c1"># config so save_flows does not write column "0".</span>
-                            <span class="k">if</span> <span class="n">newdf</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"index"</span> <span class="ow">in</span> <span class="n">item</span><span class="p">:</span>
-                                <span class="n">idx</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span>
-                                <span class="n">newdf</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="p">(</span>
-                                    <span class="n">idx</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">idx</span>
+                            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">item</span><span class="p">:</span>
+                                <span class="n">newdf</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+                                    <span class="p">{</span><span class="n">col</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">},</span>
+                                    <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">,</span>
+                                    <span class="n">name</span><span class="o">=</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"select"</span><span class="p">,</span> <span class="n">key</span><span class="p">),</span>
                                 <span class="p">)</span>
+                            <span class="k">else</span><span class="p">:</span>
+                                <span class="n">newdf</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="n">cdf</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">)</span>
+                                <span class="c1"># Creating from cdf.index can leave index.name None</span>
+                                <span class="c1"># (e.g. empty RangeIndex); name it from the flow</span>
+                                <span class="c1"># config so save_flows does not write column "0".</span>
+                                <span class="k">if</span> <span class="n">newdf</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"index"</span> <span class="ow">in</span> <span class="n">item</span><span class="p">:</span>
+                                    <span class="n">idx</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span>
+                                    <span class="n">newdf</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="p">(</span>
+                                        <span class="n">idx</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">idx</span>
+                                    <span class="p">)</span>
                             
                     <span class="k">else</span><span class="p">:</span>
                         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                             <span class="sa">f</span><span class="s2">"Item data descriptions must be in the form of a dictionary unless they are of type </span><span class="se">\"</span><span class="s2">input</span><span class="se">\"</span><span class="s2">, when a list is valid and implies an </span><span class="se">\"</span><span class="s2">hstack</span><span class="se">\"</span><span class="s2"> type is needed. The type of item you have provided for the key </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is </span><span class="se">\"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">item</span><span class="p">)</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span>
                         <span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="n">newdf</span> <span class="o">=</span> <span class="n">cdf</span><span class="o">.</span><span class="n">_finalize_df</span><span class="p">(</span>
-                        <span class="o">*</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_data</span><span class="p">(</span><span class="n">read_item</span><span class="p">),</span> <span class="n">strict_columns</span><span class="o">=</span><span class="kc">False</span>
-                    <span class="p">)</span>
+                    <span class="k">if</span> <span class="p">(</span>
+                        <span class="n">key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]</span>
+                        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">read_item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+                        <span class="ow">and</span> <span class="n">read_item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"hstack"</span>
+                        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">read_item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"specifications"</span><span class="p">),</span> <span class="nb">list</span><span class="p">)</span>
+                        <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+                            <span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">s</span>
+                            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">read_item</span><span class="p">[</span><span class="s2">"specifications"</span><span class="p">]</span>
+                        <span class="p">)</span>
+                    <span class="p">):</span>
+                        <span class="n">merged_vals</span> <span class="o">=</span> <span class="p">{}</span>
+                        <span class="k">for</span> <span class="n">sub_spec</span> <span class="ow">in</span> <span class="n">read_item</span><span class="p">[</span><span class="s2">"specifications"</span><span class="p">]:</span>
+                            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sub_spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                                <span class="k">continue</span>
+                            <span class="n">sub_copy</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sub_spec</span><span class="p">)</span>
+                            <span class="k">if</span> <span class="p">(</span>
+                                <span class="s2">"base_directory"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sub_copy</span>
+                                <span class="ow">and</span> <span class="s2">"base_directory"</span> <span class="ow">in</span> <span class="n">read_item</span>
+                            <span class="p">):</span>
+                                <span class="n">sub_copy</span><span class="p">[</span><span class="s2">"base_directory"</span><span class="p">]</span> <span class="o">=</span> <span class="n">read_item</span><span class="p">[</span><span class="s2">"base_directory"</span><span class="p">]</span>
+                            <span class="n">_stamp_path_roots</span><span class="p">(</span><span class="n">sub_copy</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span>
+                            <span class="n">sub_df</span> <span class="o">=</span> <span class="n">cdf</span><span class="o">.</span><span class="n">_finalize_df</span><span class="p">(</span>
+                                <span class="o">*</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_data</span><span class="p">(</span><span class="n">sub_copy</span><span class="p">),</span> <span class="n">strict_columns</span><span class="o">=</span><span class="kc">False</span>
+                            <span class="p">)</span>
+                            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sub_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+                                <span class="k">if</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">sub_copy</span> <span class="ow">and</span> <span class="n">sub_copy</span><span class="p">[</span><span class="s2">"select"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">sub_df</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
+                                    <span class="n">sel_row</span> <span class="o">=</span> <span class="n">sub_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">sub_copy</span><span class="p">[</span><span class="s2">"select"</span><span class="p">]]</span>
+                                    <span class="n">sub_ds</span> <span class="o">=</span> <span class="p">(</span>
+                                        <span class="n">sel_row</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                                        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sel_row</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span>
+                                        <span class="k">else</span> <span class="n">sel_row</span>
+                                    <span class="p">)</span>
+                                <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">sub_df</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                                    <span class="n">sub_ds</span> <span class="o">=</span> <span class="n">sub_df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+                                <span class="k">else</span><span class="p">:</span>
+                                    <span class="k">continue</span>
+                            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sub_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+                                <span class="n">sub_ds</span> <span class="o">=</span> <span class="n">sub_df</span>
+                            <span class="k">else</span><span class="p">:</span>
+                                <span class="k">continue</span>
+                            <span class="k">for</span> <span class="n">col_name</span><span class="p">,</span> <span class="n">col_val</span> <span class="ow">in</span> <span class="n">sub_ds</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                                <span class="k">if</span> <span class="n">col_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">merged_vals</span><span class="p">:</span>
+                                    <span class="n">merged_vals</span><span class="p">[</span><span class="n">col_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">col_val</span>
+                        <span class="k">if</span> <span class="s2">"mapping"</span> <span class="ow">in</span> <span class="n">read_item</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">read_item</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+                            <span class="k">for</span> <span class="n">mname</span><span class="p">,</span> <span class="n">mcol</span> <span class="ow">in</span> <span class="n">read_item</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                                <span class="n">cdf</span><span class="o">.</span><span class="n">update_name_column_map</span><span class="p">(</span><span class="n">column</span><span class="o">=</span><span class="n">mcol</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">mname</span><span class="p">)</span>
+                        <span class="n">newdf</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">merged_vals</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">newdf</span> <span class="o">=</span> <span class="n">cdf</span><span class="o">.</span><span class="n">_finalize_df</span><span class="p">(</span>
+                            <span class="o">*</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_data</span><span class="p">(</span><span class="n">read_item</span><span class="p">),</span> <span class="n">strict_columns</span><span class="o">=</span><span class="kc">False</span>
+                        <span class="p">)</span>
 
-                <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
-                    <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Adding parameter type with key </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-                    <span class="c1"># If select is listed choose only the row of the data frame.</span>
-                    <span class="k">if</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">item</span><span class="p">:</span>
-                        <span class="c1"># Select the data from the dataframe.</span>
-                        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Selecting item with index </span><span class="se">\"</span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">'select'</span><span class="p">]</span><span class="si">}</span><span class="se">\"</span><span class="s2"> for the parameter type </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-                        <span class="n">newds</span> <span class="o">=</span> <span class="n">newdf</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="s2">"select"</span><span class="p">]]</span>
-                        <span class="n">newdf</span> <span class="o">=</span> <span class="n">newds</span>
-                    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">newdf</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">newdf</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-                        <span class="c1"># Convert single-row DataFrame to Series for parameters</span>
-                        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Converting single-row DataFrame to Series for parameter type </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-                        <span class="n">newdf</span> <span class="o">=</span> <span class="n">newdf</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> 
+                <span class="n">is_singleton_spec</span> <span class="o">=</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">(</span>
+                    <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span>
+                    <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">item</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">is_singleton_spec</span><span class="p">:</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Adding singleton/parameter type with key </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">newdf</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+                        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">item</span><span class="p">:</span>
+                            <span class="n">sel_key</span> <span class="o">=</span> <span class="n">item</span><span class="p">[</span><span class="s2">"select"</span><span class="p">]</span>
+                            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                                <span class="sa">f</span><span class="s2">"Selecting item with index </span><span class="se">\"</span><span class="si">{</span><span class="n">sel_key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> for singleton type </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span>
+                            <span class="p">)</span>
+                            <span class="k">if</span> <span class="n">sel_key</span> <span class="ow">in</span> <span class="n">newdf</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
+                                <span class="n">selected</span> <span class="o">=</span> <span class="n">newdf</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">sel_key</span><span class="p">]</span>
+                                <span class="n">newds</span> <span class="o">=</span> <span class="p">(</span>
+                                    <span class="n">selected</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">selected</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span>
+                                    <span class="k">else</span> <span class="n">selected</span>
+                                <span class="p">)</span>
+                                <span class="n">newdf</span> <span class="o">=</span> <span class="n">newds</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
+                                <span class="n">newdf</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">sel_key</span>
+                            <span class="k">else</span><span class="p">:</span>
+                                <span class="n">cols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">newdf</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+                                <span class="n">newdf</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+                                    <span class="p">{</span><span class="n">col</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">},</span>
+                                    <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">,</span>
+                                    <span class="n">name</span><span class="o">=</span><span class="n">sel_key</span><span class="p">,</span>
+                                <span class="p">)</span>
+                        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">newdf</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span>
+                                <span class="sa">f</span><span class="s2">"Converting single-row DataFrame to Series for parameter type </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span>
+                            <span class="p">)</span>
+                            <span class="n">newdf</span> <span class="o">=</span> <span class="n">newdf</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+                    <span class="k">if</span> <span class="p">(</span>
+                        <span class="nb">isinstance</span><span class="p">(</span><span class="n">newdf</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">)</span>
+                        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+                        <span class="ow">and</span> <span class="s2">"columns"</span> <span class="ow">in</span> <span class="n">item</span>
+                    <span class="p">):</span>
+                        <span class="n">missing_cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">item</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">]</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">newdf</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
+                        <span class="k">if</span> <span class="n">missing_cols</span><span class="p">:</span>
+                            <span class="n">newdf</span> <span class="o">=</span> <span class="n">newdf</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
+                            <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">missing_cols</span><span class="p">:</span>
+                                <span class="n">newdf</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 
-                <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">newdf</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
                     <span class="c1"># Remove duplicates in newdf index</span>
                     <span class="k">if</span> <span class="ow">not</span> <span class="n">newdf</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">is_unique</span><span class="p">:</span>
                         <span class="c1"># Extract the names of duplicate rows.</span>
@@ -2427,6 +2615,7 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">cdf</span><span class="o">.</span><span class="n">interface</span> <span class="o">=</span> <span class="n">interface</span>
+            <span class="n">cdf</span><span class="o">.</span><span class="n">_persisted_explode_frames</span> <span class="o">=</span> <span class="n">persisted_explode_frames</span>
 
         <span class="k">if</span> <span class="s2">"series"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
             <span class="k">if</span> <span class="s2">"selector"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]:</span>
@@ -2479,7 +2668,7 @@
                 <span class="c1"># Check each element in each column is identical</span>
                 <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">cols</span><span class="p">:</span>
                     <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">df</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">1</span><span class="p">:]):</span>
-                        <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Column </span><span class="se">\"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="se">\"</span><span class="s2"> in </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is specified as a parameters type but the rows of the the column are not identical."</span>
+                        <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Column </span><span class="se">\"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="se">\"</span><span class="s2"> in </span><span class="se">\"</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is specified as a parameters type but the rows of the column are not identical."</span>
                         <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                     
@@ -2507,9 +2696,10 @@
                         <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">],</span> <span class="n">sdf</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
                     <span class="k">else</span><span class="p">:</span> 
                         <span class="c1"># Check if elements with the same index are identical</span>
-                        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">sdf</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
-                            <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">row</span> <span class="o">==</span> <span class="n">sdf</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">index</span><span class="p">]):</span>
-                                <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Column </span><span class="se">\"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="se">\"</span><span class="s2"> in </span><span class="se">\"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is specified as a parameters type but the rows of the the column are not identical."</span>
+                        <span class="n">duplicated</span> <span class="o">=</span> <span class="n">sdf</span><span class="p">[</span><span class="n">sdf</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">duplicated</span><span class="p">(</span><span class="n">keep</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+                        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">duplicated</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+                            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                                <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Columns </span><span class="si">{</span><span class="n">cols</span><span class="si">}</span><span class="s2"> in </span><span class="se">\"</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="se">\"</span><span class="s2"> have duplicate index </span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with non-identical rows."</span>
                                 <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                         <span class="c1"># Resolve duplicates</span>
@@ -2578,7 +2768,12 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_join_partitions</span><span class="p">((</span><span class="s2">"input"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">,</span> <span class="s2">"cache"</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_parameter_series_for_write</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">series</span><span class="p">,</span> <span class="n">details</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""One-row DataFrame for a constants/parameters Series (index = field names)."""</span>
+<span class="w">        </span><span class="sd">"""Build write DataFrame for a singleton/parameters Series.</span>
+
+<span class="sd">        When ``details`` declares ``select`` and the backing store already exists</span>
+<span class="sd">        on disk, update (or append) only the selected row while preserving any</span>
+<span class="sd">        sibling rows and columns.</span>
+<span class="sd">        """</span>
         <span class="n">idx_col</span> <span class="o">=</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_store_index_name</span><span class="p">(</span><span class="n">details</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"index"</span>
         <span class="n">idx_val</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
@@ -2591,37 +2786,148 @@
                 <span class="n">row</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">row</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">val</span>
+
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">details</span>
+            <span class="ow">and</span> <span class="s2">"type"</span> <span class="ow">in</span> <span class="n">details</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="s2">"filename"</span> <span class="ow">in</span> <span class="n">details</span> <span class="ow">or</span> <span class="s2">"glob"</span> <span class="ow">in</span> <span class="n">details</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">read_details</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">details</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">k</span>
+                <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
+                    <span class="s2">"select"</span><span class="p">,</span>
+                    <span class="s2">"columns"</span><span class="p">,</span>
+                    <span class="s2">"select_columns"</span><span class="p">,</span>
+                    <span class="s2">"keep_nulls"</span><span class="p">,</span>
+                    <span class="s2">"also_materialize"</span><span class="p">,</span>
+                    <span class="s2">"explode"</span><span class="p">,</span>
+                    <span class="s2">"pack"</span><span class="p">,</span>
+                    <span class="s2">"omit_nested_keys"</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="p">}</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="s2">"base_directory"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">read_details</span>
+                <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">,</span> <span class="s2">"get"</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_directory"</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">read_details</span><span class="p">[</span><span class="s2">"base_directory"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">[</span><span class="s2">"base_directory"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">,</span> <span class="n">Interface</span><span class="p">):</span>
+                <span class="n">_stamp_path_roots</span><span class="p">(</span><span class="n">read_details</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">data_exists</span><span class="p">(</span><span class="n">read_details</span><span class="p">):</span>
+                <span class="n">existing_df</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_data</span><span class="p">(</span><span class="n">read_details</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">existing_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">idx_col</span> <span class="ow">in</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                        <span class="n">existing_df</span> <span class="o">=</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">idx_col</span><span class="p">,</span> <span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">existing_df</span> <span class="o">=</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+                        <span class="n">existing_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">idx_col</span>
+                    <span class="n">existing_df</span> <span class="o">=</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+                        <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="ow">and</span> <span class="n">pd</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">else</span> <span class="n">v</span>
+                    <span class="p">)</span>
+                    <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">row</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                            <span class="n">existing_df</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+                    <span class="n">matches</span> <span class="o">=</span> <span class="p">[</span>
+                        <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">existing_df</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="n">idx_val</span>
+                    <span class="p">]</span>
+                    <span class="k">if</span> <span class="n">matches</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                            <span class="n">drop_pos</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">matches</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+                            <span class="n">keep_pos</span> <span class="o">=</span> <span class="p">[</span>
+                                <span class="n">i</span>
+                                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">existing_df</span><span class="p">))</span>
+                                <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">drop_pos</span>
+                            <span class="p">]</span>
+                            <span class="n">existing_df</span> <span class="o">=</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">keep_pos</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+                        <span class="n">pos</span> <span class="o">=</span> <span class="p">[</span>
+                            <span class="n">i</span>
+                            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">existing_df</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+                            <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="n">idx_val</span>
+                        <span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                        <span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                            <span class="n">col_pos</span> <span class="o">=</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
+                            <span class="n">existing_df</span><span class="o">.</span><span class="n">iat</span><span class="p">[</span><span class="n">pos</span><span class="p">,</span> <span class="n">col_pos</span><span class="p">]</span> <span class="o">=</span> <span class="n">val</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">new_row</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+                            <span class="p">[{</span><span class="n">c</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">existing_df</span><span class="o">.</span><span class="n">columns</span><span class="p">}],</span>
+                            <span class="n">index</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">([</span><span class="n">idx_val</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="n">idx_col</span><span class="p">),</span>
+                            <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">,</span>
+                        <span class="p">)</span>
+                        <span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">val</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                            <span class="n">new_row</span><span class="o">.</span><span class="n">iat</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">new_row</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="n">col</span><span class="p">)]</span> <span class="o">=</span> <span class="n">val</span>
+                        <span class="n">existing_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">existing_df</span><span class="p">,</span> <span class="n">new_row</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                        <span class="n">existing_df</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">idx_col</span>
+                    <span class="n">existing_df</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span>
+                        <span class="mi">0</span><span class="p">,</span>
+                        <span class="n">idx_col</span><span class="p">,</span>
+                        <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+                            <span class="nb">list</span><span class="p">(</span><span class="n">existing_df</span><span class="o">.</span><span class="n">index</span><span class="p">),</span>
+                            <span class="n">index</span><span class="o">=</span><span class="n">existing_df</span><span class="o">.</span><span class="n">index</span><span class="p">,</span>
+                            <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">,</span>
+                        <span class="p">),</span>
+                    <span class="p">)</span>
+                    <span class="k">return</span> <span class="n">existing_df</span>
+
         <span class="n">out</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">([</span><span class="n">row</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">([</span><span class="n">idx_val</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="n">idx_col</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">idx_col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
             <span class="n">out</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">idx_col</span><span class="p">,</span> <span class="n">idx_val</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">out</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_merge_output_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tall</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_merge_output_columns</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">tall</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">typ</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"output"</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Copy output-only columns (e.g. embedding) onto exploded phrase rows.</span>
 
 <span class="sd">        Embed writes vectors on the tall output partition, not back into the</span>
 <span class="sd">        cache list. Re-exploding cache for pack/Save would otherwise drop</span>
-<span class="sd">        them. Join is by index (phrase_id); unmatched rows stay without the</span>
-<span class="sd">        extra columns so drop_incomplete can skip them.</span>
+<span class="sd">        them. Join is by index (phrase_id); persisted child-grain snapshots</span>
+<span class="sd">        loaded at ``from_flow`` time apply first and in-memory ``self._d[typ]``</span>
+<span class="sd">        values override them, while unmatched rows stay without extra columns</span>
+<span class="sd">        so ``drop_incomplete`` can skip them.</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="n">tall</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tall</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">or</span> <span class="n">tall</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">tall</span>
-        <span class="n">src</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">src</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">sources</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">persisted</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_persisted_explode_frames"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">persisted</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">persisted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">typ</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">sources</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">persisted</span><span class="p">[</span><span class="n">typ</span><span class="p">])</span>
+        <span class="n">in_mem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">typ</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">in_mem</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">sources</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">in_mem</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">sources</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">tall</span>
-        <span class="n">src_df</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"to_pandas"</span><span class="p">)</span> <span class="k">else</span> <span class="n">src</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">src_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">or</span> <span class="n">src_df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">tall</span>
-        <span class="n">extra</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">src_df</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tall</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">extra</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">tall</span>
-        <span class="n">aligned</span> <span class="o">=</span> <span class="n">src_df</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">tall</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
-        <span class="n">work</span> <span class="o">=</span> <span class="n">tall</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">extra</span><span class="p">:</span>
-            <span class="n">series</span> <span class="o">=</span> <span class="n">aligned</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">series</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
-                <span class="n">work</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">series</span>
-        <span class="k">return</span> <span class="n">work</span>
+
+        <span class="n">base_cols</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">tall</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+        <span class="n">work</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">src</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">:</span>
+            <span class="n">src_df</span> <span class="o">=</span> <span class="n">src</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="s2">"to_pandas"</span><span class="p">)</span> <span class="k">else</span> <span class="n">src</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">src_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">or</span> <span class="n">src_df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">extra</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">src_df</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">base_cols</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">extra</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">aligned</span> <span class="o">=</span> <span class="n">src_df</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">tall</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">extra</span><span class="p">:</span>
+                <span class="n">series</span> <span class="o">=</span> <span class="n">aligned</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
+                <span class="n">valid_mask</span> <span class="o">=</span> <span class="n">series</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+                    <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="ow">not</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_is_missing_cell</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">bool</span><span class="p">(</span><span class="n">valid_mask</span><span class="o">.</span><span class="n">any</span><span class="p">()):</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="n">work</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">work</span> <span class="o">=</span> <span class="n">tall</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">work</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                    <span class="n">work</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">series</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">work</span> <span class="o">=</span> <span class="n">work</span><span class="o">.</span><span class="n">astype</span><span class="p">({</span><span class="n">col</span><span class="p">:</span> <span class="nb">object</span><span class="p">})</span>
+                    <span class="k">for</span> <span class="n">row_key</span> <span class="ow">in</span> <span class="n">series</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">valid_mask</span><span class="p">]:</span>
+                        <span class="n">pos</span> <span class="o">=</span> <span class="n">work</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="n">row_key</span><span class="p">)</span>
+                        <span class="n">col_pos</span> <span class="o">=</span> <span class="n">work</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
+                        <span class="n">work</span><span class="o">.</span><span class="n">iat</span><span class="p">[</span><span class="n">pos</span><span class="p">,</span> <span class="n">col_pos</span><span class="p">]</span> <span class="o">=</span> <span class="n">series</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">row_key</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">tall</span> <span class="k">if</span> <span class="n">work</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">work</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_explode_output_for_pack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">frame</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Turn parent-grain rows into tall phrase rows using ``output.explode``.</span>
@@ -2636,7 +2942,14 @@
         <span class="n">output_details</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">output_details</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"explode"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">output_details</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">frame</span>
-        <span class="n">spec</span> <span class="o">=</span> <span class="n">output_details</span><span class="p">[</span><span class="s2">"explode"</span><span class="p">]</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_explode_for_pack</span><span class="p">(</span>
+            <span class="n">frame</span><span class="p">,</span>
+            <span class="n">output_details</span><span class="p">[</span><span class="s2">"explode"</span><span class="p">],</span>
+            <span class="n">index</span><span class="o">=</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_store_index_name</span><span class="p">(</span><span class="n">output_details</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_explode_for_pack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">frame</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Explode *frame* with *spec* into the tall rows a pack reads."""</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"field"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">spec</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'explode must be a mapping with "field".'</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">frame</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">and</span> <span class="n">frame</span><span class="o">.</span><span class="n">empty</span><span class="p">):</span>
@@ -2653,7 +2966,7 @@
             <span class="n">work</span><span class="p">,</span>
             <span class="n">field</span><span class="o">=</span><span class="n">field</span><span class="p">,</span>
             <span class="n">inherit</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"inherit"</span><span class="p">),</span>
-            <span class="n">index</span><span class="o">=</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_store_index_name</span><span class="p">(</span><span class="n">output_details</span><span class="p">)</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">),</span>
+            <span class="n">index</span><span class="o">=</span><span class="n">index</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_merge_output_columns</span><span class="p">(</span><span class="n">tall</span><span class="p">)</span>
 
@@ -2673,7 +2986,16 @@
                     <span class="n">inherit</span><span class="o">=</span><span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"inherit"</span><span class="p">),</span>
                     <span class="n">index</span><span class="o">=</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_store_index_name</span><span class="p">(</span><span class="n">details</span><span class="p">)</span> <span class="ow">or</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">),</span>
                 <span class="p">)</span>
-                <span class="n">df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_merge_output_columns</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+                <span class="n">df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_merge_output_columns</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">typ</span><span class="o">=</span><span class="n">typ</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drop_incomplete"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+                    <span class="n">inc_col</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"incomplete_field"</span><span class="p">,</span> <span class="s2">"embedding"</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">inc_col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                        <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="mi">0</span><span class="p">]</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">keep_mask</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">inc_col</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+                            <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="ow">not</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_is_missing_cell</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+                        <span class="p">)</span>
+                        <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">keep_mask</span><span class="p">]</span>
                 <span class="n">details</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"explode"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"pack"</span> <span class="ow">in</span> <span class="n">details</span><span class="p">:</span>
             <span class="n">combined</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent_grain_frame</span><span class="p">()</span>
@@ -2696,11 +3018,15 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_write_pack_store</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Write CIP-0014 pack store from the tall source frame.</span>
 
-<span class="sd">        ``source`` selects a loaded partition. When omitted, explode the</span>
-<span class="sd">        chunk-grain table using ``output.explode`` so phrase/embedding</span>
-<span class="sd">        columns exist, then pack. Empty tall frames write empty arrays.</span>
-<span class="sd">        With ``drop_incomplete``, Save after extract (no embeddings yet)</span>
-<span class="sd">        keeps an existing pack rather than aborting or wiping it.</span>
+<span class="sd">        ``source`` selects a loaded partition. A pack-level ``explode``</span>
+<span class="sd">        (same shape as ``output.explode``, with ``index`` naming the tall</span>
+<span class="sd">        row id) explodes the parent-grain join of every row-aligned</span>
+<span class="sd">        partition, so the output store can stay at parent grain and keep</span>
+<span class="sd">        list fields such as embedded phrases. Otherwise explode the</span>
+<span class="sd">        chunk-grain table using ``output.explode``. Empty tall frames write</span>
+<span class="sd">        empty arrays. With ``drop_incomplete``, Save after extract (no</span>
+<span class="sd">        embeddings yet) keeps an existing pack rather than aborting or</span>
+<span class="sd">        wiping it.</span>
 <span class="sd">        """</span>
         <span class="n">details</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pack_details</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">details</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2710,8 +3036,13 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s1">'Top-level pack store must include a nested pack: mapping (columns, ...).'</span>
             <span class="p">)</span>
+        <span class="n">explode_spec</span> <span class="o">=</span> <span class="n">details</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"explode"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">source_key</span> <span class="o">=</span> <span class="n">details</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">source_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">source_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">explode_spec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">'pack store takes "source" or "explode", not both.'</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">explode_spec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">frame</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_explode_for_pack</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent_grain_frame</span><span class="p">(),</span> <span class="n">explode_spec</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">source_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">source_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s1">'pack source "</span><span class="si">{</span><span class="n">source_key</span><span class="si">}</span><span class="s1">" is not loaded '</span>
@@ -2811,17 +3142,17 @@
         <span class="p">)</span>
         <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">write_data</span><span class="p">(</span><span class="n">write_df</span><span class="p">,</span> <span class="n">details</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">save_flows</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Save output, cache, and parameter stores, then the pack store.</span>
-<span class="sd">        """</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_save_flow_types</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">candidate_types</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">write_pack</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">write_also_materialize</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Persist the selected non-input flow partitions to their configured stores."""</span>
         <span class="n">write_types</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">seen</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">typ</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"output"</span><span class="p">])</span>
-            <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">])</span>
-            <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">])</span>
-        <span class="p">):</span>
+        <span class="k">for</span> <span class="n">typ</span> <span class="ow">in</span> <span class="n">candidate_types</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">typ</span><span class="p">)</span>
@@ -2837,11 +3168,36 @@
                 <span class="k">continue</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
                 <span class="n">details</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">details</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="s2">"base_directory"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">details</span>
+                    <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">,</span> <span class="s2">"get"</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"base_directory"</span><span class="p">)</span>
+                <span class="p">):</span>
+                    <span class="n">details</span><span class="p">[</span><span class="s2">"base_directory"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">[</span><span class="s2">"base_directory"</span><span class="p">]</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">,</span> <span class="n">Interface</span><span class="p">):</span>
+                    <span class="n">_stamp_path_roots</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">)</span>
+            <span class="n">explode_spec</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">dict</span><span class="p">(</span><span class="n">details</span><span class="p">[</span><span class="s2">"explode"</span><span class="p">])</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"explode"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
+                <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
                 <span class="n">write_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_series_for_write</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">details</span><span class="p">)</span>
                 <span class="n">details</span><span class="p">[</span><span class="s2">"keep_nulls"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">write_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_write_frame_for_store</span><span class="p">(</span><span class="n">typ</span><span class="p">,</span> <span class="n">df</span><span class="p">,</span> <span class="n">details</span><span class="p">)</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="n">explode_spec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                    <span class="ow">and</span> <span class="n">explode_spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drop_incomplete"</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">write_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="n">write_df</span><span class="o">.</span><span class="n">empty</span>
+                    <span class="ow">and</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">data_exists</span><span class="p">(</span><span class="n">details</span><span class="p">)</span>
+                <span class="p">):</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Skipping explode write for '</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="s2">': no complete rows; "</span>
+                        <span class="s2">"keeping existing store."</span>
+                    <span class="p">)</span>
+                    <span class="k">continue</span>
             <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Saving data for flow type '</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span>
             <span class="c1"># Side-car snapshots use the full parent mapping (including</span>
             <span class="c1"># also_materialize); strip it from the primary write.</span>
@@ -2849,11 +3205,44 @@
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"also_materialize"</span> <span class="ow">in</span> <span class="n">details</span><span class="p">:</span>
                 <span class="n">also_spec</span> <span class="o">=</span> <span class="n">details</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"also_materialize"</span><span class="p">)</span>
             <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">write_data</span><span class="p">(</span><span class="n">write_df</span><span class="p">,</span> <span class="n">details</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">also_spec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">explode_spec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">write_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+                <span class="n">exp_idx</span> <span class="o">=</span> <span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">_store_index_name</span><span class="p">(</span><span class="n">details</span><span class="p">)</span> <span class="ow">or</span> <span class="n">explode_spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">)</span>
+                <span class="n">snap</span> <span class="o">=</span> <span class="n">write_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">exp_idx</span> <span class="ow">and</span> <span class="n">exp_idx</span> <span class="ow">in</span> <span class="n">snap</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                    <span class="n">snap</span> <span class="o">=</span> <span class="n">snap</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">exp_idx</span><span class="p">,</span> <span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_persisted_explode_frames"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_persisted_explode_frames</span><span class="p">,</span> <span class="nb">dict</span>
+                <span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_persisted_explode_frames</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_persisted_explode_frames</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> <span class="o">=</span> <span class="n">snap</span>
+            <span class="k">if</span> <span class="n">write_also_materialize</span> <span class="ow">and</span> <span class="n">also_spec</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">parent</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">details</span><span class="p">)</span>
                 <span class="n">parent</span><span class="p">[</span><span class="s2">"also_materialize"</span><span class="p">]</span> <span class="o">=</span> <span class="n">also_spec</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_write_also_materialize</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_write_pack_store</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">write_pack</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_write_pack_store</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">save_flows</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Save output, cache, and parameter stores, then the pack store.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_flow_types</span><span class="p">(</span>
+            <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"output"</span><span class="p">])</span>
+            <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">])</span>
+            <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]),</span>
+            <span class="n">write_pack</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">write_also_materialize</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">save_cache_flows</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Save only cache partitions without writing output, parameters, or pack stores.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_flow_types</span><span class="p">(</span>
+            <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]),</span>
+            <span class="n">write_pack</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">write_also_materialize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
     
     <span class="k">def</span><span class="w"> </span><span class="nf">sort_values</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -3210,7 +3599,7 @@
 <span class="sd">        """</span>
         <span class="n">all_dtypes</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">df_name</span><span class="p">,</span> <span class="n">df</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">df_name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">df_name</span><span class="p">):</span>
                 <span class="c1"># the data should be a series</span>
                 <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
                     <span class="n">all_dtypes</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">dtype</span>
@@ -3263,7 +3652,7 @@
 <span class="sd">        """</span>
         <span class="n">columns</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
                 <span class="n">columns</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">columns</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
@@ -3277,19 +3666,18 @@
 <span class="sd">        :return: Index object containing the row labels.</span>
 <span class="sd">        """</span>
 
-        <span class="c1"># Take index from first entry in _d that is not a "parameters" entry</span>
+        <span class="c1"># Take index from first entry in _d that is not a singleton/"parameters" entry</span>
         <span class="c1"># Note that if first entry is a "series" entry, then index will likely be duplicated</span>
-        <span class="n">parameters</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">for</span> <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
                 <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span>
 
         <span class="k">for</span> <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">)</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]:</span>
                 <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span>
 
         <span class="k">for</span> <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">)</span> <span class="ow">and</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]:</span>
                 <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span>
 
         <span class="k">for</span> <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -3588,7 +3976,11 @@
                     <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">get_column_type</span><span class="p">(</span><span class="n">key</span><span class="p">)][</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                    <span class="n">target_typ</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_column_type</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">target_typ</span><span class="p">],</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">target_typ</span><span class="p">]</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">target_typ</span><span class="p">][</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">is_unique</span><span class="p">:</span>
                     <span class="k">if</span> <span class="s2">"cacheseries"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_colspecs</span><span class="p">:</span>
@@ -3601,10 +3993,23 @@
                 <span class="k">else</span><span class="p">:</span>
                     <span class="k">if</span> <span class="s2">"cache"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_colspecs</span><span class="p">:</span>
                         <span class="bp">self</span><span class="o">.</span><span class="n">_colspecs</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+                        <span class="n">has_tall_cache_spec</span> <span class="o">=</span> <span class="p">(</span>
+                            <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Interface</span><span class="p">))</span>
+                            <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cache"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
+                            <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span>
+                        <span class="p">)</span>
+                        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_tall_cache_spec</span><span class="p">:</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+                                <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]</span><span class="o">.</span><span class="n">name</span>
+                            <span class="p">)</span>
+                        <span class="k">else</span><span class="p">:</span>
+                            <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
 
                     <span class="bp">self</span><span class="o">.</span><span class="n">_colspecs</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">][</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">],</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">]</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">][</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
                 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -4245,8 +4650,8 @@
                 <span class="n">typ</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">coltype</span><span class="p">(</span><span class="n">col_label</span><span class="p">)</span>
                 <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> 
                 <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Column </span><span class="se">\"</span><span class="si">{</span><span class="n">col_label</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is of type </span><span class="se">\"</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
-                <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
-                    <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Column </span><span class="se">\"</span><span class="si">{</span><span class="n">col_label</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is of type </span><span class="se">\"</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="se">\"</span><span class="s2">. Returning global value."</span><span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Column </span><span class="se">\"</span><span class="si">{</span><span class="n">col_label</span><span class="si">}</span><span class="se">\"</span><span class="s2"> is of singleton type </span><span class="se">\"</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="se">\"</span><span class="s2">. Returning global value."</span><span class="p">)</span>
                     <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">col_label</span><span class="p">]</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="c1"># Is row already present in relevant _d</span>
@@ -4300,6 +4705,11 @@
                         <span class="sa">f</span><span class="s2">"Cannot modify individual elements in 'parameters' type data."</span>
                     <span class="p">)</span>
                 <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">):</span>
+                    <span class="n">updated</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
+                    <span class="n">updated</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="n">col_label</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> <span class="o">=</span> <span class="n">updated</span>
+                    <span class="k">return</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">and</span> <span class="n">col_label</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
                     <span class="n">data</span><span class="p">[</span><span class="n">col_label</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
                 <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">and</span> <span class="n">row_label</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
@@ -4385,8 +4795,8 @@
                 <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">col_key</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">slice</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">)):</span>
                     <span class="n">col_key</span> <span class="o">=</span> <span class="p">[</span><span class="n">col_key</span><span class="p">]</span>
 
-                <span class="c1"># Handle "parameters" data</span>
-                <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+                <span class="c1"># Handle singleton / "parameters" data</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
                     <span class="n">selected_cols</span> <span class="o">=</span> <span class="p">(</span>
                         <span class="p">[</span><span class="n">col</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">col_key</span> <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
                         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">col_key</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Index</span><span class="p">))</span>
@@ -4477,8 +4887,9 @@
                 <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rel_col</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
                     <span class="k">continue</span>
 
-                <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
-                    <span class="c1"># Ensure that provided values for 'parameters' are identical across all rows</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data_object</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
+                    <span class="c1"># Ensure that provided values for 'parameters'/singleton stores are identical across rows</span>
+                    <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span>
                     <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">rel_col</span><span class="p">:</span>
                         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
                             <span class="n">value</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
@@ -4486,12 +4897,14 @@
                             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                                 <span class="s2">"Non-identical values provided for 'parameters' type data"</span>
                             <span class="p">)</span>
-                        <span class="k">elif</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="p">):</span>
+                        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+                            <span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span>
+                        <span class="p">):</span>
                             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                                 <span class="s2">"Non-identical values provided for 'parameters' type data"</span>
                             <span class="p">)</span>
 
-                        <span class="c1"># Setting values for 'parameters' type data</span>
+                        <span class="c1"># Setting values for 'parameters'/singleton type data</span>
                         <span class="n">data</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
                             <span class="n">value</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
                             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span>
@@ -4659,7 +5072,7 @@
 <span class="sd">        """</span>
         <span class="n">df1</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">for</span> <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_singleton_store</span><span class="p">(</span><span class="n">typ</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">df1</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                     <span class="n">ind</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
                     <span class="n">df1</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
@@ -4684,18 +5097,27 @@
 
 <div class="viewcode-block" id="CustomDataFrame.update_from_pandas">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.update_from_pandas">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">update_from_pandas</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">df</span> <span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">colspecs</span> <span class="p">:</span> <span class="nb">dict</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">update_from_pandas</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
+        <span class="n">colspecs</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">inplace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Convert from a pandas data frame to a CustomDataFrame.</span>
 
 <span class="sd">        :param df: A pandas DataFrame to update an existing data frame with.</span>
 <span class="sd">        :param colspecs: The column specifications to use.</span>
-<span class="sd">        :return: None</span>
+<span class="sd">        :param inplace: Update in place when True (default); return a new CustomDataFrame when False.</span>
+<span class="sd">        :return: None when inplace is True, otherwise a new CustomDataFrame.</span>
 <span class="sd">        """</span>
+        <span class="n">target_colspecs</span> <span class="o">=</span> <span class="n">colspecs</span> <span class="k">if</span> <span class="n">colspecs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_colspecs</span>
         <span class="k">if</span> <span class="n">inplace</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">colspecs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_colspecs</span> <span class="o">=</span> <span class="n">colspecs</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_distribute_data</span><span class="p">(</span><span class="n">df</span><span class="p">)</span></div>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_distribute_data</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">colspecs</span><span class="o">=</span><span class="n">target_colspecs</span><span class="p">)</span></div>
 
 
 
@@ -5177,19 +5599,6 @@
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">tally_values</span><span class="p">(</span><span class="n">tally</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">,</span> <span class="n">local</span><span class="p">)</span></div>
 
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">tally_to_tmpname</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tally</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Convert a view to a temporary name</span>
-
-<span class="sd">        :param tally: The tally to convert to a name.</span>
-<span class="sd">        :type tally: dict</span>
-<span class="sd">        :returns: A name derived from the tally.</span>
-<span class="sd">        :rtype: str</span>
-<span class="sd">        """</span>
-        <span class="k">if</span> <span class="s2">"tally"</span> <span class="ow">in</span> <span class="n">view</span><span class="p">:</span>
-            <span class="n">name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tally_to_tmpname</span><span class="p">(</span><span class="n">view</span><span class="p">[</span><span class="s2">"tally"</span><span class="p">])</span>
-        <span class="k">return</span> <span class="n">name</span>
 
 <div class="viewcode-block" id="CustomDataFrame.conditions">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.conditions">[docs]</a>

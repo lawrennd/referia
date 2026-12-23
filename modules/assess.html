@@ -209,6 +209,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.mutable"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.mutable</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.notna"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.notna()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.pivot_table"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.pivot_table()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.save_cache_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_cache_flows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.save_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_flows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_selector"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_selector()</span></code></a></li>
@@ -1726,17 +1727,18 @@ columns are still broadcast onto every row via <code class="docutils literal not
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">update_from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">update_from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inplace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Convert from a pandas data frame to a CustomDataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>df</strong> – A pandas DataFrame to update an existing data frame with.</p></li>
 <li><p><strong>colspecs</strong> – The column specifications to use.</p></li>
+<li><p><strong>inplace</strong> – Update in place when True (default); return a new CustomDataFrame when False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+<dd class="field-even"><p>None when inplace is True, otherwise a new CustomDataFrame.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2477,6 +2479,12 @@ the focus.</p>
 <dd class="field-even"><p>A pivoted CustomDataFrame object.</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">save_cache_flows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span></dt>
+<dd><p>Save only cache partitions without writing output, parameters, or pack stores.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -4383,6 +4391,12 @@ on <code class="docutils literal notranslate"><span class="pre">set_index</span>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.save_cache_flows">
+<span class="sig-name descname"><span class="pre">save_cache_flows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.save_cache_flows" title="Link to this definition"></a></dt>
+<dd><p>Save only cache partitions without writing output, parameters, or pack stores.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.save_flows">
 <span class="sig-name descname"><span class="pre">save_flows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.save_flows" title="Link to this definition"></a></dt>
 <dd><p>Save output, cache, and parameter stores, then the pack store.</p>
@@ -5041,20 +5055,18 @@ columns are still broadcast onto every row via <code class="docutils literal not
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.update_from_pandas">
-<span class="sig-name descname"><span class="pre">update_from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/data.html#CustomDataFrame.update_from_pandas"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.update_from_pandas" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">update_from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">inplace</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/data.html#CustomDataFrame.update_from_pandas"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.update_from_pandas" title="Link to this definition"></a></dt>
 <dd><p>Convert from a pandas data frame to a CustomDataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>df</strong> (<em>DataFrame</em>) – A pandas DataFrame to update an existing data frame with.</p></li>
 <li><p><strong>colspecs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The column specifications to use.</p></li>
+<li><p><strong>inplace</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Update in place when True (default); return a new CustomDataFrame when False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>None</p>
+<dd class="field-even"><p>None when inplace is True, otherwise a new CustomDataFrame.</p>
 </dd>
 </dl>
 </dd></dl>

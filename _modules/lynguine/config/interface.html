@@ -206,6 +206,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.mutable"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.mutable</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.notna"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.notna()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.pivot_table"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.pivot_table()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.save_cache_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_cache_flows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.save_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_flows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_selector"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_selector()</span></code></a></li>
@@ -852,7 +853,9 @@
            <div itemprop="articleBody">
              
   <h1>Source code for lynguine.config.interface</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">chain</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">yaml</span>
@@ -1312,11 +1315,29 @@
     <span class="n">_inherited_data_keys</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">"input"</span><span class="p">,</span>
         <span class="s2">"output"</span><span class="p">,</span>
+        <span class="s2">"pack"</span><span class="p">,</span>
         <span class="s2">"cache"</span><span class="p">,</span>
         <span class="s2">"parameters"</span><span class="p">,</span>
         <span class="s2">"constants"</span><span class="p">,</span>
         <span class="s2">"compute"</span><span class="p">,</span>
         <span class="s2">"series"</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">_WRITE_ONLY_RESHAPE_KEYS</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"explode"</span><span class="p">,</span>
+        <span class="s2">"pack"</span><span class="p">,</span>
+        <span class="s2">"also_materialize"</span><span class="p">,</span>
+        <span class="s2">"omit_nested_keys"</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">_NON_INHERITED_WRITABLE_KEYS</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"pack"</span><span class="p">,</span>
+        <span class="s2">"cache"</span><span class="p">,</span>
+        <span class="s2">"series_cache"</span><span class="p">,</span>
+        <span class="s2">"parameter_cache"</span><span class="p">,</span>
+        <span class="s2">"global_cache"</span><span class="p">,</span>
+        <span class="s2">"writedata"</span><span class="p">,</span>
+        <span class="s2">"writeseries"</span><span class="p">,</span>
     <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_bind_data_directories</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inherit_directory</span><span class="p">):</span>
@@ -1382,7 +1403,10 @@
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span>
                 <span class="k">elif</span> <span class="s2">"input"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">:</span>
                     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span>
-                
+
+                <span class="bp">self</span><span class="o">.</span><span class="n">_validate_child_input_grain</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"input"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span>
+                <span class="p">)</span>
                 <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Appending contents of parent input to input."</span><span class="p">)</span>
                 <span class="c1"># stack the input horizontally.</span>
                 <span class="n">mapping</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1591,132 +1615,431 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expandvars</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
 
 
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_effective_spec_index</span><span class="p">(</span><span class="n">spec</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return the effective index column name of a read or write data spec."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">idx</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">idx</span>
+        <span class="n">explode</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"explode"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">explode</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">exp_idx</span> <span class="o">=</span> <span class="n">explode</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exp_idx</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">exp_idx</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="k">return</span> <span class="n">exp_idx</span>
+        <span class="n">pack</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pack</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="n">pack_idx</span> <span class="o">=</span> <span class="n">pack</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pack_idx</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">pack_idx</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="k">return</span> <span class="n">pack_idx</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_clean_read_spec</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">spec</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">strip_select</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Copy ``spec`` with write-time reshape directives removed (CIP-0028)."""</span>
+        <span class="n">clean</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">clean</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">clean</span>
+        <span class="n">eff_idx</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_effective_spec_index</span><span class="p">(</span><span class="n">clean</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"index"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">clean</span> <span class="ow">and</span> <span class="n">eff_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">clean</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">eff_idx</span>
+        <span class="k">for</span> <span class="n">reshape_key</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_WRITE_ONLY_RESHAPE_KEYS</span><span class="p">:</span>
+            <span class="n">clean</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">reshape_key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">strip_select</span><span class="p">:</span>
+            <span class="n">clean</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"select"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">clean</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_detach_key_from_chain</span><span class="p">(</span><span class="n">cfg</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Remove ``key`` from ``cfg`` and every ancestor ``_data`` dictionary."""</span>
+        <span class="n">cur</span> <span class="o">=</span> <span class="n">cfg</span>
+        <span class="k">while</span> <span class="n">cur</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">cur</span><span class="p">,</span> <span class="s2">"_data"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="n">cur</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">cur</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cur</span><span class="p">,</span> <span class="s2">"_parent"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_merge_mapping_columns</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Merge extracted ``mapping`` and ``columns`` onto ``target`` spec."""</span>
+        <span class="k">if</span> <span class="n">mapping</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"mapping"</span> <span class="ow">in</span> <span class="n">target</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="n">target</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">mapping</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">target</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">mapping</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="s2">"mapping"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">target</span><span class="p">:</span>
+            <span class="n">target</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">columns</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"columns"</span> <span class="ow">in</span> <span class="n">target</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
+                <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">target</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">]:</span>
+                        <span class="n">target</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">target</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_hstack_append_spec</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">base_spec</span><span class="p">,</span> <span class="n">extra_spec</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">mapping</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">carry_index</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Append ``extra_spec`` onto ``base_spec`` (creating ``hstack`` if needed)."""</span>
+        <span class="k">if</span> <span class="n">base_spec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">extra_spec</span><span class="p">)</span>
+            <span class="bp">cls</span><span class="o">.</span><span class="n">_merge_mapping_columns</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">out</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">base_spec</span><span class="p">)</span>
+        <span class="n">extra</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">extra_spec</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">[</span><span class="s2">"specifications"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">extra</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">carry_index</span> <span class="ow">and</span> <span class="s2">"index"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span> <span class="ow">and</span> <span class="s2">"index"</span> <span class="ow">in</span> <span class="n">extra</span><span class="p">:</span>
+                <span class="n">out</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">extra</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">stacked</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
+                <span class="s2">"specifications"</span><span class="p">:</span> <span class="p">[</span><span class="n">out</span><span class="p">,</span> <span class="n">extra</span><span class="p">],</span>
+            <span class="p">}</span>
+            <span class="k">if</span> <span class="n">carry_index</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">extra</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="s2">"index"</span> <span class="ow">in</span> <span class="n">source</span><span class="p">:</span>
+                        <span class="n">stacked</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">source</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span>
+                        <span class="k">break</span>
+            <span class="k">if</span> <span class="s2">"mapping"</span> <span class="ow">in</span> <span class="n">out</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="n">stacked</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="s2">"columns"</span> <span class="ow">in</span> <span class="n">out</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
+                <span class="n">stacked</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"columns"</span><span class="p">])</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">stacked</span>
+        <span class="bp">cls</span><span class="o">.</span><span class="n">_merge_mapping_columns</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_child_input_grain</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">parent_input</span><span class="p">,</span> <span class="n">child_input</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Raise ValueError when a child input stacks onto a mismatched parent grain."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parent_input</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">child_input</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">parent_idx</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_effective_spec_index</span><span class="p">(</span><span class="n">parent_input</span><span class="p">)</span>
+        <span class="n">parent_singleton</span> <span class="o">=</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">parent_input</span>
+        <span class="k">if</span> <span class="n">child_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
+            <span class="n">child_idx</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_effective_spec_index</span><span class="p">(</span><span class="n">child_input</span><span class="p">)</span>
+            <span class="n">specs</span> <span class="o">=</span> <span class="n">child_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"specifications"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+            <span class="n">all_foreign</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">specs</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+                <span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"on"</span><span class="p">,</span> <span class="s2">"index"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"index"</span>
+                <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">specs</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="ow">not</span> <span class="n">all_foreign</span>
+                <span class="ow">and</span> <span class="n">parent_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">child_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">and</span> <span class="n">child_idx</span> <span class="o">!=</span> <span class="n">parent_idx</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Child interface 'input' grain (index=</span><span class="si">{</span><span class="n">child_idx</span><span class="si">!r}</span><span class="s2">) does not "</span>
+                    <span class="sa">f</span><span class="s2">"match inherited parent 'input' grain (index=</span><span class="si">{</span><span class="n">parent_idx</span><span class="si">!r}</span><span class="s2">). "</span>
+                    <span class="s2">"Add 'input' to 'inherit.ignore' to replace parent input, use "</span>
+                    <span class="s2">"'inherit.along', or set 'on: &lt;foreign_key&gt;' on child 'input'."</span>
+                <span class="p">)</span>
+            <span class="k">return</span>
+        <span class="k">if</span> <span class="n">child_input</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"on"</span><span class="p">,</span> <span class="s2">"index"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"index"</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">child_idx</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_effective_spec_index</span><span class="p">(</span><span class="n">child_input</span><span class="p">)</span>
+        <span class="n">child_singleton</span> <span class="o">=</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">child_input</span>
+        <span class="n">idx_mismatch</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">parent_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">child_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">child_idx</span> <span class="o">!=</span> <span class="n">parent_idx</span>
+        <span class="p">)</span>
+        <span class="n">singleton_mismatch</span> <span class="o">=</span> <span class="n">parent_singleton</span> <span class="o">!=</span> <span class="n">child_singleton</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">parent_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">child_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">idx_mismatch</span> <span class="ow">or</span> <span class="n">singleton_mismatch</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Child interface 'input' grain (index=</span><span class="si">{</span><span class="n">child_idx</span><span class="si">!r}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', select'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">child_singleton</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">) does not match inherited "</span>
+                <span class="sa">f</span><span class="s2">"parent 'input' grain (index=</span><span class="si">{</span><span class="n">parent_idx</span><span class="si">!r}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', select'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">parent_singleton</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">). Add 'input' to "</span>
+                <span class="s2">"'inherit.ignore' to replace parent input, use 'inherit.along', "</span>
+                <span class="s2">"or set 'on: &lt;foreign_key&gt;' on child 'input'."</span>
+            <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_process_parent</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Process the parent interface to establish inheritance relationships.</span>
-<span class="sd">        </span>
-<span class="sd">        This method handles the transformation of a parent interface's components when they</span>
-<span class="sd">        are inherited by a child interface. It implements the lynguine inheritance model where:</span>
-<span class="sd">        </span>
-<span class="sd">        1. Parent outputs become child inputs - This enables pipeline processing where one</span>
-<span class="sd">           interface's outputs feed into another's inputs.</span>
-<span class="sd">        2. Parent series become child inputs - Series data from the parent is made available</span>
-<span class="sd">           as input in the child.</span>
-<span class="sd">        3. Parent parameters become child constants - Parameters that were configurable in the</span>
-<span class="sd">           parent become fixed constants in the child.</span>
-<span class="sd">           </span>
-<span class="sd">        The method also handles keys that should be ignored based on the "ignore" list in the</span>
-<span class="sd">        inheritance configuration, removing them from the parent before applying inheritance.</span>
-<span class="sd">        </span>
-<span class="sd">        This is a critical part of the hierarchical interface system, allowing for composition</span>
-<span class="sd">        of data processing pipelines and reuse of configuration.</span>
-<span class="sd">        </span>
+
+<span class="sd">        Implements key morphisms across ``inherit`` edges (CIP-0028):</span>
+
+<span class="sd">        * ``along`` omitted: identity morphism ($K_{\\text{out}} = K_{\\text{in}}$);</span>
+<span class="sd">          raises ``ValueError`` when parent ``output`` changes grain via</span>
+<span class="sd">          ``explode``, ``pack``, ``select``, or a mismatched ``index``.</span>
+<span class="sd">        * ``along: output``: promote only parent ``output`` at $K_{\\text{out}}$.</span>
+<span class="sd">        * ``along: {key: &lt;fk&gt;}``: promote parent ``output`` at $K_{\\text{out}}$</span>
+<span class="sd">          and left-join parent ``input`` along foreign key ``&lt;fk&gt;``.</span>
+<span class="sd">        * ``along: input``: keep parent ``input`` at $K_{\\text{in}}$ and</span>
+<span class="sd">          promote singleton parent ``output`` (``select:``) into ``constants``.</span>
+<span class="sd">        * ``along: pack``: promote legacy parent ``pack`` store as ``input``.</span>
+
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
+        <span class="n">ignore_keys</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="p">[]))</span>
+        <span class="n">along</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"along"</span><span class="p">)</span>
 
-        <span class="n">delete_keys</span> <span class="o">=</span> <span class="p">[]</span> <span class="c1"># Keys to be removed from the parents</span>
-        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">][</span><span class="s2">"ignore"</span><span class="p">]:</span>
-            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">:</span>
-                <span class="n">delete_keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="c1"># Snapshot multi-hop inherited input and constants BEFORE mutating parent chain.</span>
+        <span class="n">parent_input</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="s2">"input"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span> <span class="ow">and</span> <span class="s2">"input"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span><span class="p">:</span>
+            <span class="n">parent_input</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"input"</span><span class="p">])</span>
 
+        <span class="n">parent_constants</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="s2">"constants"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span> <span class="ow">and</span> <span class="s2">"constants"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span><span class="p">:</span>
+            <span class="n">parent_constants</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">])</span>
 
-        <span class="c1"># TK: Big similarities for code for "output, "series", and "parameters", consider using a helper function for all three</span>
-        
-        <span class="c1"># Output from parents shouldn't be modified, they become</span>
-        <span class="c1"># parts of the input.</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_writable</span> <span class="ow">and</span> <span class="s2">"output"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span> <span class="ow">and</span> <span class="s2">"output"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">delete_keys</span><span class="p">:</span>
+        <span class="n">has_parent_output</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_writable</span>
+            <span class="ow">and</span> <span class="s2">"output"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span>
+            <span class="ow">and</span> <span class="s2">"output"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span>
+        <span class="p">)</span>
+        <span class="n">raw_parent_output</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"output"</span><span class="p">])</span> <span class="k">if</span> <span class="n">has_parent_output</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="n">has_parent_pack</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_writable</span>
+            <span class="ow">and</span> <span class="s2">"pack"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span>
+            <span class="ow">and</span> <span class="s2">"pack"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span>
+        <span class="p">)</span>
+        <span class="n">raw_parent_pack</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"pack"</span><span class="p">])</span> <span class="k">if</span> <span class="n">has_parent_pack</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
 
-            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"output"</span><span class="p">])</span>
+        <span class="n">delete_from_parent</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">ignore_keys</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_writable</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">writable_key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_NON_INHERITED_WRITABLE_KEYS</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">writable_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">delete_from_parent</span><span class="p">:</span>
+                    <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">writable_key</span><span class="p">)</span>
+            <span class="n">append_keys</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"append"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+            <span class="n">raw_reuse</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reuse"</span><span class="p">)</span>
+            <span class="n">reuse_keys</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">{</span><span class="n">raw_reuse</span><span class="p">}</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_reuse</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+                <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">raw_reuse</span> <span class="ow">or</span> <span class="p">[])</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">along</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"output"</span> <span class="ow">in</span> <span class="n">ignore_keys</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="s2">"compute"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">append_keys</span> <span class="o">|</span> <span class="n">reuse_keys</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="s2">"compute"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">delete_from_parent</span>
+            <span class="p">):</span>
+                <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"compute"</span><span class="p">)</span>
 
-            <span class="c1"># Inherited outputs become input.</span>
-            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Inheriting parent output as input."</span><span class="p">)</span>
-            <span class="k">if</span> <span class="s2">"input"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"specifications"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"output"</span><span class="p">])</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-                        <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
-                        <span class="s2">"index"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"index"</span><span class="p">],</span>
-                        <span class="s2">"specifications"</span> <span class="p">:</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]],</span>
-                        <span class="s2">"mapping"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">],</span>
-                    <span class="p">}</span>
-            <span class="k">if</span> <span class="s2">"mapping"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">mapping</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapping</span>
+        <span class="n">composed_input</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">parent_input</span><span class="p">)</span>
+        <span class="n">extra_constants_specs</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">include_parent_series</span> <span class="o">=</span> <span class="kc">True</span>
 
-            <span class="k">if</span> <span class="s2">"columns"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">+=</span> <span class="n">columns</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">=</span> <span class="n">columns</span>
+        <span class="k">if</span> <span class="n">along</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">has_parent_output</span><span class="p">:</span>
+                <span class="n">in_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_spec_index</span><span class="p">(</span><span class="n">parent_input</span><span class="p">)</span>
+                <span class="n">out_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_spec_index</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">)</span>
+                <span class="n">has_explode</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"explode"</span> <span class="ow">in</span> <span class="n">raw_parent_output</span>
+                <span class="n">has_pack</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"pack"</span> <span class="ow">in</span> <span class="n">raw_parent_output</span>
+                <span class="n">has_singleton_reduce</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">raw_parent_output</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">parent_input</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">parent_input</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">idx_mismatch</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="n">in_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">out_idx</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">out_idx</span> <span class="o">!=</span> <span class="n">in_idx</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">has_explode</span> <span class="ow">or</span> <span class="n">has_pack</span> <span class="ow">or</span> <span class="n">has_singleton_reduce</span> <span class="ow">or</span> <span class="n">idx_mismatch</span><span class="p">:</span>
+                    <span class="n">reasons</span> <span class="o">=</span> <span class="p">[]</span>
+                    <span class="k">if</span> <span class="n">has_explode</span><span class="p">:</span>
+                        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"explode"</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">has_pack</span><span class="p">:</span>
+                        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">has_singleton_reduce</span><span class="p">:</span>
+                        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"select=</span><span class="si">{</span><span class="n">raw_parent_output</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'select'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">idx_mismatch</span><span class="p">:</span>
+                        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"index </span><span class="si">{</span><span class="n">in_idx</span><span class="si">!r}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">out_idx</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+                    <span class="n">detail</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Parent interface output changes grain (</span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">) relative to "</span>
+                        <span class="sa">f</span><span class="s2">"parent input (index=</span><span class="si">{</span><span class="n">in_idx</span><span class="si">!r}</span><span class="s2"> -&gt; output index=</span><span class="si">{</span><span class="n">out_idx</span><span class="si">!r}</span><span class="s2">). "</span>
+                        <span class="s2">"Specify explicit 'inherit.along' ('output', {'key': '&lt;foreign_key&gt;'}, "</span>
+                        <span class="s2">"'input', or 'pack'), or add 'output' to 'inherit.ignore'."</span>
+                    <span class="p">)</span>
+                <span class="n">clean_out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_read_spec</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">)</span>
+                <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">clean_out</span><span class="p">)</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Inheriting parent output as input (identity key morphism)."</span><span class="p">)</span>
+                <span class="n">composed_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hstack_append_spec</span><span class="p">(</span>
+                    <span class="n">composed_input</span><span class="p">,</span> <span class="n">clean_out</span><span class="p">,</span> <span class="n">mapping</span><span class="o">=</span><span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span>
+                <span class="p">)</span>
+                <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">has_parent_pack</span><span class="p">:</span>
+                    <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
 
-            <span class="n">delete_keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">along</span> <span class="o">==</span> <span class="s2">"output"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">has_parent_output</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"inherit.along='output' requires the parent interface to define "</span>
+                    <span class="s2">"a non-ignored 'output' specification."</span>
+                <span class="p">)</span>
+            <span class="n">clean_out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_read_spec</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">,</span> <span class="n">strip_select</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">clean_out</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_merge_mapping_columns</span><span class="p">(</span><span class="n">clean_out</span><span class="p">,</span> <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Inheriting parent output alone via inherit.along='output'."</span><span class="p">)</span>
+            <span class="n">composed_input</span> <span class="o">=</span> <span class="n">clean_out</span>
+            <span class="n">include_parent_series</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">has_parent_pack</span><span class="p">:</span>
+                <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
 
-        <span class="c1"># Series from parents should be converted to type series</span>
-        <span class="c1"># and added to input.</span>
-        <span class="k">if</span> <span class="s2">"series"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span> <span class="ow">and</span> <span class="s2">"series"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">][</span><span class="s2">"ignore"</span><span class="p">]:</span>
-            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"series"</span><span class="p">])</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">along</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"key"</span> <span class="ow">in</span> <span class="n">along</span><span class="p">:</span>
+            <span class="n">fk</span> <span class="o">=</span> <span class="n">along</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fk</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">fk</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"inherit.along.key must be a non-empty foreign-key column name."</span>
+                <span class="p">)</span>
+            <span class="n">from_slot</span> <span class="o">=</span> <span class="n">along</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"from"</span><span class="p">,</span> <span class="s2">"output"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">from_slot</span> <span class="o">!=</span> <span class="s2">"output"</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Unsupported inherit.along.from=</span><span class="si">{</span><span class="n">from_slot</span><span class="si">!r}</span><span class="s2">; expected 'output'."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">has_parent_output</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"inherit.along=</span><span class="se">{{</span><span class="s2">'key': </span><span class="si">{</span><span class="n">fk</span><span class="si">!r}</span><span class="se">}}</span><span class="s2"> requires parent 'output'."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">parent_input</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"inherit.along=</span><span class="se">{{</span><span class="s2">'key': </span><span class="si">{</span><span class="n">fk</span><span class="si">!r}</span><span class="se">}}</span><span class="s2"> requires parent 'input' to pull back."</span>
+                <span class="p">)</span>
+            <span class="n">clean_out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_read_spec</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">,</span> <span class="n">strip_select</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">out_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_effective_spec_index</span><span class="p">(</span><span class="n">clean_out</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">out_idx</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Parent 'output' must define 'index' for inherit.along=</span><span class="se">{{</span><span class="s2">'key': </span><span class="si">{</span><span class="n">fk</span><span class="si">!r}</span><span class="se">}}</span><span class="s2">."</span>
+                <span class="p">)</span>
+            <span class="n">out_mapping</span><span class="p">,</span> <span class="n">out_columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">clean_out</span><span class="p">)</span>
+            <span class="n">right_spec</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">parent_input</span><span class="p">)</span>
+            <span class="n">in_mapping</span><span class="p">,</span> <span class="n">in_columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">right_spec</span><span class="p">)</span>
+            <span class="n">right_spec</span><span class="p">[</span><span class="s2">"on"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fk</span>
+            <span class="n">right_spec</span><span class="p">[</span><span class="s2">"how"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"left"</span>
+            <span class="n">right_spec</span><span class="p">[</span><span class="s2">"validate"</span><span class="p">]</span> <span class="o">=</span> <span class="n">along</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"validate"</span><span class="p">,</span> <span class="s2">"many_to_one"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">"normalize"</span> <span class="ow">in</span> <span class="n">along</span> <span class="ow">and</span> <span class="n">along</span><span class="p">[</span><span class="s2">"normalize"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">right_spec</span><span class="p">[</span><span class="s2">"normalize"</span><span class="p">]</span> <span class="o">=</span> <span class="n">along</span><span class="p">[</span><span class="s2">"normalize"</span><span class="p">]</span>
 
-            <span class="n">series</span> <span class="o">=</span> <span class="p">{</span>
-                <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"series"</span><span class="p">,</span>
-                <span class="s2">"index"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"series"</span><span class="p">][</span><span class="s2">"index"</span><span class="p">],</span>
-                <span class="s2">"specifications"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]</span>
+            <span class="n">merged_mapping</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="n">merged_mapping</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">in_mapping</span><span class="p">)</span>
+            <span class="n">merged_mapping</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">out_mapping</span><span class="p">)</span>
+            <span class="n">merged_columns</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">out_columns</span><span class="p">)</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="n">in_columns</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">merged_columns</span><span class="p">:</span>
+                    <span class="n">merged_columns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
+
+            <span class="n">composed_input</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
+                <span class="s2">"index"</span><span class="p">:</span> <span class="n">out_idx</span><span class="p">,</span>
+                <span class="s2">"specifications"</span><span class="p">:</span> <span class="p">[</span><span class="n">clean_out</span><span class="p">,</span> <span class="n">right_spec</span><span class="p">],</span>
             <span class="p">}</span>
-            <span class="c1"># Inherited series become input.</span>
-            <span class="k">if</span> <span class="s2">"input"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="o">=</span> <span class="n">series</span>
-            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"specifications"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">series</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-                    <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
-                    <span class="s2">"index"</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"index"</span><span class="p">],</span>
-                    <span class="s2">"specifications"</span> <span class="p">:</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">],</span> <span class="n">series</span><span class="p">]</span>
-                <span class="p">}</span>
-            <span class="k">if</span> <span class="s2">"mapping"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">mapping</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapping</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_merge_mapping_columns</span><span class="p">(</span><span class="n">composed_input</span><span class="p">,</span> <span class="n">merged_mapping</span><span class="p">,</span> <span class="n">merged_columns</span><span class="p">)</span>
+            <span class="n">include_parent_series</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">has_parent_pack</span><span class="p">:</span>
+                <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
 
-            <span class="k">if</span> <span class="s2">"columns"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">+=</span> <span class="n">columns</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">][</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">=</span> <span class="n">columns</span>
+        <span class="k">elif</span> <span class="n">along</span> <span class="o">==</span> <span class="s2">"input"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">has_parent_output</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span>
+                <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw_parent_output</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"select"</span> <span class="ow">in</span> <span class="n">raw_parent_output</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"inherit.along='input' requires parent 'output' to be a singleton "</span>
+                    <span class="s2">"store declaring 'select:'."</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">parent_input</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"inherit.along='input' requires parent 'input' to exist."</span>
+                <span class="p">)</span>
+            <span class="n">clean_singleton</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_read_spec</span><span class="p">(</span>
+                <span class="n">raw_parent_output</span><span class="p">,</span> <span class="n">strip_select</span><span class="o">=</span><span class="kc">False</span>
+            <span class="p">)</span>
+            <span class="n">extra_constants_specs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">clean_singleton</span><span class="p">)</span>
+            <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">has_parent_pack</span><span class="p">:</span>
+                <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
 
-            <span class="n">delete_keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"series"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">along</span> <span class="o">==</span> <span class="s2">"pack"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">has_parent_pack</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"inherit.along='pack' requires the parent interface to define 'pack'."</span>
+                <span class="p">)</span>
+            <span class="n">clean_pack</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clean_read_spec</span><span class="p">(</span><span class="n">raw_parent_pack</span><span class="p">,</span> <span class="n">strip_select</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">clean_pack</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_merge_mapping_columns</span><span class="p">(</span><span class="n">clean_pack</span><span class="p">,</span> <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
+            <span class="n">composed_input</span> <span class="o">=</span> <span class="n">clean_pack</span>
+            <span class="n">include_parent_series</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"pack"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">has_parent_output</span><span class="p">:</span>
+                <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"output"</span><span class="p">)</span>
 
-        <span class="c1"># Parameters from parents shouldn't be modifled, they become constants.</span>
-        <span class="k">if</span> <span class="s2">"parameters"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">:</span>
-            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">])</span>
-            
-            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Inheriting parent parameters as constants."</span><span class="p">)</span>
-            <span class="k">if</span> <span class="s2">"constants"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]</span>
-            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"hstack"</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"specifications"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">])</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-                    <span class="s2">"type"</span> <span class="p">:</span> <span class="s2">"hstack"</span><span class="p">,</span>
-                    <span class="s2">"specifications"</span> <span class="p">:</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]]</span>
-                <span class="p">}</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Unrecognised inherit.along=</span><span class="si">{</span><span class="n">along</span><span class="si">!r}</span><span class="s2">. Expected 'output', "</span>
+                <span class="s2">"{'key': '&lt;foreign_key&gt;'}, 'input', or 'pack'."</span>
+            <span class="p">)</span>
 
-            <span class="k">if</span> <span class="s2">"mapping"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">mapping</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapping</span>
+        <span class="c1"># Series from parents should be converted to type series and added to input</span>
+        <span class="c1"># when inheriting along the parent's input grain.</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">include_parent_series</span>
+            <span class="ow">and</span> <span class="s2">"series"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span>
+            <span class="ow">and</span> <span class="s2">"series"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span>
+        <span class="p">):</span>
+            <span class="n">series_copy</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"series"</span><span class="p">])</span>
+            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">series_copy</span><span class="p">)</span>
+            <span class="n">series</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"series"</span><span class="p">,</span>
+                <span class="s2">"index"</span><span class="p">:</span> <span class="n">series_copy</span><span class="p">[</span><span class="s2">"index"</span><span class="p">],</span>
+                <span class="s2">"specifications"</span><span class="p">:</span> <span class="n">series_copy</span><span class="p">,</span>
+            <span class="p">}</span>
+            <span class="n">composed_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hstack_append_spec</span><span class="p">(</span>
+                <span class="n">composed_input</span><span class="p">,</span> <span class="n">series</span><span class="p">,</span> <span class="n">mapping</span><span class="o">=</span><span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">columns</span>
+            <span class="p">)</span>
+            <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"series"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">include_parent_series</span> <span class="ow">and</span> <span class="s2">"series"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">:</span>
+            <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"series"</span><span class="p">)</span>
 
-            <span class="k">if</span> <span class="s2">"columns"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">+=</span> <span class="n">columns</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">][</span><span class="s2">"columns"</span><span class="p">]</span> <span class="o">=</span> <span class="n">columns</span>
-                
-                
-            <span class="n">delete_keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"parameters"</span><span class="p">)</span>
+        <span class="c1"># Parameters from parents shouldn't be modified; they become constants.</span>
+        <span class="n">composed_constants</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">parent_constants</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"parameters"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span> <span class="ow">and</span> <span class="s2">"parameters"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span><span class="p">:</span>
+            <span class="n">raw_params</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">])</span>
+            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">raw_params</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Inheriting parent parameters as constants."</span><span class="p">)</span>
+            <span class="n">composed_constants</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hstack_append_spec</span><span class="p">(</span>
+                <span class="n">composed_constants</span><span class="p">,</span>
+                <span class="n">raw_params</span><span class="p">,</span>
+                <span class="n">mapping</span><span class="o">=</span><span class="n">mapping</span><span class="p">,</span>
+                <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">delete_from_parent</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"parameters"</span><span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">delete_keys</span><span class="p">:</span>
-            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">singleton_spec</span> <span class="ow">in</span> <span class="n">extra_constants_specs</span><span class="p">:</span>
+            <span class="n">spec_copy</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">singleton_spec</span><span class="p">)</span>
+            <span class="n">mapping</span><span class="p">,</span> <span class="n">columns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_extract_mapping_columns</span><span class="p">(</span><span class="n">spec_copy</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Promoting singleton parent output into constants via inherit.along='input'."</span><span class="p">)</span>
+            <span class="n">composed_constants</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hstack_append_spec</span><span class="p">(</span>
+                <span class="n">composed_constants</span><span class="p">,</span>
+                <span class="n">spec_copy</span><span class="p">,</span>
+                <span class="n">mapping</span><span class="o">=</span><span class="n">mapping</span><span class="p">,</span>
+                <span class="n">columns</span><span class="o">=</span><span class="n">columns</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="c1"># Materialise composed_input and composed_constants directly on self._parent._data</span>
+        <span class="c1"># after detaching ancestor copies so multi-hop chains do not re-stack stale grains.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_detach_key_from_chain</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">,</span> <span class="s2">"input"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">composed_input</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"input"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="o">=</span> <span class="n">composed_input</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_detach_key_from_chain</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">,</span> <span class="s2">"constants"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">composed_constants</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"constants"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ignore_keys</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"constants"</span><span class="p">]</span> <span class="o">=</span> <span class="n">composed_constants</span>
+
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">delete_from_parent</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_detach_key_from_chain</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s2">"input"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="ow">and</span> <span class="s2">"input"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_validate_child_input_grain</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">[</span><span class="s2">"input"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span>
+            <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_extract_review_write_fields</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
