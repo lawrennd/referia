@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002D"
 last_updated: "2026-12-23"
-status: "Proposed"
+status: "Accepted"
 compressed: false
 related_requirements: ["0010", "0018"]
 related_cips: ["001D", "0023", "0024", "002A", "002B", "002E", "002F"]
@@ -24,7 +24,7 @@ title: "referia run: execute a chained pipeline end to end"
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work (2026-12-23)
 - [ ] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
