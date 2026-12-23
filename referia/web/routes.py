@@ -2808,10 +2808,43 @@ def _flush_after_populate_batch(reviewer, target: str | None = None) -> bool:
     return True
 
 
+def _refresh_ticked_indices(reviewer, spec: dict, working: list) -> set:
+    """Working rows whose ``refresh_if`` checkbox is on, for populate-all.
+
+    Reads the partition Series when it is visible, so a large store is not
+    walked row by row; otherwise asks each row. The caller restores the index.
+    """
+    field = _populate_refresh_if_field(spec)
+    if not field:
+        return set()
+    series = _column_series(reviewer, field)
+    if series is not None:
+        try:
+            values = series.reindex(working).tolist()
+            return {i for i, val in zip(working, values) if _checkbox_checked(val)}
+        except Exception:
+            log.debug("Could not read refresh_if column %s in one pass", field)
+    ticked = set()
+    for idx in working:
+        try:
+            reviewer.set_index(idx)
+        except Exception:
+            continue
+        if _refresh_if_checked(reviewer, spec):
+            ticked.add(idx)
+    return ticked
+
+
 def _unfilled_working(
-    reviewer, column: str, working: list, spec: dict | None = None
+    reviewer,
+    column: str,
+    working: list,
+    spec: dict | None = None,
+    refresh: set | None = None,
 ) -> tuple[list, int] | None:
-    """Split *working* into unfilled indices and a filled count, in one read.
+    """Split *working* into indices to run and a filled count, in one read.
+
+    Rows in *refresh* (ticked ``refresh_if``) run even when already filled.
 
     Avoids ``set_index`` + ``get_value`` on every already-filled row, which
     dominates incremental populate-all runs over large stores. ``None`` when
@@ -2830,7 +2863,7 @@ def _unfilled_working(
     unfilled = []
     n_filled = 0
     for idx, val in zip(working, values):
-        if _value_is_filled(val, spec):
+        if _value_is_filled(val, spec) and not (refresh and idx in refresh):
             n_filled += 1
         else:
             unfilled.append(idx)
@@ -2847,7 +2880,12 @@ def _run_populate_all_and_respond(
     *,
     paused: bool = False,
 ) -> HTMLResponse:
-    """Run at most ``args.batch`` unfilled rows; return a progress chip."""
+    """Run at most ``args.batch`` rows; return a progress chip.
+
+    Runs unfilled rows, plus filled rows whose ``refresh_if`` checkbox is on.
+    A row that succeeds has its checkbox cleared, as the per-row button does,
+    so later batches do not run it again.
+    """
     compute_spec = _build_populate_compute_spec(btn_spec, field)
     if compute_spec is None:
         return HTMLResponse(
@@ -2896,8 +2934,12 @@ def _run_populate_all_and_respond(
     try:
         if not paused:
             candidates = working
+            ticked: set = set()
             if skip_filled:
-                split = _unfilled_working(reviewer, target, working, btn_spec)
+                ticked = _refresh_ticked_indices(reviewer, btn_spec, working)
+                split = _unfilled_working(
+                    reviewer, target, working, btn_spec, refresh=ticked
+                )
                 if split is not None:
                     candidates, n_prefilled = split
                     n_skipped += n_prefilled
@@ -2910,7 +2952,7 @@ def _run_populate_all_and_respond(
                     current = None
                 idx_key = str(idx)
                 if skip_filled:
-                    if _value_is_filled(current, btn_spec):
+                    if idx not in ticked and _value_is_filled(current, btn_spec):
                         n_skipped += 1
                         n_classified += 1
                         continue
@@ -2956,6 +2998,10 @@ def _run_populate_all_and_respond(
                     else:
                         n_fail += 1
                         _log_route_error("Populate all", exc, field=field, index=idx)
+            for idx in populated:
+                if idx in ticked:
+                    reviewer.set_index(idx)
+                    _clear_refresh_if(reviewer, btn_spec)
             n_classified += n_ok
             if n_ok or n_skipped:
                 saved_ok = _flush_after_populate_batch(reviewer, target=target)
