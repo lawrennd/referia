@@ -1928,6 +1928,113 @@ class TestPostPopulateAll:
         # 3 filled + 2 populated of 6.
         assert "5/6" in response.text
 
+    def _refresh_reviewer(self, *, batch=10, concurrency=1, columns=True):
+        """Six filled rows; ``refresh_units`` ticked on r1, r3 and r4."""
+        reviewer = self._listing_reviewer()
+        btn = reviewer.get_review_specs.return_value[0]
+        btn["args"].update(
+            {"batch": batch, "concurrency": concurrency, "refresh_if": "refresh_units"}
+        )
+        working = [f"r{i}" for i in range(6)]
+        reviewer.working_indices.return_value = working
+        frame = pd.DataFrame(
+            {
+                "units": ["x"] * 6,
+                "refresh_units": [False, True, None, "True", True, "False"],
+            },
+            index=pd.Index(working, name="Name"),
+            dtype=object,
+        )
+        reviewer._data._d = {"cache": frame} if columns else {}
+        current = {"idx": None}
+        reviewer.ran = []
+        reviewer.frame = frame
+
+        def _set_index(idx):
+            current["idx"] = idx
+
+        def _get_value(col):
+            if current["idx"] is None or col not in frame.columns:
+                return None
+            return frame.at[current["idx"], col]
+
+        def _set_value(col, value):
+            frame.at[current["idx"], col] = value
+
+        def _run_batch(indices, _spec, concurrency=1):
+            reviewer.ran.extend(indices)
+            return {}
+
+        reviewer.set_index.side_effect = _set_index
+        reviewer.get_value.side_effect = _get_value
+        reviewer.set_value.side_effect = _set_value
+        reviewer.run_populate.side_effect = lambda _s: reviewer.ran.append(
+            current["idx"]
+        )
+        reviewer.run_populate_batch.side_effect = _run_batch
+        return reviewer
+
+    @pytest.mark.parametrize("concurrency", [1, 4])
+    @pytest.mark.parametrize("columns", [True, False])
+    def test_refresh_if_reruns_ticked_filled_rows(self, concurrency, columns):
+        reviewer = self._refresh_reviewer(concurrency=concurrency, columns=columns)
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                first = client.post("/populate-all/_segment")
+                assert reviewer.ran == ["r1", "r3", "r4"]
+                second = client.post("/populate-all/_segment")
+        assert "6/6" in first.text
+        assert 'hx-trigger="load' not in first.text
+        # Ticks were cleared, so a second press has nothing to do.
+        assert reviewer.ran == ["r1", "r3", "r4"]
+        assert "6/6" in second.text
+        assert list(reviewer.frame.loc[["r1", "r3", "r4"], "refresh_units"]) == [
+            False,
+            False,
+            False,
+        ]
+
+    def test_refresh_if_chains_across_batches(self):
+        reviewer = self._refresh_reviewer(batch=2)
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                first = client.post("/populate-all/_segment")
+                assert reviewer.ran == ["r1", "r3"]
+                assert "5/6" in first.text
+                assert 'hx-trigger="load delay:50ms"' in first.text
+                last = client.post("/populate-all/_segment")
+        assert reviewer.ran == ["r1", "r3", "r4"]
+        assert "6/6" in last.text
+
+    def test_refresh_if_keeps_tick_on_failed_row(self):
+        reviewer = self._refresh_reviewer(concurrency=4)
+        reviewer.run_populate_batch.side_effect = (
+            lambda indices, _spec, concurrency=1: {"r3": RuntimeError("boom")}
+        )
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                response = client.post("/populate-all/_segment")
+        assert "1 failed" in response.text
+        assert "5/6" in response.text
+        assert reviewer.frame.at["r3", "refresh_units"] == "True"
+        assert reviewer.frame.at["r1", "refresh_units"] is False
+
+    def test_refresh_if_ticks_cleared_before_flush(self):
+        reviewer = self._refresh_reviewer()
+        at_save = []
+        reviewer.save_flows.side_effect = lambda: at_save.append(
+            reviewer.frame.at["r1", "refresh_units"]
+        )
+        reviewer.save_cache_flows.side_effect = reviewer.save_flows.side_effect
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory="/tmp")
+            with TestClient(app) as client:
+                client.post("/populate-all/_segment")
+        assert at_save == [False]
+
     def test_flush_skipped_when_save_flows_missing(self):
         reviewer = self._listing_reviewer()
         reviewer.save_flows = None
