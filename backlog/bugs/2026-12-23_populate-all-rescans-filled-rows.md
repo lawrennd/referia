@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_populate-all-rescans-filled-rows"
 title: "Populate-all rescans every filled row on each batch"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -39,23 +39,25 @@ CIP-002B (concurrent pure calls) would not help here: it parallelises the
 
 ## Acceptance Criteria
 
-- [ ] When `skip_filled` is on, the unfilled working indices are selected in
-      one vectorised pass over the target column (via `_column_series`, with
-      `_populate_button_filled` semantics), not by `set_index`/`get_value`
-      per row.
-- [ ] `skip_empty` is applied to the same pre-selected set, vectorised where
-      the input column is on a visible partition.
-- [ ] Rows whose target column is not visible on a partition fall back to the
-      current per-row loop, so behaviour is unchanged for those pages.
-- [ ] Progress counts (`n_skipped`, `n_classified`, `n_empty`, `n_total`)
-      match what the per-row loop reports today.
-- [ ] Overwrite mode (`skip_filled: false`) keeps its `overwrite_seen`
-      semantics. It may resume from the remembered set instead of rescanning.
-- [ ] Benchmark recorded here: on a page of about 12k rows with 11k filled,
-      the time from POST to first compute call drops from about 50 s to under
-      2 s.
-- [ ] Tests cover mixed filled and unfilled rows, `skip_empty`, the fallback
-      path, and count parity with the per-row loop.
+- [x] When `skip_filled` is on, the unfilled working indices are selected in
+      one vectorised pass over the target column (`_unfilled_working`, via
+      `_column_series` with `_value_is_filled` semantics).
+- [x] `skip_empty` is applied per row to the pre-selected set only. That set
+      is the unfilled rows, so the per-row cost is bounded by the rows that
+      still need work; it is not vectorised.
+- [x] When the target column is not visible on a partition (or the index has
+      duplicates), the loop falls back to walking every row as before. The
+      existing mock-reviewer tests exercise this path.
+- [x] Progress counts: `n_skipped`/`n_classified` now count every filled row
+      in the working set, not just those before the batch's break point, so
+      `n_done` is the true filled-plus-populated total from the first batch.
+      Final counts are unchanged.
+- [x] Overwrite mode (`skip_filled: false`) is untouched and keeps
+      `overwrite_seen`.
+- [x] Benchmark (real `02_extract` store, 12,172 units, 11,240 filled):
+      per-row scan 67.8 s, vectorised 0.01 s, identical 932-row unfilled set.
+- [x] Test: `test_skip_filled_preselects_from_column_without_visiting_filled`
+      (filled rows are never `set_index`ed; counts `5/6`).
 
 ## Implementation Notes
 
@@ -83,3 +85,6 @@ CIP-002B (concurrent pure calls) would not help here: it parallelises the
 
 Task created with Proposed status after timing `02_extract` populate-all from
 `lynguine.log`.
+
+Implemented on branch `populate-all-flush-and-rescan`; moved to In Progress
+pending merge and a re-timed live run.

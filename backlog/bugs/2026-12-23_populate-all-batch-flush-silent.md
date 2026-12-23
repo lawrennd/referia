@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_populate-all-batch-flush-silent"
 title: "Populate-all batch flush can fail silently, leaving results only in memory"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -50,20 +50,36 @@ to rule out:
 - The new values are written to a partition (for example cache) that
   `_save_flow_types` does not persist for this page.
 
+### Root cause (confirmed 2026-12-23)
+
+The write raised inside lynguine and the exception was swallowed. When
+`extracts.parquet` is read back, `concern_payload` and `benefit_payload` hold
+JSON strings (`'{"concern": "NO_CONCERN"}'`). `llm_extract_phrases` returns a
+`dict` for new rows. `_object_column_to_arrow` (`lynguine/access/io.py`)
+JSON-encoded a column only when its *first* non-missing cell was a dict. The
+old rows come first and are strings, so the new dict cells reached `pa.array`
+raw and the write failed with
+`ArrowTypeError: Expected bytes, got a 'dict' object`. Every batch flush since
+the first new row failed this way. The phrase columns are consistent (lists of
+phrase dicts on disk and in new rows) and were not involved. The inherit
+candidates listed above were ruled out.
+
 ## Acceptance Criteria
 
-- [ ] Root cause for `02_extract` identified and recorded here.
-- [ ] A failed batch flush is logged at `warning` (or higher) with the exception
-      and the target store path, through `_log_route_error` or equivalent.
-- [ ] A failed flush is visible in the progress chip (for example "N populated,
-      not saved"), and chaining stops rather than computing more unsaved rows.
-- [ ] lynguine's `_save_flow_types` logs the resolved store path and logs a
-      second line after `write_data` returns, so "saved" in the log means saved.
-- [ ] Regression test: a populate-all batch whose flush raises returns a
-      warning chip and does not chain.
-- [ ] Regression test (lynguine or referia): a page that inherits along
-      `output` with its own output store writes populated columns to its own
-      store.
+- [x] Root cause for `02_extract` identified and recorded here.
+- [x] A failed batch flush is logged with the exception and target, through
+      `_log_route_error` (`log.exception`, error level).
+- [x] A failed flush is visible in the progress chip ("Batch not saved to
+      disk; populate-all stopped"), and chaining stops.
+- [x] lynguine's `_save_flow_types` logs the store path before the write and a
+      `Saved` line after `write_data` returns.
+- [x] Regression test: a populate-all batch whose flush raises returns the
+      warning chip and does not chain (`test_flush_failure_stops_chaining_and_says_not_saved`).
+- [x] Regression test (lynguine): an object column of JSON strings followed by
+      new dict cells writes and round-trips
+      (`test_object_column_to_arrow_json_strings_before_new_dicts`).
+- [x] ~~Inherit-along output store test~~: not needed, the inherit path was not
+      the cause.
 
 ## Implementation Notes
 
@@ -89,3 +105,9 @@ to rule out:
 Task created with Proposed status after `02_extract` populate-all ran for
 about 15 minutes with per-batch "Saving" log lines but no change to
 `extracts.parquet`.
+
+Root cause confirmed by reproducing a single-row save against the real store
+in a scratch directory. Moved to In Progress. Fixes on branch
+`populate-all-flush-and-rescan` (referia) and `parquet-mixed-dict-columns`
+(lynguine). The same reproduction saves cleanly with the lynguine fix. Full
+suites pass (referia 1611, lynguine 1570).
