@@ -301,7 +301,8 @@ async def _plan_response(request: Request, reviewer: Any, name: str) -> HTMLResp
             _plan, request, root, _run_settings(spec), count_rows=True
         )
     except PipelineRunError as exc:
-        return HTMLResponse(f'<span class="status-error">&#10007; {_esc(exc)}</span>')
+        _log_route_error("Run plan", exc, name=name)
+        return HTMLResponse(_user_error_html("Run plan"))
     except Exception as exc:
         _log_route_error("Run plan", exc, name=name)
         return HTMLResponse(_user_error_html("Run plan"))
@@ -321,7 +322,8 @@ async def _start_response(request: Request, reviewer: Any, name: str) -> HTMLRes
     try:
         plan = await run_in_threadpool(_plan, request, root, settings, count_rows=False)
     except PipelineRunError as exc:
-        return HTMLResponse(f'<span class="status-error">&#10007; {_esc(exc)}</span>')
+        _log_route_error("Run start", exc, name=name)
+        return HTMLResponse(_user_error_html("Run start"))
     if plan.missing_ancestors:
         return HTMLResponse(_plan_html(plan, name))
     run_id = _new_run_id()
