@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_cip002c-presence-filter-predicate"
 title: "Presence filter: _is_empty_cell and the working_indices branch"
-status: "Ready"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -25,12 +25,12 @@ other filter types.
 
 ## Acceptance Criteria
 
-- [ ] Empty: `None`, float NaN, blank-after-strip strings, strings equal (after strip) to an `empty_values` entry, and zero-length `list` / `tuple` / `dict` / `set` / numpy array.
-- [ ] Filled: everything else, including `0`, `0.0` and `False`.
-- [ ] `any` (the default) leaves the working set unchanged.
-- [ ] `filled` and `empty` partition the rows; together they equal the unfiltered set.
-- [ ] Unit tests cover each case above, plus a small frame mixing lists, blank strings, NaN, sentinels and zeros.
-- [ ] Unknown filter `type` strings still fall through to categorical.
+- [x] Empty: `None`, float NaN, blank-after-strip strings, strings equal (after strip) to an `empty_values` entry, and zero-length `list` / `tuple` / `dict` / `set` / numpy array.
+- [x] Filled: everything else, including `0`, `0.0` and `False`.
+- [x] `any` (the default) leaves the working set unchanged.
+- [x] `filled` and `empty` partition the rows; together they equal the unfiltered set.
+- [x] Unit tests cover each case above, plus a small frame mixing lists, blank strings, NaN, sentinels and zeros.
+- [x] Unknown filter `type` strings still fall through to categorical.
 
 ## Implementation Notes
 
@@ -47,3 +47,9 @@ Work in a worktree; the live `/Users/neil/lawrennd/referia` checkout serves
 ### 2026-12-23
 
 Task created with Ready status after CIP-002C was accepted.
+
+Implemented `WebReviewer._is_empty_cell` and the `presence` branch in
+`working_indices` on branch `cip002c-impl`, with unit tests covering missing
+values, NaN/NA, blank and sentinel strings, zero-length containers/arrays,
+numeric/boolean zeros, partition invariants, unsaved edits, and unknown-type
+categorical fallthrough.

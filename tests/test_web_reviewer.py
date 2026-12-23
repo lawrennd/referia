@@ -2135,6 +2135,141 @@ class TestRowsAndFilters:
         reviewer.set_filter_state({"complete": "false"})
         assert reviewer.working_indices() == ["b", "c"]
 
+    def test_is_empty_cell_predicate(self):
+        import numpy as np
+
+        from referia.assess.web_review import WebReviewer
+
+        is_empty = WebReviewer._is_empty_cell
+
+        # Missing / NaN / NA
+        assert is_empty(None) is True
+        assert is_empty(float("nan")) is True
+        assert is_empty(np.nan) is True
+        assert is_empty(np.float32("nan")) is True
+        assert is_empty(pd.NA) is True
+        assert is_empty(pd.NaT) is True
+
+        # Blank and sentinel strings
+        assert is_empty("") is True
+        assert is_empty("   \n\t ") is True
+        assert is_empty("NO_CONCERN", ["NO_CONCERN", "[]"]) is True
+        assert is_empty("  NO_CONCERN  ", [" NO_CONCERN "]) is True
+        assert is_empty("[]", ["NO_CONCERN", "[]"]) is True
+        assert is_empty("NO_CONCERN", "NO_CONCERN") is True
+        assert is_empty("NO_CONCERN") is False
+        assert is_empty("Substantive comment") is False
+
+        # Sized containers
+        assert is_empty([]) is True
+        assert is_empty(()) is True
+        assert is_empty({}) is True
+        assert is_empty(set()) is True
+        assert is_empty(frozenset()) is True
+        assert is_empty(np.array([])) is True
+        assert is_empty(np.empty((0, 3))) is True
+        assert is_empty(np.array(np.nan)) is True
+
+        # Filled values — including 0, 0.0 and False
+        assert is_empty(0) is False
+        assert is_empty(0.0) is False
+        assert is_empty(False) is False
+        assert is_empty(True) is False
+        assert is_empty(["concern a"]) is False
+        assert is_empty(("x",)) is False
+        assert is_empty({"k": "v"}) is False
+        assert is_empty({"x"}) is False
+        assert is_empty(np.array(["a"])) is False
+        assert is_empty(np.array([0.0, 1.0])) is False
+        assert is_empty(np.array(0)) is False
+
+    def test_presence_filter_partitions_working_set(self):
+        import numpy as np
+
+        all_ids = [
+            "missing",
+            "nan",
+            "blank",
+            "sentinel",
+            "empty_list",
+            "empty_arr",
+            "phrases",
+            "zero",
+            "false_val",
+            "text",
+        ]
+        reviewer, _, storage = _build_reviewer(
+            index_vals=all_ids,
+            col_vals={"concerns": None},
+            review=[{"type": "Textarea", "field": "concerns"}],
+            extra={
+                "display": {"layout": "inline_list"},
+                "filters": [
+                    {
+                        "field": "concerns",
+                        "type": "presence",
+                        "empty_values": ["NO_CONCERN", "[]"],
+                    }
+                ],
+            },
+        )
+        storage[("missing", "concerns")] = None
+        storage[("nan", "concerns")] = float("nan")
+        storage[("blank", "concerns")] = "   "
+        storage[("sentinel", "concerns")] = " NO_CONCERN "
+        storage[("empty_list", "concerns")] = []
+        storage[("empty_arr", "concerns")] = np.array([])
+        storage[("phrases", "concerns")] = ["data privacy"]
+        storage[("zero", "concerns")] = 0
+        storage[("false_val", "concerns")] = False
+        storage[("text", "concerns")] = "Needs clarification"
+
+        # Default ("any") leaves working set unchanged.
+        assert reviewer.working_indices() == all_ids
+        reviewer.set_filter_state({"concerns": "Any"})
+        assert reviewer.working_indices() == all_ids
+        reviewer.set_filter_state({"concerns": "unknown-value"})
+        assert reviewer.working_indices() == all_ids
+
+        reviewer.set_filter_state({"concerns": "empty"})
+        empty_rows = reviewer.working_indices()
+        assert empty_rows == [
+            "missing",
+            "nan",
+            "blank",
+            "sentinel",
+            "empty_list",
+            "empty_arr",
+        ]
+
+        reviewer.set_filter_state({"concerns": "filled"})
+        filled_rows = reviewer.working_indices()
+        assert filled_rows == ["phrases", "zero", "false_val", "text"]
+
+        # Filled and empty partition the unfiltered rows.
+        assert set(empty_rows).isdisjoint(filled_rows)
+        assert set(empty_rows) | set(filled_rows) == set(all_ids)
+
+        # Unsaved edits via set_value are seen immediately through _cell.
+        reviewer.set_index("blank")
+        reviewer.set_value("concerns", "Filled in session")
+        assert "blank" in reviewer.working_indices()
+
+    def test_unknown_filter_type_falls_through_to_categorical(self):
+        reviewer, _, storage = _build_reviewer(
+            index_vals=["a", "b", "c"],
+            col_vals={"stage": ""},
+            extra={
+                "display": {"layout": "inline_list"},
+                "filters": [{"field": "stage", "type": "custom_unknown"}],
+            },
+        )
+        storage[("a", "stage")] = "draft"
+        storage[("b", "stage")] = "final"
+        storage[("c", "stage")] = "draft"
+        reviewer.set_filter_state({"stage": ["draft"]})
+        assert reviewer.working_indices() == ["a", "c"]
+
     def test_contains_filter_words_and_exact(self):
         reviewer, _, storage = _build_reviewer(
             index_vals=["a", "b", "c"],

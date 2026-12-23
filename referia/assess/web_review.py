@@ -45,9 +45,11 @@ from __future__ import annotations
 import logging
 import math
 import re
+from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from lynguine import log as _lynguine_log
@@ -851,6 +853,20 @@ class WebReviewer:
                         )
                         is want_true
                     ]
+                elif ftype == "presence":
+                    if constraint is None:
+                        continue
+                    mode = str(constraint).strip().lower()
+                    if mode not in ("filled", "empty"):
+                        continue
+                    empty_values = spec.get("empty_values") or ()
+                    want_empty = mode == "empty"
+                    indices = [
+                        idx
+                        for idx in indices
+                        if self._is_empty_cell(_cell(idx, field), empty_values)
+                        is want_empty
+                    ]
                 elif ftype == "date_range":
                     if not isinstance(constraint, dict):
                         continue
@@ -967,6 +983,46 @@ class WebReviewer:
         if text in ("false", "0", "no"):
             return False
         return None
+
+    @staticmethod
+    def _is_empty_cell(
+        val: Any, empty_values: Iterable[Any] | None = ()
+    ) -> bool:
+        """Return True when *val* counts as empty for ``type: presence`` filters.
+
+        Empty covers ``None``, NaN/NA, blank-after-strip strings, strings
+        matching an entry of *empty_values* after stripping, and zero-length
+        containers (``list``, ``tuple``, ``dict``, ``set``, ``frozenset``,
+        ``numpy.ndarray``). Everything else — including ``0``, ``0.0`` and
+        ``False`` — is filled.
+        """
+        if val is None or val is pd.NA or val is pd.NaT:
+            return True
+        if isinstance(val, np.ndarray):
+            if val.ndim == 0:
+                return WebReviewer._is_empty_cell(val.item(), empty_values)
+            return len(val) == 0
+        if isinstance(val, (float, np.floating)) and math.isnan(float(val)):
+            return True
+        if isinstance(val, str):
+            stripped = val.strip()
+            if not stripped:
+                return True
+            if empty_values:
+                if isinstance(empty_values, (str, bytes)):
+                    sentinels = {str(empty_values).strip()}
+                else:
+                    sentinels = {
+                        str(item).strip()
+                        for item in empty_values
+                        if item is not None
+                    }
+                if stripped in sentinels:
+                    return True
+            return False
+        if isinstance(val, (list, tuple, dict, set, frozenset)):
+            return len(val) == 0
+        return False
 
     @staticmethod
     def _contains_match(val: Any, query: str, mode: str = "words") -> bool:

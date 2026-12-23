@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002C"
 last_updated: "2026-12-23"
-status: "Accepted"
+status: "In Progress"
 compressed: false
 related_requirements:
   - "0017"
@@ -24,7 +24,7 @@ title: "Presence filter: show rows where a field is filled or empty"
 
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved, ready to start work (2026-12-23)
-- [ ] In Progress - Actively being implemented
+- [x] In Progress - Actively being implemented (2026-12-23)
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented (add reason, use superseded_by if replaced)
@@ -142,8 +142,8 @@ for the select, and a route test through `POST /filters`. Check the
 
 ## Implementation Status
 
-- [ ] `_is_empty_cell` and tests
-- [ ] `working_indices` branch and tests
+- [x] `_is_empty_cell` and tests
+- [x] `working_indices` branch and tests
 - [ ] Filter bar and `filter_defaults`
 - [ ] Documentation
 - [ ] dods-pub-dialogue migration
