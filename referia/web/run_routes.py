@@ -226,8 +226,9 @@ def _processes(request: Request) -> dict[str, subprocess.Popen]:
 
 
 def _poll_attrs(name: str, run_id: str) -> str:
+    status_route = _esc(_route(name, "status"))
     return (
-        f'hx-post="{_route(name, "status")}" hx-trigger="every 2s" '
+        f'hx-post="{status_route}" hx-trigger="every 2s" '
         f'hx-vals=\'{{"run_id": "{_esc(run_id)}"}}\' hx-swap="outerHTML"'
     )
 
