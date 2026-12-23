@@ -142,6 +142,17 @@ Referia's `Compute` subclass inherits `plan`, `call`, and `apply` unchanged.
 | vongole | The `effect` declaration on each function, carried on registry entries, and thread-safe client reuse in its LLM and embedding helpers. |
 | referia | The pool, `args.concurrency`, batch size, `chdir`, progress and the single flush. |
 
+### Provider neutrality
+
+Nothing in the pooling design depends on the LLM provider. Lynguine pools any
+entry declared `external` or `read-io`, whether it calls OpenAI, Anthropic, a
+local model server or a web fetch, and referia's batch runner only reads
+`parallel_safe`. Referia's `LLMManager` already supports OpenAI and Anthropic.
+The one OpenAI-specific piece is vongole's `llm_*` helpers, which construct
+`openai.OpenAI()` directly; making them provider-agnostic is tracked separately
+in vongole (`2026-12-23_provider-agnostic-llm-helpers`) and is not a
+prerequisite for this CIP.
+
 ### Referia and vongole changes
 
 In `referia/web/routes.py::_run_populate_all_and_respond` and
@@ -258,7 +269,7 @@ are required for existing reviews. Progress chip, chaining, pause and
 - [x] Lynguine CIP-0034 (`plan` / `call` / `apply`) accepted
 - [x] Lynguine CIP-0034 split implemented with regression tests (lynguine #133; closed in #135)
 - [x] Vongole emits `effect` on registry entries (vongole #41)
-- [ ] Vongole `OpenAI` client reuse across threads (vongole #42, open)
+- [x] Vongole `OpenAI` client reuse across threads (vongole #42)
 - [ ] Referia `run_populate_batch` and `args.concurrency` support
 - [ ] Thread-safe `LLMManager` / `CostTracker`
 - [ ] Study config updated and serial/concurrent equivalence checked
