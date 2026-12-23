@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002C"
 last_updated: "2026-12-23"
-status: "Proposed"
+status: "Accepted"
 compressed: false
 related_requirements:
   - "0017"
@@ -23,7 +23,7 @@ title: "Presence filter: show rows where a field is filled or empty"
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work (2026-12-23)
 - [ ] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
