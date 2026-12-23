@@ -1,7 +1,7 @@
 ---
 id: "2026-12-23_populate-all-batch-flush-silent"
 title: "Populate-all batch flush can fail silently, leaving results only in memory"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-23"
 last_updated: "2026-12-23"
@@ -111,3 +111,7 @@ in a scratch directory. Moved to In Progress. Fixes on branch
 `populate-all-flush-and-rescan` (referia) and `parquet-mixed-dict-columns`
 (lynguine). The same reproduction saves cleanly with the lynguine fix. Full
 suites pass (referia 1611, lynguine 1570).
+
+Merged in referia #117 and lynguine #130; verified live on port 8002
+(`Saved data for flow type 'output' to _data/corpus/extracts.parquet` logged
+every ~12.5 s with mtime advancing). Marked Completed.

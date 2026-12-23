@@ -5,14 +5,18 @@ id: "002B"
 last_updated: "2026-12-23"
 status: "Proposed"
 compressed: false
-related_requirements: []
+related_requirements:
+  - "0018"
+  - "0001"
 related_cips:
   - "001D"
   - "0015"
+  - "0021"
 tags:
 - cip
 - web
 - populate
+- compute
 - llm
 - performance
 title: "Concurrent Populate-All: Serial Read, Pooled Pure Call, Serial Write"
@@ -33,12 +37,15 @@ title: "Concurrent Populate-All: Serial Read, Pooled Pure Call, Serial Write"
 ## Summary
 
 `PopulateButton` "… all" (CIP-001D) processes `args.batch` rows per POST, but
-runs the compute for those rows one after another. For LLM computes the wall
-time is almost entirely network latency, so a full extraction pass is slow:
-in `dods-pub-dialogue` 11,240 units × 2 passes ≈ 22,500 sequential
-`gpt-4o-mini` calls, 6–9 hours at ~1 s per call.
+runs the compute for those rows one after another. For any network- or
+server-bound compute — LLM completions and classifications, embedding APIs,
+HTTP document fetches (`fetch_source`), or external validation endpoints — the
+wall time is almost entirely network latency. In `dods-pub-dialogue`
+11,240 units × 2 passes ≈ 22,500 sequential `gpt-4o-mini` calls take 6–9 hours
+at ~1.1 s per call.
 
-This CIP splits each batch into three phases:
+This CIP splits each batch into three phases across all `PopulateButton`
+computes (not specific to a single LLM helper):
 
 1. **Read (serial).** For each candidate row, focus the index, decide whether
    the compute should run (refresh / missing / memo rules unchanged), and
@@ -50,8 +57,8 @@ This CIP splits each batch into three phases:
    the declared target fields with the existing write rules (mode, mutability,
    `on_error: empty`, memo digest). Then `save_flows` once, as today.
 
-Concurrency is declared in YAML (`args.concurrency`), so the configuration
-still carries the flow.
+Concurrency is declared per button in YAML (`args.concurrency`), so the
+configuration still carries the flow.
 
 ## Motivation
 
@@ -93,52 +100,79 @@ Alternatives considered and rejected:
 - Inputs still come only from declared fields via `row_args` / `column_args`.
 - Outputs still go only to the compute's declared `field:` targets, through
   `set_value_column`, and are persisted only by `save_flows`.
-- The pooled phase sees resolved values, never the data object. A function
-  that needs the compute context (`context: true` in its registry entry) is
-  not pure in this sense and always runs on the serial path.
+- The pooled phase sees resolved values, never the data object. Whether an
+  entry may be pooled is decided by lynguine (`plan.parallel_safe`, CIP-0034
+  *Pooling policy*): the entry must not need the compute context, must not use
+  `function_args`, and must declare a vongole `effect` of `external` or
+  `read-io`. Decision (2026-12-23): `pure`, `pure-seeded`, `state-passing` and
+  undeclared entries always run serially; the reasons are tabulated in
+  CIP-0034. Referia pools only plans that report `parallel_safe`, so LLM
+  seeds (`llm_extract_phrases`, `llm_embed`), HTTP fetches (`fetch_source`)
+  and other server-bound candidates share one path, and anything else keeps
+  today's serial behaviour. Referia never decides safety itself.
 - With deterministic settings (temperature 0, diskcache keyed on prompt,
   model and temperature) the stored results are identical to a serial run;
   writes happen in index order, so the store content does not depend on
   thread scheduling.
 
-### Lynguine dependency
+### Lynguine dependency (lynguine CIP-0034)
 
 `lynguine.assess.compute.Compute.run` currently interleaves read, call and
 write for one focused index, and the closure from `gca_` resolves kwargs from
-`data` inside the call. The split needs a small lynguine refactor that keeps
-`run` behaviour byte-identical:
+`data` inside the call. Lynguine CIP-0034 splits single-entry execution while
+keeping `run` behaviour identical:
 
-- `Compute.plan(data, compute) -> Plan | None` — the existing should-run /
-  memo / kwargs-resolution logic for the focused index (`resolve_kwargs` is
-  already exposed on the closure for the memo path).
-- `Compute.call(plan) -> Any` — `list_function["function"](**plan.kwargs)`,
-  including the development-profile candidate scope; raises for
-  `context: true` entries.
-- `Compute.apply(data, plan, result_or_exc)` — the existing write block
+- `Compute.plan(data, compute) -> ComputePlan | None` — the existing
+  should-run / memo / kwargs-resolution logic for the focused index, plus
+  `plan.parallel_safe` (derived from the function's vongole `effect`).
+- `Compute.call(plan) -> ComputeOutcome` — invokes `plan.callable_fn(**plan.kwargs)`
+  without `data`, including the `development`-profile candidate scope.
+- `Compute.apply(data, plan, outcome) -> None` — the existing write block
   (multi-output unpack, mode, mutability, `on_error`, memo digest update).
 - `Compute.run` becomes `plan → call → apply`.
 
-This is a lynguine change and needs its own lynguine CIP, agreed before work
-starts. Referia's `Compute` subclass inherits it unchanged.
+Referia's `Compute` subclass inherits `plan`, `call`, and `apply` unchanged.
 
-### Referia change
+### Division of responsibility
 
-In `referia/web/routes.py::_run_populate_all_and_respond`:
+| Repository | Owns |
+|---|---|
+| lynguine | The `plan` / `call` / `apply` seam and the pooling rule (`parallel_safe`). |
+| vongole | The `effect` declaration on each function, carried on registry entries, and thread-safe client reuse in its LLM and embedding helpers. |
+| referia | The pool, `args.concurrency`, batch size, `chdir`, progress and the single flush. |
+
+### Referia and vongole changes
+
+In `referia/web/routes.py::_run_populate_all_and_respond` and
+`referia/assess/web_review.py`:
 
 - Read `args.concurrency` (default `1` → today's serial path, unchanged).
-- When `> 1`: collect up to `batch` candidate rows exactly as now (same skip
-  rules), build plans serially, submit `call` to a
-  `ThreadPoolExecutor(max_workers=concurrency)`, then apply results serially
-  in index order, count `n_ok` / `n_fail` as now, and flush once.
-- `WebReviewer` gains `plan_populate(index, compute_spec)` /
-  `apply_populate(plan, result)` thin wrappers that handle the `chdir` to the
-  review directory the way `run_populate` does.
+- When `> 1`: collect up to `batch` candidate rows with the existing skip
+  rules, then call `WebReviewer.run_populate_batch(indices, compute_spec,
+  concurrency=concurrency)`:
+  - Hold `os.chdir(self._directory)` across the entire batch (`plan → pool →
+    apply`) rather than toggling it only inside `plan` and `apply`, so
+    computes that resolve relative paths during `call` (such as `fetch_source`
+    writing under `files/` in a subdirectory review) see the same working
+    directory as `run_populate`.
+  - When `compute_spec` is a list of multiple entries, execute entry-by-entry
+    across the batch (`plan` all rows for entry *k* → pool `call` for
+    `parallel_safe` plans, serial `call` otherwise → `apply` all rows in index
+    order for entry *k*) so entry *k + 1* observes columns written by entry *k*.
+  - Count per-row `n_ok` / `n_fail` as today (a row fails if any entry raises
+    under `on_error: raise`, without aborting other rows in the batch), and
+    flush once via `_flush_after_populate_batch`.
 
-`LLMManager` changes for safe concurrent use:
+Client and cost-tracking thread safety:
 
-- Guard `CostTracker.log_call` and budget checks with a lock.
-- `get_client` creation under a lock (clients are reused once created).
-- `diskcache.Cache` is already thread- and process-safe.
+- In `referia/util/llm.py`: guard `CostTracker.log_call` and budget checks
+  with a `threading.Lock`, and guard `LLMManager.get_client` creation with a
+  lock (`diskcache.Cache` is already thread- and process-safe).
+- In `vongole/functions/llm.py`: reuse a cached process-level `OpenAI()`
+  client (keyed on API configuration and guarded by a lock) instead of
+  constructing a fresh `OpenAI()` / `httpx.Client` on every call, so pooled
+  threads share keep-alive TLS connections and do not leak sockets across long
+  runs.
 
 ### Configuration
 
@@ -161,22 +195,30 @@ exponential backoff handles 429s.
 
 ## Implementation Plan
 
-0. **Prerequisites** (backlog bugs, land first):
-   - `2026-12-23_populate-all-batch-flush-silent`: per-batch flushes must be
-     verifiably durable before more rows are computed per batch.
-   - `2026-12-23_populate-all-rescans-filled-rows`: on an incremental run
-     (2026-12-23, `02_extract`, 11,240 filled + ~930 new units) each 10-unit
-     batch spent ~50 s rescanning filled rows and ~13 s on calls. Concurrency
-     only addresses the 13 s, so the scan fix comes first and the benefit of
-     this CIP should be re-measured afterwards.
-1. **Lynguine CIP** (requires sign-off): `plan` / `call` / `apply` split with
-   `run` unchanged; tests that `run` output is identical on the existing suite.
-2. **Referia**:
-   - `WebReviewer.plan_populate` / `apply_populate`.
+0. **Prerequisites** (completed in referia #117 and lynguine #130):
+   - `2026-12-23_populate-all-batch-flush-silent`: fixed mixed-dict parquet
+     serialisation and surfaced failed batch flushes.
+   - `2026-12-23_populate-all-rescans-filled-rows`: pre-selected unfilled rows
+     in one vectorised pass. Live re-measurement on `dods-pub-dialogue`
+     `02_extract` (2026-12-23): 10-unit batch dropped from ~63 s to ~12.5 s
+     (10–12 s in sequential LLM calls, 0.12 s parquet save, 1.3–2.2 s
+     inter-batch HTTP round-trip). Calls are now ~90% of batch time.
+1. **Lynguine CIP-0034** (requires sign-off): `plan` / `call` / `apply` split
+   with `run` unchanged; tests that `run` output is identical on the existing
+   suite.
+2. **Vongole**:
+   - Emit `"effect": spec.effect` on registry entries (admitted and
+     candidate), so lynguine can set `parallel_safe` (CIP-0034).
+   - Reuse a thread-safe cached `OpenAI()` client in
+     `vongole.functions.llm` so concurrent calls share keep-alive connections.
+3. **Referia**:
+   - `WebReviewer.run_populate_batch` (serial `plan`, pooled `call` for
+     `parallel_safe` entries, serial `apply` in index order, review-directory
+     `chdir` held across the batch).
    - Concurrent branch in `_run_populate_all_and_respond` behind
      `args.concurrency > 1`.
    - Locks in `LLMManager` / `CostTracker`.
-3. **Study config** (`dods-pub-dialogue/02_extract.md`): set `batch` and
+4. **Study config** (`dods-pub-dialogue/02_extract.md`): set `batch` and
    `concurrency` on the extract buttons.
 
 ## Backward Compatibility
@@ -187,30 +229,37 @@ are required for existing reviews. Progress chip, chaining, pause and
 
 ## Testing Strategy
 
-- Lynguine: `run` regression tests unchanged; unit tests for `plan` /
-  `call` / `apply` covering refresh, missing, memo skip, `on_error: empty`,
-  multi-output and append/prepend modes.
+- Lynguine (CIP-0034): `run` regression tests unchanged; unit tests for
+  `plan` / `call` / `apply` covering refresh, missing, memo skip,
+  `on_error: empty`, multi-output and append/prepend modes.
 - Referia: a stub compute that sleeps and records thread identity; assert
   that results are written to the right rows in index order, that pooled
   threads never receive the data object, that `concurrency: 1` matches the
-  current path, and that one failing row counts in `n_fail` without blocking
-  the others.
-- `context: true` functions always run serially.
+  current path, that multi-entry compute lists chain across entries, and that
+  one failing row counts in `n_fail` without blocking the others.
+- `context: true`, `function_args`, and non-`external` / non-`read-io`
+  entries always run serially, even when `args.concurrency > 1`.
 - Study check: run a 200-unit slice serially and with `concurrency: 8` at
   temperature 0 and compare `extracts.parquet` row for row.
 
 ## Related Requirements
 
-None filed yet; this is a performance change to CIP-001D populate-all.
+- [REQ-0018](../requirements/req0018_rolling-populate-all.md): Rolling
+  populate-all batches that remain responsive, watchable, and pausable on
+  large corpora.
+- [REQ-0001](../requirements/req0001_compute-testable-lynguine-layering.md):
+  Testable compute layering between lynguine (`plan`/`call`/`apply`) and
+  referia (`run_populate_batch`).
 
 ## Implementation Status
 
-- [ ] Prerequisite bugs closed (silent batch flush, filled-row rescan)
-- [ ] Lynguine CIP for `plan` / `call` / `apply` agreed
-- [ ] Lynguine split implemented with regression tests
-- [ ] Referia `plan_populate` / `apply_populate`
-- [ ] Concurrent populate-all branch behind `args.concurrency`
-- [ ] Thread-safe `LLMManager` cost tracking
+- [x] Prerequisite bugs closed (silent batch flush, filled-row rescan; live batch 63 s → 12.5 s)
+- [ ] Lynguine CIP-0034 (`plan` / `call` / `apply`) accepted
+- [ ] Lynguine CIP-0034 split implemented with regression tests
+- [ ] Vongole emits `effect` on registry entries
+- [ ] Vongole `OpenAI` client reuse across threads
+- [ ] Referia `run_populate_batch` and `args.concurrency` support
+- [ ] Thread-safe `LLMManager` / `CostTracker`
 - [ ] Study config updated and serial/concurrent equivalence checked
 
 ## References
