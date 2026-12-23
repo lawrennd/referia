@@ -2641,15 +2641,12 @@ wheels = [
 [[package]]
 name = "lynguine"
 version = "0.1.2"
-source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#cced668a21fa3076b4411b61530265c4e08a9dc7" }
+source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#9c0a179f2ff98dc7efd6a5814e693205c7a96b11" }
 dependencies = [
     { name = "anyascii" },
     { name = "bibtexparser" },
     { name = "cryptography" },
     { name = "gitpython" },
-    { name = "google-api-python-client" },
-    { name = "google-auth-httplib2" },
-    { name = "gspread-pandas" },
     { name = "markdown" },
     { name = "markdownify" },
     { name = "mimesis" },
@@ -2662,9 +2659,7 @@ dependencies = [
     { name = "python-frontmatter" },
     { name = "python-liquid" },
     { name = "pyyaml" },
-    { name = "pyzmq" },
     { name = "vongole" },
-    { name = "wget" },
     { name = "xlsxwriter" },
 ]
 
@@ -2672,6 +2667,14 @@ dependencies = [
 documents = [
     { name = "pymupdf" },
     { name = "python-docx" },
+]
+fake = [
+    { name = "mimesis" },
+]
+gsheets = [
+    { name = "google-api-python-client" },
+    { name = "google-auth-httplib2" },
+    { name = "gspread-pandas" },
 ]
 parquet = [
     { name = "pyarrow" },
@@ -4618,7 +4621,7 @@ dependencies = [
     { name = "gspread-pandas", marker = "sys_platform == 'darwin'" },
     { name = "jinja2" },
     { name = "jupyter" },
-    { name = "lynguine", extra = ["documents", "parquet"] },
+    { name = "lynguine", extra = ["documents", "fake", "gsheets", "parquet"] },
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -4686,7 +4689,7 @@ requires-dist = [
     { name = "langchain-core", marker = "extra == 'llm'", specifier = ">=1.2.22,<2" },
     { name = "langchain-openai", marker = "extra == 'llm'", specifier = ">=1.1.14,<2" },
     { name = "langchain-text-splitters", marker = "extra == 'llm'", specifier = ">=1.1.2,<2" },
-    { name = "lynguine", extras = ["documents", "parquet"], git = "https://github.com/lawrennd/lynguine.git?branch=main" },
+    { name = "lynguine", extras = ["documents", "parquet", "gsheets", "fake"], git = "https://github.com/lawrennd/lynguine.git?branch=main" },
     { name = "matplotlib" },
     { name = "numpy", specifier = ">=2.0.0" },
     { name = "openai", marker = "extra == 'llm'", specifier = ">=2.26.0,<3" },
@@ -6454,12 +6457,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/b2/49/eed86bfb8863093a82cbaa52c9159be1ce2374d5ace6fe1f8e8031567e7d/websockets-17.4-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:829bcaa90be8737c132d9515d6a466e8528e3b3d050d3f3466f36ea94d3beb48", size = 306838, upload-time = "2026-10-30T15:10:32.954Z" },
     { url = "https://files.pythonhosted.org/packages/eb/27/9db924cb0dbf22eade78d98fbae77790f9bf6bc729e6ab29aef9d68e4156/websockets-17.4-py3-none-any.whl", hash = "sha256:c6bd2c9781915592b209160d0f017d4c7c82ad53075e6b0c24d2a89299e7f9e9", size = 212900, upload-time = "2026-10-30T15:10:34.482Z" },
 ]
-
-[[package]]
-name = "wget"
-version = "3.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/47/6a/62e288da7bcda82b935ff0c6cfe542970f04e29c756b0e147251b2fb251f/wget-3.2.zip", hash = "sha256:35e630eca2aa50ce998b9b1a127bb26b30dfee573702782aa982f875e3f16061", size = 10857, upload-time = "2015-10-22T15:26:37.51Z" }
 
 [[package]]
 name = "widgetsnbextension"

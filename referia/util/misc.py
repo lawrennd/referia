@@ -5,8 +5,6 @@ from pandas.api.types import is_bool_dtype, is_integer_dtype, is_float_dtype, is
 
 import pandas as pd
 
-import wget
-
 """Utility functions for helping, e.g. to create the relevant yaml files quickly."""
 # Identity function for testing 
 def identity(input):
