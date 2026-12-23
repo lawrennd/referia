@@ -114,3 +114,6 @@ notebooks/llm_test/
 requirements/README.md
 requirements/requirement_template.md
 worktrees/
+
+# Local editor workspace
+*.code-workspace
