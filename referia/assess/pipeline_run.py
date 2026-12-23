@@ -1,0 +1,482 @@
+"""Run a chained referia pipeline end to end (CIP-002D).
+
+Stages are discovered under a study root with
+:func:`referia.assess.compute.pipeline.discover_pipeline_edges`, which
+orders them by store and ``inherit`` edges. Each stage in the run range is
+opened fresh from disk, its ``execute`` buttons run over every row, and it
+is saved before the next stage opens. Stages before the run range are not
+opened; their declared outputs must already exist on disk.
+
+Both ``referia run`` and ``RunButton`` call :func:`plan_run` and
+:func:`execute_run`, so they share the study-root lock and run marker in
+:mod:`referia.assess.runner`.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from dataclasses import dataclass, field as dc_field
+from pathlib import Path
+from typing import Any, Callable, Mapping, Sequence
+
+from referia.assess.compute.pipeline import (
+    WRITE_STORE_ROLES,
+    _iter_role_stores,
+    _load_referia_stage_metas,
+    discover_pipeline_edges,
+)
+from referia.assess.runner import (
+    PopulatePlanSummary,
+    acquire_run_lock,
+    plan_populate_button,
+    run_populate_all_rows,
+)
+
+log = logging.getLogger(__name__)
+
+__all__ = [
+    "PipelineRunError",
+    "RunPlan",
+    "RunResult",
+    "StagePlan",
+    "StageResult",
+    "execute_run",
+    "missing_stage_outputs",
+    "open_stage_reviewer",
+    "plan_run",
+    "select_run_stages",
+]
+
+
+class PipelineRunError(ValueError):
+    """Raised when a run cannot be planned (unknown stage, bad range, ...)."""
+
+
+@dataclass
+class StagePlan:
+    """What a run would do for one stage."""
+
+    id: str
+    path: str
+    run: bool
+    execute: list[str] = dc_field(default_factory=list)
+    buttons: list[PopulatePlanSummary] = dc_field(default_factory=list)
+    missing_outputs: list[str] = dc_field(default_factory=list)
+    error: str | None = None
+    # Set when rows could not be counted (``error``) but an execute button
+    # may call an external service, judged from its raw spec.
+    uncounted_external: bool = False
+
+    @property
+    def n_external_rows(self) -> int:
+        return sum(b.n_to_run for b in self.buttons if b.has_external_effect)
+
+
+@dataclass
+class RunPlan:
+    """Ordered stages for a run, with dry-run counts when they were computed."""
+
+    root: Path
+    stages: list[StagePlan]
+    refresh: bool = False
+    counted: bool = False
+
+    @property
+    def run_stages(self) -> list[StagePlan]:
+        return [s for s in self.stages if s.run]
+
+    @property
+    def missing_ancestors(self) -> dict[str, list[str]]:
+        """Stages outside the run range whose declared outputs are absent."""
+        return {
+            s.id: list(s.missing_outputs)
+            for s in self.stages
+            if not s.run and s.missing_outputs
+        }
+
+    @property
+    def n_external_rows(self) -> int:
+        return sum(s.n_external_rows for s in self.run_stages)
+
+    @property
+    def uncounted_external_stages(self) -> list[str]:
+        """Run stages whose external calls could not be counted before running."""
+        return [s.id for s in self.run_stages if s.uncounted_external]
+
+    @property
+    def needs_confirmation(self) -> bool:
+        return bool(self.n_external_rows or self.uncounted_external_stages)
+
+
+@dataclass
+class StageResult:
+    id: str
+    n_ok: int = 0
+    n_fail: int = 0
+    executed: list[str] = dc_field(default_factory=list)
+    failures: dict[str, list[str]] = dc_field(default_factory=dict)
+    saved: bool = False
+    error: str | None = None
+
+
+@dataclass
+class RunResult:
+    run_id: str
+    stages: list[StageResult] = dc_field(default_factory=list)
+    state: str = "completed"
+    error: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        return self.state == "completed"
+
+    @property
+    def n_fail(self) -> int:
+        return sum(s.n_fail for s in self.stages)
+
+
+def missing_stage_outputs(stage_path: str | Path, meta: Mapping[str, Any]) -> list[str]:
+    """Declared ``output``/``pack`` stores of a stage that do not exist on disk."""
+    base = Path(stage_path).parent
+    missing: list[str] = []
+    for _role, key in _iter_role_stores(meta, WRITE_STORE_ROLES):
+        if not (base / os.path.expandvars(key)).exists():
+            missing.append(key)
+    return sorted(set(missing))
+
+
+def _ancestors(target: str, edges: Sequence[Mapping[str, str]]) -> set[str]:
+    parents: dict[str, set[str]] = {}
+    for e in edges:
+        parents.setdefault(e["to"], set()).add(e["from"])
+    seen: set[str] = set()
+    todo = [target]
+    while todo:
+        node = todo.pop()
+        for p in parents.get(node, ()):
+            if p not in seen:
+                seen.add(p)
+                todo.append(p)
+    return seen
+
+
+def _descendants(source: str, edges: Sequence[Mapping[str, str]]) -> set[str]:
+    children: dict[str, set[str]] = {}
+    for e in edges:
+        children.setdefault(e["from"], set()).add(e["to"])
+    seen: set[str] = set()
+    todo = [source]
+    while todo:
+        node = todo.pop()
+        for c in children.get(node, ()):
+            if c not in seen:
+                seen.add(c)
+                todo.append(c)
+    return seen
+
+
+def select_run_stages(
+    ordered: Sequence[str],
+    edges: Sequence[Mapping[str, str]],
+    executes: Mapping[str, Sequence[str]],
+    *,
+    to: str | None = None,
+    from_stage: str | None = None,
+    only: str | None = None,
+) -> tuple[list[str], set[str]]:
+    """Return ``(stages_in_scope, stages_to_run)`` in pipeline order.
+
+    The scope is ``to`` and its ancestors (every stage when ``to`` is
+    omitted). ``from_stage`` runs that stage and its descendants within the
+    scope; without it the run starts at the first scoped stage that declares
+    ``execute``. ``only`` is ``from_stage == to == only``.
+    """
+    if only is not None:
+        if to is not None or from_stage is not None:
+            raise PipelineRunError("--only cannot be combined with --from or --to")
+        to = from_stage = only
+    known = set(ordered)
+    for name, value in (("--to", to), ("--from", from_stage)):
+        if value is not None and value not in known:
+            raise PipelineRunError(
+                f"{name} {value!r} is not a stage; known stages: {', '.join(ordered)}"
+            )
+
+    if to is not None:
+        keep = _ancestors(to, edges) | {to}
+        scope = [s for s in ordered if s in keep]
+    else:
+        scope = list(ordered)
+
+    if from_stage is not None:
+        if from_stage not in scope:
+            raise PipelineRunError(
+                f"--from {from_stage!r} is not an ancestor of --to {to!r}"
+            )
+        downstream = _descendants(from_stage, edges) | {from_stage}
+        run = {s for s in scope if s in downstream}
+    else:
+        first = next((i for i, s in enumerate(scope) if executes.get(s)), None)
+        run = set(scope[first:]) if first is not None else set()
+    return scope, run
+
+
+def open_stage_reviewer(
+    stage_path: str | Path,
+    root: str | Path,
+    *,
+    compute_profile: str | None = None,
+    candidate_paths: Sequence[str] | None = None,
+):
+    """Open one stage from disk the way the root server does."""
+    from referia.assess.web_review import WebReviewer
+
+    path = Path(stage_path)
+    root_str = str(Path(root).expanduser().resolve())
+    return WebReviewer(
+        path.name,
+        str(path.parent),
+        allowed_roots=[root_str],
+        compute_profile=compute_profile,
+        candidate_paths=list(candidate_paths) if candidate_paths else None,
+        project_root=root_str,
+    )
+
+
+Opener = Callable[[str], Any]
+
+
+def _default_opener(root: Path, compute_profile, candidate_paths) -> Opener:
+    def _open(stage_path: str):
+        return open_stage_reviewer(
+            stage_path,
+            root,
+            compute_profile=compute_profile,
+            candidate_paths=candidate_paths,
+        )
+
+    return _open
+
+
+def _execute_list(meta: Mapping[str, Any]) -> list[str]:
+    raw = meta.get("execute")
+    if not isinstance(raw, list):
+        return []
+    return [str(x).strip() for x in raw if isinstance(x, str) and x.strip()]
+
+
+def _iter_dicts(node: Any):
+    if isinstance(node, Mapping):
+        yield node
+        for value in node.values():
+            yield from _iter_dicts(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_dicts(item)
+
+
+def _raw_execute_may_be_external(
+    meta: Mapping[str, Any], execute: Sequence[str], reviewer: Any | None
+) -> bool:
+    """Judge from the raw config whether any *execute* button may be external.
+
+    Buttons that only exist after template expansion cannot be found in the
+    raw config and count as possibly external. *reviewer* (any stage already
+    opened under the same compute profile) supplies the effect registry; without
+    it only the ``llm_`` name prefix marks a function external.
+    """
+    from referia.assess.runner import build_populate_compute_spec, populate_compute_effects
+
+    found: dict[str, Mapping[str, Any]] = {}
+    for node in _iter_dicts(meta):
+        if node.get("type") == "PopulateButton" and node.get("field") in execute:
+            found.setdefault(str(node["field"]), node)
+    for name in execute:
+        spec = found.get(name)
+        if spec is None:
+            return True
+        compute = build_populate_compute_spec(dict(spec), name)
+        if "external" in populate_compute_effects(reviewer, compute):
+            return True
+    return False
+
+
+def plan_run(
+    root: str | Path,
+    *,
+    to: str | None = None,
+    from_stage: str | None = None,
+    only: str | None = None,
+    refresh: bool = False,
+    count_rows: bool = True,
+    compute_profile: str | None = None,
+    candidate_paths: Sequence[str] | None = None,
+    opener: Opener | None = None,
+) -> RunPlan:
+    """Order the study's stages and, with *count_rows*, dry-run each button.
+
+    Counting opens every stage in the run range from its current state on
+    disk. A stage whose inputs an earlier stage in the run has yet to write
+    may fail to open; its ``error`` records why and its counts stay empty.
+    """
+    root_path = Path(root).expanduser().resolve()
+    if not root_path.is_dir():
+        raise PipelineRunError(f"study root {root_path} is not a directory")
+    metas = {m["id"]: m for m in _load_referia_stage_metas(root_path)}
+    if not metas:
+        raise PipelineRunError(f"no layout: referia stages found under {root_path}")
+    found = discover_pipeline_edges(
+        root_path,
+        stages=list(metas.values()),
+    )
+    executes = {sid: _execute_list(m["meta"]) for sid, m in metas.items()}
+    scope, run = select_run_stages(
+        found["stages"],
+        found["edges"],
+        executes,
+        to=to,
+        from_stage=from_stage,
+        only=only,
+    )
+    open_stage = opener or _default_opener(root_path, compute_profile, candidate_paths)
+
+    stages: list[StagePlan] = []
+    registry_reviewer: Any | None = None
+    for sid in scope:
+        meta = metas[sid]["meta"]
+        path = metas[sid]["path"]
+        plan = StagePlan(
+            id=sid,
+            path=path,
+            run=sid in run,
+            execute=executes[sid],
+            missing_outputs=missing_stage_outputs(path, meta),
+        )
+        if plan.run and count_rows and plan.execute:
+            try:
+                reviewer = open_stage(path)
+                registry_reviewer = registry_reviewer or reviewer
+                for spec in reviewer.resolve_execute_specs():
+                    plan.buttons.append(
+                        plan_populate_button(
+                            reviewer,
+                            str(spec["field"]),
+                            spec,
+                            force_refresh=refresh,
+                        )
+                    )
+            except Exception as exc:
+                plan.error = f"{type(exc).__name__}: {exc}"
+                plan.buttons = []
+                plan.uncounted_external = _raw_execute_may_be_external(
+                    meta, plan.execute, registry_reviewer
+                )
+        stages.append(plan)
+    return RunPlan(root=root_path, stages=stages, refresh=refresh, counted=count_rows)
+
+
+def execute_run(
+    plan: RunPlan,
+    *,
+    allow_partial: bool = False,
+    entry_point: str = "cli",
+    run_id: str | None = None,
+    compute_profile: str | None = None,
+    candidate_paths: Sequence[str] | None = None,
+    opener: Opener | None = None,
+    on_event: Callable[[str, Mapping[str, Any]], None] | None = None,
+) -> RunResult:
+    """Run every stage marked ``run`` in *plan*, holding the study-root lock.
+
+    Raises :class:`PipelineRunError` before taking the lock when a stage
+    outside the run range lacks its saved output. Raises
+    :class:`referia.assess.runner.RunAlreadyActiveError` when another run
+    holds the lock. A stage with failed rows is saved, then the run stops
+    unless *allow_partial*.
+    """
+    missing = plan.missing_ancestors
+    if missing:
+        detail = "; ".join(f"{sid}: {', '.join(paths)}" for sid, paths in missing.items())
+        raise PipelineRunError(f"stages outside the run have no saved output ({detail})")
+
+    open_stage = opener or _default_opener(plan.root, compute_profile, candidate_paths)
+    emit = on_event or (lambda _event, _info: None)
+    run_stages = plan.run_stages
+    lock = acquire_run_lock(
+        plan.root,
+        stages=[s.id for s in run_stages],
+        stage_paths={s.id: s.path for s in run_stages},
+        entry_point=entry_point,
+        run_id=run_id,
+    )
+    result = RunResult(run_id=lock.run_id)
+    try:
+        for stage in run_stages:
+            sres = StageResult(id=stage.id)
+            result.stages.append(sres)
+            lock.mark_stage_started(stage.id)
+            emit("stage_started", {"stage": stage.id})
+            reviewer = open_stage(stage.path)
+            for spec in reviewer.resolve_execute_specs():
+                field = str(spec["field"])
+                lock.mark_stage_started(stage.id, button_field=field)
+                emit("button_started", {"stage": stage.id, "field": field})
+                planned = next((b for b in stage.buttons if b.field == field), None)
+                done = {"ok": 0, "fail": 0}
+
+                def _progress(step, _stage=stage.id, _field=field, _planned=planned):
+                    done["ok"] += step.n_ok
+                    done["fail"] += step.n_fail
+                    lock.mark_progress(
+                        _stage,
+                        button_field=_field,
+                        rows_ok=done["ok"],
+                        rows_failed=done["fail"],
+                        rows_total=_planned.n_to_run if _planned is not None else None,
+                    )
+
+                out = run_populate_all_rows(
+                    reviewer, field, spec, force_refresh=plan.refresh, on_batch=_progress
+                )
+                if out.missing_compute_spec:
+                    raise PipelineRunError(
+                        f"{stage.id}: button {field!r} has no compute"
+                    )
+                sres.executed.append(field)
+                sres.n_ok += out.n_ok
+                sres.n_fail += out.n_fail
+                if out.failures:
+                    sres.failures[field] = [str(i) for i in out.failures]
+                emit(
+                    "button_finished",
+                    {"stage": stage.id, "field": field, "n_ok": out.n_ok, "n_fail": out.n_fail},
+                )
+            reviewer.save_flows()
+            sres.saved = True
+            lock.mark_stage_saved(stage.id, rows_ok=sres.n_ok, rows_failed=sres.n_fail)
+            emit(
+                "stage_saved",
+                {"stage": stage.id, "n_ok": sres.n_ok, "n_fail": sres.n_fail,
+                 "executed": list(sres.executed)},
+            )
+            if sres.n_fail and not allow_partial:
+                result.state = "failed"
+                result.error = f"{sres.n_fail} row(s) failed in {stage.id}"
+                break
+        else:
+            if result.n_fail:
+                result.state = "partial"
+    except Exception as exc:
+        result.state = "failed"
+        result.error = f"{type(exc).__name__}: {exc}"
+        if result.stages and not result.stages[-1].saved:
+            result.stages[-1].error = result.error
+        lock.release(state="failed", error=result.error)
+        raise
+    lock.release(
+        state="completed" if result.state == "completed" else result.state,
+        error=result.error,
+    )
+    emit("run_finished", {"state": result.state, "error": result.error})
+    return result

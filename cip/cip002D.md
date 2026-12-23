@@ -189,11 +189,11 @@ Studies without `execute` behave as they do now. Discovery will return more edge
 ## Implementation Status
 
 - [x] Inherit edges in discovery
-- [ ] Shared batch loop
+- [x] Shared batch loop
 - [x] `execute` key and checks
-- [ ] Lock, run marker and Save guard
-- [ ] `referia run`
-- [ ] `RunButton`
+- [x] Lock, run marker and Save guard
+- [x] `referia run`
+- [x] `RunButton`
 - [ ] Study `execute` lists
 
 ## References

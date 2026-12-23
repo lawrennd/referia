@@ -260,10 +260,13 @@ def create_app(
         }
 
     from referia.web.routes import router
+    from referia.web import run_routes
     app.include_router(router)
+    app.include_router(run_routes.router)
 
     if root is not None:
         from referia.web.routes import root_router
         app.include_router(root_router)
+        app.include_router(run_routes.root_router)
 
     return app

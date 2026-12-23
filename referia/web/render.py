@@ -863,6 +863,27 @@ def _render_populate_button(spec: dict, value: Any, data: dict | None = None) ->
     )
 
 
+def run_button_name(spec: dict) -> str:
+    """Route key for a ``RunButton`` (``args.name``, default ``run``)."""
+    name = str((spec.get("args") or {}).get("name") or "run").strip()
+    return name or "run"
+
+
+def _render_run_button(spec: dict, value: Any) -> str:
+    """CIP-002D: button that dry-runs, confirms, then runs the pipeline."""
+    label = (spec.get("args") or {}).get("description", "Run pipeline")
+    name_url = _url_path_segment(run_button_name(spec))
+    panel_id = f"run-panel-{_widget_dom_id(run_button_name(spec))}"
+    return (
+        f'<div class="run-button-container">'
+        f'<button type="button" class="widget-button run-button" '
+        f'hx-post="/run-pipeline/{name_url}/plan" hx-target="#{panel_id}" '
+        f'hx-swap="innerHTML" hx-disabled-elt="this">{_escape(label)}</button>'
+        f'<div id="{panel_id}" class="run-panel"></div>'
+        f"</div>"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Dispatch table — maps _referia.yml type strings → renderer functions
 # ---------------------------------------------------------------------------
@@ -895,6 +916,7 @@ _RENDERERS: dict[str, Any] = {
     "SaveButton": _render_save_button,
     "ReloadButton": _render_reload_button,
     "PopulateButton": _render_populate_button,
+    "RunButton": _render_run_button,
     "Criterion": _render_criterion,
 }
 
@@ -1514,6 +1536,7 @@ _LISTING_SKIP_TYPES = frozenset(
     {
         "SaveButton",
         "ReloadButton",
+        "RunButton",
         "precompute",
         "postcompute",
         "Section",

@@ -1189,7 +1189,30 @@ class RunLockHandle:
             self._payload["current_button"] = str(button_field)
         else:
             self._payload.pop("current_button", None)
+        self._payload.pop("progress", None)
         _atomic_write_json(self.lock_path, self._payload)
+        self._write_status(state="running")
+
+    def mark_progress(
+        self,
+        stage_id: str,
+        *,
+        button_field: str | None = None,
+        rows_ok: int = 0,
+        rows_failed: int = 0,
+        rows_total: int | None = None,
+    ) -> None:
+        """Record rows done in the current button; written to ``status.json`` only."""
+        progress: dict[str, Any] = {
+            "stage": str(stage_id),
+            "n_ok": int(rows_ok),
+            "n_fail": int(rows_failed),
+        }
+        if button_field is not None:
+            progress["button"] = str(button_field)
+        if rows_total is not None:
+            progress["n_total"] = int(rows_total)
+        self._payload["progress"] = progress
         self._write_status(state="running")
 
     def mark_stage_saved(
@@ -1210,6 +1233,7 @@ class RunLockHandle:
         if self._payload.get("current_stage") == sid:
             self._payload["current_stage"] = None
             self._payload.pop("current_button", None)
+        self._payload.pop("progress", None)
         _atomic_write_json(self.lock_path, self._payload)
         marker = bump_run_marker(
             self.study_root,
@@ -1237,6 +1261,7 @@ class RunLockHandle:
         self._released = True
         self._payload["current_stage"] = None
         self._payload.pop("current_button", None)
+        self._payload.pop("progress", None)
         bump_run_marker(
             self.study_root,
             run_id=self.run_id,
