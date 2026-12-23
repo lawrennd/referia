@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-22"
 id: "002B"
 last_updated: "2026-12-23"
-status: "Accepted"
+status: "In Progress"
 compressed: false
 related_requirements:
   - "0018"
@@ -28,7 +28,7 @@ title: "Concurrent Populate-All: Serial Read, Pooled Server-Bound Call, Serial W
 
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved, ready to start work (2026-12-23)
-- [ ] In Progress - Actively being implemented
+- [x] In Progress - Actively being implemented (2026-12-23)
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented (add reason, use superseded_by if replaced)
@@ -271,7 +271,7 @@ are required for existing reviews. Progress chip, chaining, pause and
 - [x] Vongole emits `effect` on registry entries (vongole #41)
 - [x] Vongole `OpenAI` client reuse across threads (vongole #42)
 - [ ] Referia `run_populate_batch` and `args.concurrency` support
-- [ ] Thread-safe `LLMManager` / `CostTracker`
+- [x] Thread-safe `LLMManager` / `CostTracker`
 - [ ] Study config updated and serial/concurrent equivalence checked
 
 ## References
