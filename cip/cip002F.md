@@ -19,7 +19,7 @@ title: "Variant folders: run a pipeline under different parameters"
 # CIP-002F: Variant folders: run a pipeline under different parameters
 
 **Repository:** `lawrennd/referia`.
-**Order:** 4 of 5. Depends on CIP-002D. Works without CIP-002E, but restarting is then less efficient.
+**Order:** 4 of 5. Depends on CIP-002D. Works without CIP-002E, but restarting is then less efficient. Scheduled before CIP-002E.
 
 ## Status
 
