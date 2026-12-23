@@ -523,6 +523,96 @@ class TestGetCachedReviewer:
             result = _get_cached_reviewer(mock_state, cfg, "_referia.yml")
         assert result is new_rev
 
+    @staticmethod
+    def _slow_builder(calls, active, peak, guard):
+        def build(*args, **kwargs):
+            import time
+            with guard:
+                calls.append(args[1])
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+            time.sleep(0.2)
+            with guard:
+                active[0] -= 1
+            return _mock_reviewer()
+        return build
+
+    def test_concurrent_cold_requests_build_once(self, tmp_path):
+        import threading
+        from referia.web.routes import _get_cached_reviewer
+        cfg = tmp_path / "_referia.yml"
+        cfg.write_text("title: test")
+        mock_state = MagicMock()
+        mock_state.reviewer_cache = {}
+        calls, active, peak, guard = [], [0], [0], threading.Lock()
+        results = []
+        with patch("referia.assess.web_review.WebReviewer",
+                   side_effect=self._slow_builder(calls, active, peak, guard)):
+            threads = [
+                threading.Thread(target=lambda: results.append(
+                    _get_cached_reviewer(mock_state, cfg, "_referia.yml")))
+                for _ in range(4)
+            ]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        assert len(calls) == 1
+        assert len(results) == 4 and all(r is results[0] for r in results)
+
+    def test_cold_builds_of_different_pages_do_not_overlap(self, tmp_path):
+        import threading
+        from referia.web.routes import _get_cached_reviewer
+        cfgs = []
+        for name in ("a", "b", "c"):
+            (tmp_path / name).mkdir()
+            cfg = tmp_path / name / "_referia.yml"
+            cfg.write_text("title: test")
+            cfgs.append(cfg)
+        mock_state = MagicMock()
+        mock_state.reviewer_cache = {}
+        calls, active, peak, guard = [], [0], [0], threading.Lock()
+        with patch("referia.assess.web_review.WebReviewer",
+                   side_effect=self._slow_builder(calls, active, peak, guard)):
+            threads = [
+                threading.Thread(target=_get_cached_reviewer,
+                                 args=(mock_state, cfg, "_referia.yml"))
+                for cfg in cfgs
+            ]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        assert len(calls) == 3
+        assert peak[0] == 1
+        assert set(mock_state.reviewer_cache) == {str(c) for c in cfgs}
+
+    def test_cache_hit_does_not_wait_for_a_build(self, tmp_path):
+        from referia.web import routes
+        cfg = tmp_path / "_referia.yml"
+        cfg.write_text("title: test")
+        mock_state = MagicMock()
+        mock_rev = _mock_reviewer()
+        mock_state.reviewer_cache = {str(cfg): (cfg.stat().st_mtime, mock_rev)}
+        with routes._REVIEWER_BUILD_LOCK:
+            assert routes._get_cached_reviewer(mock_state, cfg, "_referia.yml") is mock_rev
+
+    def test_failed_build_is_not_cached(self, tmp_path):
+        from fastapi import HTTPException
+        from referia.web.routes import _get_cached_reviewer
+        cfg = tmp_path / "_referia.yml"
+        cfg.write_text("title: test")
+        mock_state = MagicMock()
+        mock_state.reviewer_cache = {}
+        mock_state.load_errors = []
+        with patch("referia.assess.web_review.WebReviewer",
+                   side_effect=ValueError("bad config")):
+            with pytest.raises(HTTPException) as exc_info:
+                _get_cached_reviewer(mock_state, cfg, "_referia.yml")
+        assert exc_info.value.status_code == 503
+        assert mock_state.reviewer_cache == {}
+        assert mock_state.load_errors[0]["type"] == "ValueError"
+
 
 # ---------------------------------------------------------------------------
 # Root-server router integration
