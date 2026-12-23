@@ -1,0 +1,85 @@
+---
+id: "2026-12-23_populate-all-rescans-filled-rows"
+title: "Populate-all rescans every filled row on each batch"
+status: "Proposed"
+priority: "High"
+created: "2026-12-23"
+last_updated: "2026-12-23"
+category: "bugs"
+related_cips: ["001D", "0021", "002B"]
+owner: "Neil Lawrence"
+dependencies: []
+tags:
+- backlog
+- web
+- populate
+- performance
+---
+
+# Task: Populate-all rescans every filled row on each batch
+
+## Description
+
+Each populate-all POST in `_run_populate_all_and_respond`
+(`referia/web/routes.py`) walks `working` from the first row. For every row it
+calls `reviewer.set_index(idx)` and `reviewer.get_value(target)`, then skips the
+row if `_value_is_filled`. Only after that does it compute up to `args.batch`
+unfilled rows. On a large page where most rows are already filled, the scan
+dominates. The total cost of a run is roughly (filled rows) × (number of
+batches), quadratic in the size of the page for an incremental fill.
+
+Measured on dods-pub-dialogue `02_extract` (2026-12-23): 11,240 filled units
+followed by about 930 new units at the end of the index. Each 10-unit batch
+took 60–70 s, of which about 13 s was OpenAI calls (two per unit at about
+1.4 s each) and about 50 s was the scan before the first call. Throughput was
+about 6 s per unit against about 1.3 s of actual work.
+
+CIP-002B (concurrent pure calls) would not help here: it parallelises the
+13 s, not the 50 s.
+
+## Acceptance Criteria
+
+- [ ] When `skip_filled` is on, the unfilled working indices are selected in
+      one vectorised pass over the target column (via `_column_series`, with
+      `_populate_button_filled` semantics), not by `set_index`/`get_value`
+      per row.
+- [ ] `skip_empty` is applied to the same pre-selected set, vectorised where
+      the input column is on a visible partition.
+- [ ] Rows whose target column is not visible on a partition fall back to the
+      current per-row loop, so behaviour is unchanged for those pages.
+- [ ] Progress counts (`n_skipped`, `n_classified`, `n_empty`, `n_total`)
+      match what the per-row loop reports today.
+- [ ] Overwrite mode (`skip_filled: false`) keeps its `overwrite_seen`
+      semantics. It may resume from the remembered set instead of rescanning.
+- [ ] Benchmark recorded here: on a page of about 12k rows with 11k filled,
+      the time from POST to first compute call drops from about 50 s to under
+      2 s.
+- [ ] Tests cover mixed filled and unfilled rows, `skip_empty`, the fallback
+      path, and count parity with the per-row loop.
+
+## Implementation Notes
+
+- `_count_filled_target` already reads the target column through
+  `_column_series(...).reindex(working)` for the badge. The same read can
+  produce the unfilled list, so the badge and the run agree on what "filled"
+  means.
+- `_value_is_filled` may need a Series form, or a per-value call over the
+  already-extracted list. Either is far cheaper than `set_index` per row.
+- Keep `set_index` per row only for the rows that are actually computed.
+- Resuming from a remembered cursor is an alternative, but it breaks when rows
+  are filled out of order (for example from the single-row button). Vectorised
+  pre-selection does not have that problem.
+
+## Related
+
+- CIP: 001D (populate-all), 0021 (rolling batches), 002B (concurrent calls,
+  should land after this)
+- Sibling task: `2026-12-23_populate-all-batch-flush-silent`
+- Observed on: dods-pub-dialogue `02_extract.md` (Extract all, new AICAM documents)
+
+## Progress Updates
+
+### 2026-12-23
+
+Task created with Proposed status after timing `02_extract` populate-all from
+`lynguine.log`.
