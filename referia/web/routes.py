@@ -105,6 +105,7 @@ from __future__ import annotations
 
 import html
 import logging
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -1809,12 +1810,18 @@ def _resolve_config_path(root: str, url_path: str) -> tuple[Path, str]:
     return candidate, user_file
 
 
+_REVIEWER_BUILD_LOCK = threading.Lock()
+
+
 def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
     """Return the ``WebReviewer`` for *config_file*, loading or refreshing from cache.
 
     Cache entries are keyed by absolute config file path and invalidated when
     the file's ``mtime`` changes, so editing a ``_referia.yml`` on disk takes
     effect on the next request without restarting the server.
+
+    Cold builds run one at a time under ``_REVIEWER_BUILD_LOCK``; cache hits
+    do not take the lock.
     """
     from fastapi import HTTPException
 
@@ -1826,41 +1833,56 @@ def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
         raise HTTPException(status_code=404, detail="Config not accessible") from exc
 
     cached = app_state.reviewer_cache.get(key)
-    if cached is None or cached[0] != mtime:
-        from referia.assess.web_review import WebReviewer
-        try:
-            # Widen the CIP-000A jail to the serve root (sibling data under
-            # --root, e.g. theses/criteria/) without unbounded_paths.
-            extra_roots = []
-            root = getattr(app_state, "root", None)
-            if root:
-                extra_roots.append(str(root))
-            reviewer = WebReviewer(
-                user_file,
-                str(config_file.parent),
-                allowed_roots=extra_roots or None,
-                compute_profile=getattr(app_state, "compute_profile", None),
-                candidate_paths=getattr(app_state, "candidate_paths", None),
-                project_root=str(root) if root else str(config_file.parent),
-            )
-        except Exception as exc:
-            log.exception("Failed to load config %s", config_file)
-            # Record in the in-memory error registry (if it exists on app_state).
-            # Do not store str(exc): the registry feeds /errors HTML (CIP-000E / CodeQL #21).
-            load_errors = getattr(app_state, "load_errors", None)
-            if load_errors is not None:
-                import time as _time
-                load_errors.append({
-                    "path": str(config_file),
-                    "type": type(exc).__name__,
-                    "time": _time.strftime("%Y-%m-%d %H:%M:%S"),
-                })
-            raise HTTPException(
-                status_code=503, detail=_load_failure_detail(exc)
-            ) from exc
-        app_state.reviewer_cache[key] = (mtime, reviewer)
+    if cached is not None and cached[0] == mtime:
+        return cached[1]
 
-    return app_state.reviewer_cache[key][1]
+    # Builds are CPU-bound Python, so concurrent builds share the GIL and slow
+    # each other superlinearly; serialise them, and re-check the cache after
+    # waiting so a request queued behind a build of the same page reuses it.
+    with _REVIEWER_BUILD_LOCK:
+        cached = app_state.reviewer_cache.get(key)
+        if cached is None or cached[0] != mtime:
+            app_state.reviewer_cache[key] = (
+                mtime, _build_reviewer(app_state, config_file, user_file)
+            )
+        return app_state.reviewer_cache[key][1]
+
+
+def _build_reviewer(app_state, config_file: Path, user_file: str):
+    """Construct a ``WebReviewer`` for *config_file*; 503 on load failure."""
+    from fastapi import HTTPException
+    from referia.assess.web_review import WebReviewer
+
+    try:
+        # Widen the CIP-000A jail to the serve root (sibling data under
+        # --root, e.g. theses/criteria/) without unbounded_paths.
+        extra_roots = []
+        root = getattr(app_state, "root", None)
+        if root:
+            extra_roots.append(str(root))
+        return WebReviewer(
+            user_file,
+            str(config_file.parent),
+            allowed_roots=extra_roots or None,
+            compute_profile=getattr(app_state, "compute_profile", None),
+            candidate_paths=getattr(app_state, "candidate_paths", None),
+            project_root=str(root) if root else str(config_file.parent),
+        )
+    except Exception as exc:
+        log.exception("Failed to load config %s", config_file)
+        # Record in the in-memory error registry (if it exists on app_state).
+        # Do not store str(exc): the registry feeds /errors HTML (CIP-000E / CodeQL #21).
+        load_errors = getattr(app_state, "load_errors", None)
+        if load_errors is not None:
+            import time as _time
+            load_errors.append({
+                "path": str(config_file),
+                "type": type(exc).__name__,
+                "time": _time.strftime("%Y-%m-%d %H:%M:%S"),
+            })
+        raise HTTPException(
+            status_code=503, detail=_load_failure_detail(exc)
+        ) from exc
 
 
 def _root_reviewer(request: Request, config_path: str):
