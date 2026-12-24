@@ -1,0 +1,307 @@
+"""Run summaries: ``_runs/<run_id>/run.yml`` for every run (CIP-0030 Part 1).
+
+A :class:`RunRecord` describes one run: when it started and finished, its
+final state, where it came from (``command``, ``RunButton`` or ``page``), the
+study's git state, the package versions, the options, each stage's
+parameters as loaded, and row counts for each button.
+
+The summary holds counts and settings only. It never holds row values,
+extracted phrases, source text, index keys or API keys.
+"""
+
+from __future__ import annotations
+
+import importlib.metadata
+import json
+import logging
+import os
+import re
+import secrets
+import subprocess
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping
+
+import yaml
+
+log = logging.getLogger(__name__)
+
+RUNS_DIRNAME = "_runs"
+RUN_SUMMARY_FILENAME = "run.yml"
+RECORDED_PACKAGES = ("referia", "lynguine", "vongole")
+
+SOURCE_COMMAND = "command"
+SOURCE_RUN_BUTTON = "RunButton"
+SOURCE_PAGE = "page"
+
+_ENTRY_POINT_SOURCES = {"cli": SOURCE_COMMAND, "web": SOURCE_RUN_BUTTON, "page": SOURCE_PAGE}
+_SECRET_KEY = re.compile(r"key|secret|token|password", re.IGNORECASE)
+_UNSAFE_ID_CHARS = re.compile(r"[^A-Za-z0-9._-]")
+_GIT_TIMEOUT_S = 5
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def new_run_id() -> str:
+    """Return a fresh run id; unique across presses in the same second and process."""
+    now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"run-{now}-{os.getpid()}-{secrets.token_hex(2)}"
+
+
+def source_for_entry_point(entry_point: str) -> str:
+    """Map a runner entry point (``cli``, ``web``, ``page``) to a run.yml ``source``."""
+    return _ENTRY_POINT_SOURCES.get(str(entry_point), str(entry_point))
+
+
+def run_summary_path(study_root: str | Path, run_id: str) -> Path:
+    safe = _UNSAFE_ID_CHARS.sub("_", str(run_id)).lstrip(".") or "run"
+    return Path(study_root).expanduser().resolve() / RUNS_DIRNAME / safe / RUN_SUMMARY_FILENAME
+
+
+def _git(cwd: Path, *args: str) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            timeout=_GIT_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout
+
+
+def study_git_state(root: str | Path) -> tuple[str | None, bool | None]:
+    """Return ``(commit, dirty)`` for the study at *root*; ``(None, None)`` outside git."""
+    cwd = Path(root).expanduser()
+    head = _git(cwd, "rev-parse", "HEAD")
+    if head is None:
+        return None, None
+    status = _git(cwd, "status", "--porcelain")
+    dirty = None if status is None else bool(status.strip())
+    return head.strip() or None, dirty
+
+
+def _package_dir(name: str) -> Path | None:
+    try:
+        module = __import__(name)
+    except Exception:
+        return None
+    path = getattr(module, "__file__", None)
+    return Path(path).resolve().parent if path else None
+
+
+def package_info(name: str) -> dict[str, Any] | None:
+    """Version of *name*, plus its commit when it was installed from source.
+
+    A commit is recorded when ``direct_url.json`` names a VCS commit, or when
+    it names a local directory install whose imported source is a git checkout.
+    Wheel installs record no commit. Returns ``None`` when *name* is not installed.
+    """
+    try:
+        dist = importlib.metadata.distribution(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+    info: dict[str, Any] = {"version": dist.version}
+    raw = None
+    try:
+        raw = dist.read_text("direct_url.json")
+    except Exception:
+        raw = None
+    if not raw:
+        return info
+    try:
+        direct = json.loads(raw)
+    except ValueError:
+        return info
+    vcs = direct.get("vcs_info") if isinstance(direct, dict) else None
+    if isinstance(vcs, dict) and vcs.get("commit_id"):
+        info["commit"] = str(vcs["commit_id"])
+    elif isinstance(direct, dict) and "dir_info" in direct:
+        pkg_dir = _package_dir(name)
+        head = _git(pkg_dir, "rev-parse", "HEAD") if pkg_dir is not None else None
+        if head and head.strip():
+            info["commit"] = head.strip()
+    return info
+
+
+def _plain(value: Any) -> Any:
+    """Convert *value* to something ``yaml.safe_dump`` writes as a scalar or list."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if hasattr(value, "item") and callable(value.item):
+        try:
+            return _plain(value.item())
+        except (TypeError, ValueError):
+            pass
+    if hasattr(value, "tolist") and callable(value.tolist):
+        return _plain(value.tolist())
+    if isinstance(value, Mapping):
+        return {str(k): _plain(v) for k, v in value.items() if not _SECRET_KEY.search(str(k))}
+    if isinstance(value, (list, tuple, set)):
+        return [_plain(v) for v in value]
+    return str(value)
+
+
+def stage_parameters(reviewer: Any) -> dict[str, Any]:
+    """The stage's ``parameters`` source as loaded, with secret-like keys dropped."""
+    data = getattr(reviewer, "_data", None)
+    if data is None:
+        return {}
+    colspecs = getattr(data, "colspecs", None) or getattr(data, "_colspecs", None) or {}
+    cols = list(colspecs.get("parameters", []) or [])
+    out: dict[str, Any] = {}
+    store = getattr(data, "_d", {}) or {}
+    series = store.get("parameters") if hasattr(store, "get") else None
+    for col in cols:
+        name = str(col)
+        if _SECRET_KEY.search(name):
+            continue
+        try:
+            if series is not None and col in series.index:
+                value = series[col]
+            else:
+                value = data.get_value_column(col)
+        except Exception:
+            continue
+        out[name] = _plain(value)
+    return out
+
+
+class RunRecord:
+    """Writes and updates ``_runs/<run_id>/run.yml`` for one run."""
+
+    def __init__(self, study_root: str | Path, run_id: str, source: str, *, options: Mapping[str, Any] | None = None) -> None:
+        self.study_root = Path(study_root).expanduser().resolve()
+        self.run_id = str(run_id)
+        self.path = run_summary_path(self.study_root, self.run_id)
+        commit, dirty = study_git_state(self.study_root)
+        self.data: dict[str, Any] = {
+            "run_id": self.run_id,
+            "source": str(source),
+            "state": "running",
+            "started_at": _utc_now(),
+            "finished_at": None,
+            "last_updated_at": None,
+            "error": None,
+            "study": {"root": str(self.study_root), "commit": commit, "dirty": dirty},
+            "packages": {name: package_info(name) for name in RECORDED_PACKAGES},
+            "variant": None,
+            "options": {str(k): _plain(v) for k, v in (options or {}).items()},
+            "stages": [],
+        }
+
+    @classmethod
+    def start(cls, study_root: str | Path, source: str, run_id: str | None = None, *, options: Mapping[str, Any] | None = None) -> RunRecord:
+        record = cls(study_root, run_id or new_run_id(), source, options=options)
+        record.write()
+        return record
+
+    @classmethod
+    def load(cls, study_root: str | Path, run_id: str) -> RunRecord | None:
+        """Reopen an existing summary (used by page populate-all chains)."""
+        path = run_summary_path(study_root, run_id)
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        record = cls.__new__(cls)
+        record.study_root = Path(study_root).expanduser().resolve()
+        record.run_id = str(run_id)
+        record.path = path
+        record.data = data
+        return record
+
+    @property
+    def state(self) -> str:
+        return str(self.data.get("state"))
+
+    def _stage(self, stage_id: str) -> dict[str, Any]:
+        sid = str(stage_id)
+        for entry in self.data["stages"]:
+            if entry.get("id") == sid:
+                return entry
+        entry = {"id": sid, "path": None, "saved": False, "parameters": {}, "buttons": []}
+        self.data["stages"].append(entry)
+        return entry
+
+    def stage_started(self, stage_id: str, path: str | Path | None = None, *, write: bool = True) -> None:
+        entry = self._stage(stage_id)
+        if path is not None:
+            entry["path"] = str(path)
+        if write:
+            self.write()
+
+    def stage_parameters(self, stage_id: str, reviewer: Any, *, write: bool = True) -> None:
+        self._stage(stage_id)["parameters"] = stage_parameters(reviewer)
+        if write:
+            self.write()
+
+    def button_counts(
+        self,
+        stage_id: str,
+        field: str,
+        *,
+        total: int | None = None,
+        run: int | None = None,
+        ok: int = 0,
+        failed: int = 0,
+        skipped: int = 0,
+        add: bool = False,
+        write: bool = True,
+    ) -> None:
+        """Set (or with *add*, increase) the row counts for one button."""
+        buttons = self._stage(stage_id)["buttons"]
+        button = next((b for b in buttons if b.get("field") == str(field)), None)
+        if button is None:
+            button = {"field": str(field), "rows_total": None, "rows_run": 0,
+                      "rows_ok": 0, "rows_failed": 0, "rows_skipped": 0}
+            buttons.append(button)
+        if add:
+            button["rows_ok"] = int(button.get("rows_ok") or 0) + int(ok)
+            button["rows_failed"] = int(button.get("rows_failed") or 0) + int(failed)
+            button["rows_skipped"] = int(button.get("rows_skipped") or 0) + int(skipped)
+        else:
+            button["rows_ok"] = int(ok)
+            button["rows_failed"] = int(failed)
+            button["rows_skipped"] = int(skipped)
+        if run is None:
+            button["rows_run"] = button["rows_ok"] + button["rows_failed"]
+        else:
+            button["rows_run"] = int(run)
+        if total is not None:
+            button["rows_total"] = int(total)
+        if write:
+            self.write()
+
+    def stage_saved(self, stage_id: str, *, write: bool = True) -> None:
+        self._stage(stage_id)["saved"] = True
+        if write:
+            self.write()
+
+    def finish(self, state: str, error: str | None = None) -> None:
+        self.data["state"] = str(state)
+        self.data["finished_at"] = _utc_now()
+        if error:
+            self.data["error"] = str(error)
+        self.write()
+
+    def write(self) -> None:
+        """Rewrite run.yml atomically; a failed write is logged, never raised."""
+        self.data["last_updated_at"] = _utc_now()
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.parent / f".{self.path.name}.{os.getpid()}.{time.time_ns()}.tmp"
+            tmp.write_text(yaml.safe_dump(self.data, sort_keys=False), encoding="utf-8")
+            os.replace(tmp, self.path)
+        except (OSError, yaml.YAMLError) as exc:
+            log.warning("Could not write run summary %s: %s", self.path, exc)

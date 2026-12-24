@@ -33,6 +33,7 @@ from referia.assess.runner import (
     plan_populate_button,
     run_populate_all_rows,
 )
+from referia.assess.run_record import RunRecord, source_for_entry_point
 
 log = logging.getLogger(__name__)
 
@@ -420,15 +421,23 @@ def execute_run(
         run_id=run_id,
     )
     result = RunResult(run_id=lock.run_id)
+    record = RunRecord.start(
+        plan.root,
+        source_for_entry_point(entry_point),
+        lock.run_id,
+        options={"refresh": bool(plan.refresh), "allow_partial": bool(allow_partial)},
+    )
     try:
         for stage in run_stages:
             sres = StageResult(id=stage.id)
             result.stages.append(sres)
             lock.mark_stage_started(stage.id)
+            record.stage_started(stage.id, stage.path, write=False)
             emit("stage_started", {"stage": stage.id})
             reviewer = None  # release the previous stage's table before opening this one
             gc.collect()
             reviewer = open_stage(stage.path)
+            record.stage_parameters(stage.id, reviewer)
             for spec in reviewer.resolve_execute_specs():
                 field = str(spec["field"])
                 lock.mark_stage_started(stage.id, button_field=field)
@@ -446,6 +455,9 @@ def execute_run(
                         rows_failed=done["fail"],
                         rows_total=_planned.n_to_run if _planned is not None else None,
                     )
+                    record.button_counts(
+                        _stage, _field, ok=done["ok"], failed=done["fail"]
+                    )
 
                 out = run_populate_all_rows(
                     reviewer, field, spec, force_refresh=plan.refresh, on_batch=_progress
@@ -454,6 +466,14 @@ def execute_run(
                     raise PipelineRunError(
                         f"{stage.id}: button {field!r} has no compute"
                     )
+                record.button_counts(
+                    stage.id,
+                    field,
+                    total=out.n_total,
+                    ok=out.n_ok,
+                    failed=out.n_fail,
+                    skipped=out.n_skipped,
+                )
                 sres.executed.append(field)
                 sres.n_ok += out.n_ok
                 sres.n_fail += out.n_fail
@@ -466,6 +486,7 @@ def execute_run(
             reviewer.save_flows()
             sres.saved = True
             lock.mark_stage_saved(stage.id, rows_ok=sres.n_ok, rows_failed=sres.n_fail)
+            record.stage_saved(stage.id)
             emit(
                 "stage_saved",
                 {"stage": stage.id, "n_ok": sres.n_ok, "n_fail": sres.n_fail,
@@ -484,10 +505,18 @@ def execute_run(
         if result.stages and not result.stages[-1].saved:
             result.stages[-1].error = result.error
         lock.release(state="failed", error=result.error)
+        record.finish("failed", result.error)
+        raise
+    except BaseException as exc:
+        result.state = "stopped"
+        result.error = type(exc).__name__
+        lock.release(state="stopped", error=result.error)
+        record.finish("stopped", result.error)
         raise
     lock.release(
         state="completed" if result.state == "completed" else result.state,
         error=result.error,
     )
+    record.finish(result.state, result.error)
     emit("run_finished", {"state": result.state, "error": result.error})
     return result
