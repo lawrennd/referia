@@ -15,8 +15,8 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=938c9ccc"></script>
-      <script src="../_static/doctools.js?v=9bcbadda"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -892,7 +892,7 @@ Most of the core classes in this module inherit from lynguine’s assess module.
 <h2><a class="toc-backref" href="#id2" role="doc-backlink">Compute Class</a><a class="headerlink" href="#compute-class" title="Link to this heading"></a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">referia.assess.compute.</span></span><span class="sig-name descname"><span class="pre">Compute</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">load_seed_components</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">minimum_evidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'L1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">referia.assess.compute.</span></span><span class="sig-name descname"><span class="pre">Compute</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">load_seed_components</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">minimum_evidence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'L1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Compute</span></code></p>
 <p>Compute class for performing calculations and transformations on data.</p>
 <p>This class extends lynguine’s engine and provides referia-specific
@@ -1150,13 +1150,13 @@ to the liquid template environment.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.compute_profile">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">compute_profile</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#referia.assess.compute.Compute.compute_profile" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">compute_profile</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#referia.assess.compute.Compute.compute_profile" title="Link to this definition"></a></dt>
 <dd><p>Active compute profile (<code class="docutils literal notranslate"><span class="pre">access</span></code> / <code class="docutils literal notranslate"><span class="pre">restricted</span></code> / <code class="docutils literal notranslate"><span class="pre">unrestricted</span></code> / <code class="docutils literal notranslate"><span class="pre">development</span></code>).</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.computes">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">computes</span></span><a class="headerlink" href="#referia.assess.compute.Compute.computes" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">computes</span></span><a class="headerlink" href="#referia.assess.compute.Compute.computes" title="Link to this definition"></a></dt>
 <dd><p>Return the compute operations.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -1195,7 +1195,7 @@ in the interface. It can select or exclude rows based on column values.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.from_flow">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.from_flow" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.from_flow" title="Link to this definition"></a></dt>
 <dd><p>Create a Compute instance from an interface.</p>
 <p>Factory method to create a Compute instance from an interface specification,
 which can be either an Interface object or a dictionary.</p>
@@ -1294,7 +1294,7 @@ and configurations from the interface.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.postcomputes">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">postcomputes</span></span><a class="headerlink" href="#referia.assess.compute.Compute.postcomputes" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">postcomputes</span></span><a class="headerlink" href="#referia.assess.compute.Compute.postcomputes" title="Link to this definition"></a></dt>
 <dd><p>Return the postcompute operations.</p>
 <p>These operations are executed after the main compute operations.</p>
 <dl class="field-list simple">
@@ -1309,7 +1309,7 @@ and configurations from the interface.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.precomputes">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">precomputes</span></span><a class="headerlink" href="#referia.assess.compute.Compute.precomputes" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">precomputes</span></span><a class="headerlink" href="#referia.assess.compute.Compute.precomputes" title="Link to this definition"></a></dt>
 <dd><p>Return the precompute operations.</p>
 <p>These operations are executed before the main compute operations.</p>
 <dl class="field-list simple">
@@ -1486,7 +1486,7 @@ as Python methods and are called directly.</p>
 <p>Referia extends the <code class="docutils literal notranslate"><span class="pre">CustomDataFrame</span></code> class from lynguine:</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">referia.assess.data.</span></span><span class="sig-name descname"><span class="pre">CustomDataFrame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">referia.assess.data.</span></span><span class="sig-name descname"><span class="pre">CustomDataFrame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">CustomDataFrame</span></code></p>
 <p>Enhanced data frame for review and assessment workflows.</p>
 <p>The CustomDataFrame extends lynguine’s CustomDataFrame class to provide
@@ -1561,7 +1561,7 @@ data storage, computation, and specialized data handling for review processes.</
 <p>For base functionality, see also:</p>
 <dl class="py class">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">CustomDataFrame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">CustomDataFrame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">DataObject</span></code></p>
 <p>Enhanced DataFrame for data-oriented architecture with typed column specifications.</p>
 <p>CustomDataFrame extends the DataObject base class to provide flow-based data processing
@@ -1626,19 +1626,19 @@ mapping management, and compute operations.</p>
 </div>
 <dl class="py attribute">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">types</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cache':</span> <span class="pre">['cache',</span> <span class="pre">'series_cache',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'input':</span> <span class="pre">['input',</span> <span class="pre">'data',</span> <span class="pre">'constants',</span> <span class="pre">'global_consts'],</span> <span class="pre">'output':</span> <span class="pre">['output',</span> <span class="pre">'series',</span> <span class="pre">'writedata',</span> <span class="pre">'writeseries',</span> <span class="pre">'parameters',</span> <span class="pre">'globals'],</span> <span class="pre">'parameters':</span> <span class="pre">['constants',</span> <span class="pre">'global_consts',</span> <span class="pre">'parameters',</span> <span class="pre">'globals',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'series':</span> <span class="pre">['series',</span> <span class="pre">'writeseries',</span> <span class="pre">'series_cache']}</span></em></dt>
+<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">types</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cache':</span> <span class="pre">['cache',</span> <span class="pre">'series_cache',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'input':</span> <span class="pre">['input',</span> <span class="pre">'data',</span> <span class="pre">'constants',</span> <span class="pre">'global_consts'],</span> <span class="pre">'output':</span> <span class="pre">['output',</span> <span class="pre">'series',</span> <span class="pre">'writedata',</span> <span class="pre">'writeseries',</span> <span class="pre">'parameters',</span> <span class="pre">'globals'],</span> <span class="pre">'parameters':</span> <span class="pre">['constants',</span> <span class="pre">'global_consts',</span> <span class="pre">'parameters',</span> <span class="pre">'globals',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'series':</span> <span class="pre">['series',</span> <span class="pre">'writeseries',</span> <span class="pre">'series_cache']}</span></span></dt>
 <dd></dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">autocache</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">autocache</span></span></dt>
 <dd><p>Whether the data structure will automatically cache values.</p>
 <p>:return True if the data structure will automatically cache values, False otherwise.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">interface</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">interface</span></span></dt>
 <dd><p>Return the interface object.
 :return: The interface object.</p>
 </dd></dl>
@@ -1714,7 +1714,7 @@ mapping management, and compute operations.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">colspecs</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">colspecs</span></span></dt>
 <dd><p>Return the column specifications.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -1739,7 +1739,7 @@ mapping management, and compute operations.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute</span></span></dt>
 <dd><p>Return the compute object.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -1921,7 +1921,7 @@ on <code class="docutils literal notranslate"><span class="pre">set_index</span>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">T</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">T</span></span></dt>
 <dd><p>Transpose the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -1995,7 +1995,7 @@ on <code class="docutils literal notranslate"><span class="pre">set_index</span>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">columns</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">columns</span></span></dt>
 <dd><p>Return the column labels of the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -2006,7 +2006,7 @@ on <code class="docutils literal notranslate"><span class="pre">set_index</span>
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Resolve a Compute engine from an instance, config, or interface.</p>
 <p>CIP-0007 / CIP-0021 / CIP-0025: callers may pass an existing engine or
 <code class="docutils literal notranslate"><span class="pre">compute_cls</span></code>. Otherwise <code class="docutils literal notranslate"><span class="pre">resolve_compute_cls</span></code> returns the
@@ -2079,14 +2079,14 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">dtypes</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Series</span></em></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">dtypes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Series</span></span></dt>
 <dd><p>Property to return the data types of the columns across all sub-DataFrames.
 :return: A Series containing the data types of the columns.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">empty</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">empty</span></span></dt>
 <dd><p>Return True if DataFrame is empty.</p>
 </dd></dl>
 
@@ -2116,7 +2116,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Read a comma-separated values (csv) file into a CustomDataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2133,7 +2133,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Construct a CustomDataFrame from a dict of array-like or dicts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2151,7 +2151,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Construct a CustomDataFrame from a interface object.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2172,7 +2172,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span></em><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Create a CustomDataFrame from a pandas DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -2373,7 +2373,7 @@ the focus.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">index</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">index</span></span></dt>
 <dd><p>Return the index (row labels) of the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -2459,7 +2459,7 @@ the focus.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">log</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">log</span></span></dt>
 <dd><p>Access the system log.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -2481,7 +2481,7 @@ the focus.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>right</strong> – Another DataFrame or CustomDataFrame to merge with.</p></li>
-<li><p><strong>kwargs</strong> (<em>how</em><em>, </em><em>on</em><em>, </em><em>left_on</em><em>, </em><em>right_on</em><em>, </em><em>args</em><em>,</em>) – Parameters for pandas.DataFrame.merge.</p></li>
+<li><p><strong>kwargs</strong> (<em>how</em><em>, </em><em>on</em><em>, </em><em>left_on</em><em>, </em><em>right_on</em><em>, </em><a class="reference internal" href="config.html#referia.config.dialect.ConfigVersionError.args" title="referia.config.dialect.ConfigVersionError.args"><em>args</em></a><em>,</em>) – Parameters for pandas.DataFrame.merge.</p></li>
 <li><p><strong>suffixes</strong> – A tuple of string suffixes to apply to overlapping column names.</p></li>
 </ul>
 </dd>
@@ -2498,7 +2498,7 @@ the focus.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">mutable</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">mutable</span></span></dt>
 <dd><p>Is the data structure mutable.</p>
 <p>:return True if the data structure is mutable, False otherwise.</p>
 </dd></dl>
@@ -2626,7 +2626,7 @@ is returned. The last row is assumed to be the most recent.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">shape</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">shape</span></span></dt>
 <dd><p>Return the shape of the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -3118,7 +3118,7 @@ is returned. The last row is assumed to be the most recent.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">valid_data_types</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">valid_data_types</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span></dt>
 <dd><p>Interface keys that name data slots (input/output/cache/parameters).</p>
 <p>Implemented as a classmethod (not <code class="docutils literal notranslate"><span class="pre">&#64;classmethod</span></code> + <code class="docutils literal notranslate"><span class="pre">&#64;property</span></code>):
 the stacked decorators return a bound method under Python 3.13+, so
@@ -3127,7 +3127,7 @@ the stacked decorators return a bound method under Python 3.13+, so
 
 <dl class="py property">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">values</span></span></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">values</span></span></dt>
 <dd><p>Return the values of the DataFrame as a NumPy array.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -3365,7 +3365,7 @@ implementation.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.from_flow">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_flow" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_flow" title="Link to this definition"></a></dt>
 <dd><p>Construct a CustomDataFrame from an interface object.</p>
 <p>This override ensures proper timing: explicit interface mappings are applied
 BEFORE column name augmentation, preventing conflicts between identity mappings
@@ -3398,7 +3398,7 @@ Default engine is referia’s <code class="docutils literal notranslate"><span c
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.augment">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">augment</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.augment" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">augment</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.augment" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -3727,7 +3727,7 @@ that the new row is selected.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.T">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">T</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.T" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">T</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.T" title="Link to this definition"></a></dt>
 <dd><p>Transpose the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -3804,14 +3804,14 @@ that the new row is selected.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.autocache">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">autocache</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.autocache" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">autocache</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.autocache" title="Link to this definition"></a></dt>
 <dd><p>Whether the data structure will automatically cache values.</p>
 <p>:return True if the data structure will automatically cache values, False otherwise.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.colspecs">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">colspecs</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.colspecs" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">colspecs</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.colspecs" title="Link to this definition"></a></dt>
 <dd><p>Return the column specifications.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -3836,7 +3836,7 @@ that the new row is selected.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.columns">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">columns</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.columns" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">columns</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.columns" title="Link to this definition"></a></dt>
 <dd><p>Return the column labels of the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -3847,7 +3847,7 @@ that the new row is selected.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.compute">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">compute</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">compute</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute" title="Link to this definition"></a></dt>
 <dd><p>Return the compute object.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -3995,14 +3995,14 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.dtypes">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">dtypes</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Series</span></em><a class="headerlink" href="#referia.assess.data.CustomDataFrame.dtypes" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">dtypes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Series</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.dtypes" title="Link to this definition"></a></dt>
 <dd><p>Property to return the data types of the columns across all sub-DataFrames.
 :return: A Series containing the data types of the columns.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.empty">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">empty</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.empty" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">empty</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.empty" title="Link to this definition"></a></dt>
 <dd><p>Return True if DataFrame is empty.</p>
 </dd></dl>
 
@@ -4023,7 +4023,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.from_csv">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_csv" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_csv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_csv" title="Link to this definition"></a></dt>
 <dd><p>Read a comma-separated values (csv) file into a CustomDataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -4040,7 +4040,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.from_dict">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_dict" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_dict" title="Link to this definition"></a></dt>
 <dd><p>Construct a CustomDataFrame from a dict of array-like or dicts.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -4058,7 +4058,7 @@ Pandas Series, NumPy array, list, and dictionary to the CustomDataFrame format.<
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.from_pandas">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_pandas" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_pandas" title="Link to this definition"></a></dt>
 <dd><p>Create a CustomDataFrame from a pandas DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -4282,7 +4282,7 @@ the focus.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.index">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">index</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.index" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">index</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.index" title="Link to this definition"></a></dt>
 <dd><p>Return the index (row labels) of the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -4293,7 +4293,7 @@ the focus.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.interface">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">interface</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.interface" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">interface</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.interface" title="Link to this definition"></a></dt>
 <dd><p>Return the interface object.
 :return: The interface object.</p>
 </dd></dl>
@@ -4407,7 +4407,7 @@ the focus.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.log">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">log</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.log" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">log</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.log" title="Link to this definition"></a></dt>
 <dd><p>Access the system log.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -4457,7 +4457,7 @@ on <code class="docutils literal notranslate"><span class="pre">set_index</span>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>right</strong> – Another DataFrame or CustomDataFrame to merge with.</p></li>
-<li><p><strong>kwargs</strong> (<em>how</em><em>, </em><em>on</em><em>, </em><em>left_on</em><em>, </em><em>right_on</em><em>, </em><em>args</em><em>,</em>) – Parameters for pandas.DataFrame.merge.</p></li>
+<li><p><strong>kwargs</strong> (<em>how</em><em>, </em><em>on</em><em>, </em><em>left_on</em><em>, </em><em>right_on</em><em>, </em><a class="reference internal" href="config.html#referia.config.dialect.ConfigVersionError.args" title="referia.config.dialect.ConfigVersionError.args"><em>args</em></a><em>,</em>) – Parameters for pandas.DataFrame.merge.</p></li>
 <li><p><strong>suffixes</strong> – A tuple of string suffixes to apply to overlapping column names.</p></li>
 </ul>
 </dd>
@@ -4474,7 +4474,7 @@ on <code class="docutils literal notranslate"><span class="pre">set_index</span>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.mutable">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">mutable</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.mutable" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mutable</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.mutable" title="Link to this definition"></a></dt>
 <dd><p>Is the data structure mutable.</p>
 <p>:return True if the data structure is mutable, False otherwise.</p>
 </dd></dl>
@@ -4577,7 +4577,7 @@ is returned. The last row is assumed to be the most recent.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.shape">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">shape</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.shape" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.shape" title="Link to this definition"></a></dt>
 <dd><p>Return the shape of the DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -5161,7 +5161,7 @@ columns are still broadcast onto every row via <code class="docutils literal not
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.types">
-<span class="sig-name descname"><span class="pre">types</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cache':</span> <span class="pre">['cache',</span> <span class="pre">'series_cache',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'input':</span> <span class="pre">['input',</span> <span class="pre">'data',</span> <span class="pre">'constants',</span> <span class="pre">'global_consts'],</span> <span class="pre">'output':</span> <span class="pre">['output',</span> <span class="pre">'series',</span> <span class="pre">'writedata',</span> <span class="pre">'writeseries',</span> <span class="pre">'parameters',</span> <span class="pre">'globals'],</span> <span class="pre">'parameters':</span> <span class="pre">['constants',</span> <span class="pre">'global_consts',</span> <span class="pre">'parameters',</span> <span class="pre">'globals',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'series':</span> <span class="pre">['series',</span> <span class="pre">'writeseries',</span> <span class="pre">'series_cache']}</span></em><a class="headerlink" href="#referia.assess.data.CustomDataFrame.types" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">types</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cache':</span> <span class="pre">['cache',</span> <span class="pre">'series_cache',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'input':</span> <span class="pre">['input',</span> <span class="pre">'data',</span> <span class="pre">'constants',</span> <span class="pre">'global_consts'],</span> <span class="pre">'output':</span> <span class="pre">['output',</span> <span class="pre">'series',</span> <span class="pre">'writedata',</span> <span class="pre">'writeseries',</span> <span class="pre">'parameters',</span> <span class="pre">'globals'],</span> <span class="pre">'parameters':</span> <span class="pre">['constants',</span> <span class="pre">'global_consts',</span> <span class="pre">'parameters',</span> <span class="pre">'globals',</span> <span class="pre">'parameter_cache',</span> <span class="pre">'global_cache'],</span> <span class="pre">'series':</span> <span class="pre">['series',</span> <span class="pre">'writeseries',</span> <span class="pre">'series_cache']}</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.types" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -5184,7 +5184,7 @@ columns are still broadcast onto every row via <code class="docutils literal not
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.valid_data_types">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">valid_data_types</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.valid_data_types" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">valid_data_types</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.valid_data_types" title="Link to this definition"></a></dt>
 <dd><p>Interface keys that name data slots (input/output/cache/parameters).</p>
 <p>Implemented as a classmethod (not <code class="docutils literal notranslate"><span class="pre">&#64;classmethod</span></code> + <code class="docutils literal notranslate"><span class="pre">&#64;property</span></code>):
 the stacked decorators return a bound method under Python 3.13+, so
@@ -5193,7 +5193,7 @@ the stacked decorators return a bound method under Python 3.13+, so
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.values">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">values</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.values" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">values</span></span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.values" title="Link to this definition"></a></dt>
 <dd><p>Return the values of the DataFrame as a NumPy array.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
@@ -5283,7 +5283,7 @@ the stacked decorators return a bound method under Python 3.13+, so
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.compute_from_flow">
-<em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.compute_from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_from_flow" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">compute_from_flow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_cls</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute_profile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidate_paths</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.compute_from_flow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_from_flow" title="Link to this definition"></a></dt>
 <dd><p>Resolve a Compute engine from an instance, config, or interface.</p>
 <p>CIP-0029 / lynguine CIP-0007 DI: accept the same kwargs as
 <code class="docutils literal notranslate"><span class="pre">lynguine.assess.data.CustomDataFrame.compute_from_flow</span></code>. Default
@@ -5317,7 +5317,7 @@ restricted default without going through the vongole shim.</p>
 <p>The review module provides functionality specific to managing review processes.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="referia.assess.review.Reviewer">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">referia.assess.review.</span></span><span class="sig-name descname"><span class="pre">Reviewer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">system</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">viewer_inherit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/review.html#Reviewer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.review.Reviewer" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">referia.assess.review.</span></span><span class="sig-name descname"><span class="pre">Reviewer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">system</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">viewer_inherit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/review.html#Reviewer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.review.Reviewer" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">DisplaySystem</span></code></p>
 <p>Interactive review interface for assessment and data annotation.</p>
 <p>The Reviewer class provides a web-based interactive interface for reviewing,
@@ -5978,7 +5978,7 @@ and typically should not be called directly by users.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="referia.assess.review.Reviewer.index">
-<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">index</span></span><a class="headerlink" href="#referia.assess.review.Reviewer.index" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">index</span></span><a class="headerlink" href="#referia.assess.review.Reviewer.index" title="Link to this definition"></a></dt>
 <dd><p>Get the current index of the data.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
