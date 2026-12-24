@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import yaml
 from fastapi.testclient import TestClient
@@ -134,6 +135,24 @@ def test_empty_filter_result_shows_no_match(tmp_path):
 
         cleared = client.post("/filters/clear").text
         assert _selector_options(cleared) == ["a", "b", "c", "d"]
+
+
+def test_navigation_indices_error_falls_back_to_index_list():
+    from referia.web.routes import _navigation_indices
+
+    reviewer = MagicMock()
+    reviewer.navigation_indices.side_effect = RuntimeError("bad filter")
+    reviewer.index_list.return_value = ["a", "b"]
+    assert _navigation_indices(reviewer) == ["a", "b"]
+
+
+def test_form_filter_bar_error_renders_nothing():
+    from referia.web.routes import _form_filter_bar_html
+
+    reviewer = MagicMock()
+    reviewer.get_filter_specs.return_value = [{"field": "kind"}]
+    reviewer.get_sort_specs.side_effect = RuntimeError("bad sort")
+    assert _form_filter_bar_html(reviewer) == ""
 
 
 def test_inherit_does_not_carry_filters_or_display(tmp_path):

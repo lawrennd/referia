@@ -651,6 +651,20 @@ class TestRootRouterRoutes:
             "/reviews/intro/" in location and "index=bob" in location
         )
 
+    def test_root_indices_uses_navigation_set(self, tmp_path):
+        reviewer = _mock_reviewer()
+        reviewer.index_list.return_value = ["a", "b", "c"]
+        reviewer.navigation_indices.return_value = ["b", "c"]
+        reviewer.get_index.return_value = "b"
+        app, _ = _make_root_app_with_config(tmp_path, "reviews/intro", reviewer)
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            with TestClient(app) as client:
+                resp = client.get("/reviews/intro/indices")
+        assert resp.status_code == 200
+        assert '<option value="b" selected>' in resp.text
+        assert '<option value="c"' in resp.text
+        assert '<option value="a"' not in resp.text
+
     def test_root_index_honours_query_index(self, tmp_path):
         reviewer = _mock_reviewer()
         app, _ = _make_root_app_with_config(tmp_path, "reviews/intro", reviewer)
