@@ -2,7 +2,7 @@
 id: "2026-12-24_cip0030-row-records"
 title: "Per-stage row records from bound compute arguments"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
 last_updated: "2026-12-24"
@@ -30,13 +30,13 @@ values. Long text is stored as a hash.
 
 ## Acceptance Criteria
 
-- [ ] A run with a stub model records the model, temperature, prompt variant and prompt hash for every row.
-- [ ] A config that leaves out `temperature` records the function's default value.
-- [ ] A cached reply is recorded with `reply_source: cache`.
-- [ ] Running a row again replaces its record; earlier records for other rows are kept.
-- [ ] Pressing a page button writes the same record as a run.
-- [ ] Records are written only after the stage saves; a run stopped before saving writes none.
-- [ ] Records contain no phrase text, source text or keys.
+- [x] A run with a stub model records the model, temperature, prompt variant and prompt hash for every row.
+- [x] A config that leaves out `temperature` records the function's default value.
+- [x] A cached reply is recorded with `reply_source: cache`.
+- [x] Running a row again replaces its record; earlier records for other rows are kept.
+- [x] Pressing a page button writes the same record as a run.
+- [x] Records are written only after the stage saves; a run stopped before saving writes none.
+- [x] Records contain no phrase text, source text or keys.
 
 ## Implementation Notes
 
@@ -53,3 +53,14 @@ version are available, record them as `unknown`.
 ### 2026-12-24
 
 Task created with Ready status when CIP-0030 was accepted.
+
+### 2026-12-24
+
+Completed. `referia/assess/row_records.py` builds records from the plan's
+arguments bound to the registered function's signature, so a left-out
+argument records the function's default. `Compute.apply` adds a record for
+each successful write while a populate batch collects them. Runs write
+`_runs/records/<stage>.parquet` after the stage saves. Page populate-all
+batches write after their flush; a single page press writes on the next Save.
+Rows a rerun skips keep the record of the run that made them. Tests are in
+`tests/test_cip0030_row_records.py`.
