@@ -237,7 +237,7 @@ def _stored_hashes(snapshots: Sequence[Mapping[str, Any]], base: Path) -> dict[s
 
 
 def _new_name(base: Path, reason: str, now: datetime) -> str:
-    stem = f"{now.strftime('%Y-%m-%dT%H%M')}-{reason}"
+    stem = f"{now.strftime('%Y-%m-%dT%H%M%S')}-{reason}"
     name, n = stem, 2
     while (base / name).exists() or (base / f"{name}.partial").exists():
         name, n = f"{stem}-{n}", n + 1
