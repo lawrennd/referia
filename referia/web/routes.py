@@ -273,7 +273,7 @@ def _reviewer_config_file(reviewer: Any) -> Path | None:
     return None
 
 
-def _reviewer(request: Request):
+def _reviewer(request: Request, *, refresh_stale: bool = False):
     reviewer = request.app.state.reviewer
     if reviewer is not None:
         _root, marker = _current_run_marker(request.app.state, reviewer=reviewer)
@@ -283,7 +283,8 @@ def _reviewer(request: Request):
                 reviewer._loaded_run_marker = marker
             except Exception:
                 log.exception("Failed to reload single-config reviewer after run marker update")
-        _refresh_stale_reviewer(reviewer)
+        if refresh_stale:
+            _refresh_stale_reviewer(reviewer)
         return reviewer
     # Root-server: unprefixed routes (``/record``, ``/save``, …) serve the
     # hub — permalink ``/`` in CIP-0022 mode, else ``{root}/_referia.md``
@@ -295,9 +296,9 @@ def _reviewer(request: Request):
             from referia.config.permalinks import lookup_permalink
 
             if lookup_permalink(tree, "/") is not None:
-                return _root_reviewer(request, "")
+                return _root_reviewer(request, "", refresh_stale=refresh_stale)
         elif config_in_directory(root) is not None:
-            return _root_reviewer(request, "")
+            return _root_reviewer(request, "", refresh_stale=refresh_stale)
     from fastapi import HTTPException
     raise HTTPException(
         status_code=503,
@@ -1257,7 +1258,7 @@ async def index(
         from fastapi import HTTPException as _HTTPException
 
         try:
-            reviewer = _root_reviewer(request, "")
+            reviewer = _root_reviewer(request, "", refresh_stale=True)
         except _HTTPException as exc:
             if exc.status_code == 404:
                 current_only = _current_only_from_param(current)
@@ -1293,7 +1294,7 @@ async def index(
             },
         )
 
-    reviewer = _reviewer(request)
+    reviewer = _reviewer(request, refresh_stale=True)
     _apply_index(reviewer, index)
     ctx = _panel_response_context(reviewer, request=request)
     return _templates(request).TemplateResponse(
@@ -1381,7 +1382,7 @@ async def get_record(request: Request, index: str | None = None):
     Called by the index ``<select>`` via HTMX. The response replaces the
     ``#review-panel`` div's inner HTML.
     """
-    reviewer = _reviewer(request)
+    reviewer = _reviewer(request, refresh_stale=True)
     _apply_index(reviewer, index)
     return _record_panel_response(request, reviewer)
 
@@ -1984,12 +1985,18 @@ def _resolve_config_path(root: str, url_path: str) -> tuple[Path, str]:
 _REVIEWER_BUILD_LOCK = threading.Lock()
 
 
-def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
+def _get_cached_reviewer(
+    app_state, config_file: Path, user_file: str, *, refresh_stale: bool = False
+):
     """Return the ``WebReviewer`` for *config_file*, loading or refreshing from cache.
 
     Cache entries are keyed by absolute config file path and invalidated when
     the file's ``mtime`` changes, so editing a ``_referia.yml`` on disk takes
-    effect on the next request without restarting the server.
+    effect on the next request without restarting the server.  When
+    *refresh_stale* is True (page and record-panel GETs), a cached reviewer
+    also reloads its data files if they changed on disk and nothing is unsaved;
+    mutation routes leave ``refresh_stale=False`` so external changes made
+    while the page was open are merged (and conflict-checked) on Save.
 
     Cold builds run one at a time under ``_REVIEWER_BUILD_LOCK``; cache hits
     do not take the lock.
@@ -2008,7 +2015,8 @@ def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
 
     cached = app_state.reviewer_cache.get(key)
     if cached is not None and cached[0] == cache_stamp:
-        _refresh_stale_reviewer(cached[1])
+        if refresh_stale:
+            _refresh_stale_reviewer(cached[1])
         return cached[1]
 
     # Builds are CPU-bound Python, so concurrent builds share the GIL and slow
@@ -2075,10 +2083,12 @@ def _resolve_root_config_file(request: Request, config_path: str) -> tuple[Path,
     return _resolve_config_path(request.app.state.root, config_path)
 
 
-def _root_reviewer(request: Request, config_path: str):
+def _root_reviewer(request: Request, config_path: str, *, refresh_stale: bool = False):
     """Resolve and return the ``WebReviewer`` for a root-mode request."""
     config_file, user_file = _resolve_root_config_file(request, config_path)
-    return _get_cached_reviewer(request.app.state, config_file, user_file)
+    return _get_cached_reviewer(
+        request.app.state, config_file, user_file, refresh_stale=refresh_stale
+    )
 
 
 def _read_config_meta(yml_path: Path) -> dict:
@@ -3331,7 +3341,7 @@ root_router = APIRouter()
 
 @root_router.get("/{config_path:path}/record", response_class=HTMLResponse)
 async def root_get_record(request: Request, config_path: str, index: str | None = None):
-    reviewer = _root_reviewer(request, config_path)
+    reviewer = _root_reviewer(request, config_path, refresh_stale=True)
     _apply_index(reviewer, index)
     prefix = _config_path_prefix(config_path)
     return _record_panel_response(request, reviewer, prefix)
@@ -3741,7 +3751,7 @@ async def root_index(
     from fastapi import HTTPException as _HTTPException
 
     try:
-        reviewer = _root_reviewer(request, config_path)
+        reviewer = _root_reviewer(request, config_path, refresh_stale=True)
     except _HTTPException as exc:
         if exc.status_code == 404:
             tree = getattr(request.app.state, "permalink_tree", None)

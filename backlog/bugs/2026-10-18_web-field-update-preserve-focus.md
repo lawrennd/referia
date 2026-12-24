@@ -1,10 +1,10 @@
 ---
 id: "2026-10-18_web-field-update-preserve-focus"
 title: "Preserve focus when web field update records (stop OOB rebuild stealing caret)"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-10-18"
-last_updated: "2026-10-18"
+last_updated: "2026-12-24"
 category: "bugs"
 related_cips: ["000B"]
 owner: "Neil D. Lawrence"
@@ -57,7 +57,7 @@ not.
       changed column still refresh (do not regress real dependent updates).
 - [x] Unit/route test(s): response OOB set excludes the triggering column;
       existing OOB tests updated accordingly.
-- [ ] Smoke: edit field A, Tab (or click) to field B — B keeps focus while the
+- [x] Smoke: edit field A, Tab (or click) to field B — B keeps focus while the
       status toast may still show.
 
 ## Implementation Notes
@@ -107,3 +107,9 @@ First patch was insufficient: skipping only the triggering field still
 OOB-replaced the *newly focused* field (and every other widget). Narrowed
 `affected_widgets` to `visible_if` dependents + combinator widget fields.
 Live smoke after serve restart.
+
+### 2026-12-24 (live smoke verified)
+
+Manual browser check passed on `referia serve` (Tab and click between textareas,
+dropdowns, `visible_if` checkbox/textarea, Shift-Tab, and record switching
+while `✓ Updated` displays). Status → Completed.
