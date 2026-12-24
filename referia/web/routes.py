@@ -639,6 +639,7 @@ def _no_match_panel_context(reviewer, layout: str) -> dict:
         "needs_plotly": False,
         "inherit_view_toggle_html": "",
         "candidate_banner_html": _candidate_banner_html(reviewer),
+        "stage_checks_html": _stage_checks_html(reviewer),
     }
 
 
@@ -814,7 +815,30 @@ def _panel_response_context(
         "needs_plotly": needs_plotly,
         "inherit_view_toggle_html": inherit_view_toggle_html,
         "candidate_banner_html": _candidate_banner_html(reviewer),
+        "stage_checks_html": _stage_checks_html(reviewer),
     }
+
+
+def _stage_checks_html(reviewer) -> str:
+    """Results of this stage's ``checks:`` from its latest checked run (CIP-0030)."""
+    iface = getattr(reviewer, "_interface", None)
+    try:
+        if iface is None or "checks" not in iface:
+            return ""
+    except TypeError:
+        return ""
+    config_file = _reviewer_config_file(reviewer)
+    if config_file is None:
+        return ""
+    from referia.assess.stage_checks import latest_stage_checks
+    from referia.web.check_panel import render_stage_checks_panel
+
+    try:
+        latest = latest_stage_checks(config_file.parent, config_file.stem)
+    except Exception as exc:
+        log.warning(f"Could not read stage check results: {exc}")
+        return ""
+    return render_stage_checks_panel(latest)
 
 
 def _candidate_banner_html(reviewer) -> str:

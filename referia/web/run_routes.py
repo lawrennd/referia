@@ -36,7 +36,9 @@ from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
 from referia.assess.pipeline_run import PipelineRunError, RunPlan, plan_run
+from referia.assess.run_record import RunRecord
 from referia.assess.runner import read_active_run_lock, read_run_status
+from referia.web.check_panel import is_failed, render_check_items
 from referia.web.path_safety import is_path_under_any_root
 from referia.web.render import _url_path_segment, run_button_name
 from referia.web.routes import (
@@ -263,6 +265,21 @@ def _known_run_id(request: Request, root: Path, requested: str) -> str | None:
     return None
 
 
+def _failed_checks_html(root: Path, run_id: str) -> str:
+    """List the run's checks that did not pass, from its run.yml (CIP-0030)."""
+    record = RunRecord.load(root, run_id)
+    if record is None:
+        return ""
+    items = "".join(
+        render_check_items([c for c in stage.get("checks") or [] if is_failed(c)], stage=stage.get("id"))
+        for stage in record.data.get("stages") or []
+        if isinstance(stage, dict)
+    )
+    if not items:
+        return ""
+    return f'<p>Checks that did not pass:</p><ul class="run-checks">{items}</ul>'
+
+
 def _status_html(request: Request, root: Path, name: str, run_id: str | None) -> str:
     if run_id is None:
         return (
@@ -315,6 +332,7 @@ def _status_html(request: Request, root: Path, name: str, run_id: str | None) ->
         _processes(request).pop(run_id, None)
         if status.get("error"):
             lines.append(f'<p class="status-error">{_esc(status["error"])}</p>')
+        lines.append(_failed_checks_html(root, run_id))
         lines.append('<a class="widget-button" href="">Reload page</a>')
         return f'<div class="run-status run-{_esc(state)}">{"".join(lines)}</div>'
     return f'<div class="run-status" {_poll_attrs(name, run_id)}>{"".join(lines)}</div>'

@@ -2,7 +2,7 @@
 id: "2026-12-24_cip0030-stage-checks"
 title: "checks between stages, with --accept"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
 last_updated: "2026-12-24"
@@ -52,3 +52,10 @@ variant's own runs.
 ### 2026-12-24
 
 Task created with Ready status when CIP-0030 was accepted.
+
+Implemented: `referia/assess/stage_checks.py` parses and evaluates checks;
+`referia run --accept "NAME: REASON"` records reasons, and `run.yml` gains
+`accepted` and per-stage `checks`. `referia check` validates measures, names,
+stores and columns. The stage page and the RunButton status show results.
+Run ids now carry a random suffix, so runs started in the same second no
+longer overwrite each other's records.

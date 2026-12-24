@@ -194,6 +194,7 @@ class RunRecord:
             "study": {"root": str(self.study_root), "commit": commit, "dirty": dirty},
             "packages": {name: package_info(name) for name in RECORDED_PACKAGES},
             "variant": None,
+            "accepted": None,
             "options": {str(k): _plain(v) for k, v in (options or {}).items()},
             "stages": [],
         }
@@ -288,7 +289,20 @@ class RunRecord:
         if write:
             self.write()
 
+    def stage_checks(self, stage_id: str, results: list[Mapping[str, Any]], *, write: bool = True) -> None:
+        """Record a stage's check results (CIP-0030 Part 3)."""
+        self._stage(stage_id)["checks"] = [_plain(dict(r)) for r in results]
+        if write:
+            self.write()
+
+    def check_results(self) -> list[dict[str, Any]]:
+        return [c for s in self.data.get("stages") or [] for c in s.get("checks") or []]
+
     def finish(self, state: str, error: str | None = None) -> None:
+        """Close the run. A completed run whose checks all pass or have a reason is accepted."""
+        self.data["accepted"] = str(state) == "completed" and all(
+            c.get("passed") or c.get("accepted") for c in self.check_results()
+        )
         self.data["state"] = str(state)
         self.data["finished_at"] = _utc_now()
         if error:

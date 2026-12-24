@@ -43,6 +43,7 @@
 </div>
 
 {{ candidate_banner_html | default('<div id="candidate-compute-banner" class="candidate-compute-banner is-empty"></div>', true) | safe }}
+{{ stage_checks_html | default('', true) | safe }}
 
 {% if filter_bar_html %}
 <div class="panel-filters">

@@ -241,6 +241,89 @@ def _validate_execute_declaration(
         )
 
 
+def _set_check_error(
+    base: dict[str, Any], line_no, context, category: str, error: str, fix: str
+) -> None:
+    base["ok"] = False
+    base["line"] = line_no
+    base["context"] = context
+    base["category"] = category
+    base["error"] = error
+    base["suggested_fix"] = fix
+
+
+def _validate_checks_declaration(
+    data: dict[str, Any],
+    yml_path: Path,
+    content: str,
+    base: dict[str, Any],
+) -> None:
+    """Validate a stage's ``checks:`` list (CIP-0030 Part 3).
+
+    Reports bad specs (unknown measures, duplicate names, missing limits),
+    stores the stage does not declare, and, when the store is on disk,
+    columns it lacks.
+    """
+    import os
+
+    from referia.assess.compute.pipeline import (
+        READ_STORE_ROLES,
+        WRITE_STORE_ROLES,
+        _iter_role_stores,
+    )
+    from referia.assess.stage_checks import (
+        CheckSpecError,
+        check_columns,
+        parse_checks,
+        read_check_store,
+        store_path,
+    )
+
+    if "checks" not in data:
+        return
+    line_no, context = _find_top_level_key_context(content, "checks")
+    try:
+        checks = parse_checks(data["checks"])
+    except CheckSpecError as exc:
+        _set_check_error(
+            base, line_no, context, "invalid_checks", f"checks: {exc}",
+            "Give each check a unique name, a store, a measure (rows, missing, "
+            "distinct, min, max or value; all but rows need a column) and at "
+            "least one of expect, min, max or max_change.",
+        )
+        return
+
+    declared = {
+        os.path.normpath(key): key
+        for _role, key in _iter_role_stores(data, READ_STORE_ROLES | WRITE_STORE_ROLES)
+    }
+    for check in checks:
+        if os.path.normpath(check.store) not in declared:
+            known = ", ".join(sorted(declared.values())) or "none"
+            _set_check_error(
+                base, line_no, context, "unknown_check_store",
+                f"check {check.name!r} measures {check.store!r}, which this stage does not declare",
+                f"Name one of this stage's stores (declared: {known}).",
+            )
+            return
+        path = store_path(yml_path.parent, check.store)
+        if not path.is_file():
+            continue
+        try:
+            df = read_check_store(path)
+        except Exception as exc:
+            base["warnings"].append(f"check {check.name!r}: could not read {check.store}: {exc}")
+            continue
+        missing = [c for c in check_columns(check) if c not in df.columns]
+        if missing:
+            _set_check_error(
+                base, line_no, context, "unknown_check_column",
+                f"check {check.name!r}: {check.store} has no column(s) {', '.join(missing)}",
+                "Columns in the store: " + ", ".join(map(str, df.columns)) + ".",
+            )
+            return
+
+
 # ---------------------------------------------------------------------------
 # Single-file checker
 # ---------------------------------------------------------------------------
@@ -318,6 +401,8 @@ def _check_one(
                     base["warnings"].append(msg)
             if base["ok"]:
                 _validate_execute_declaration(data, yml_path, content, base)
+            if base["ok"]:
+                _validate_checks_declaration(data, yml_path, content, base)
         else:
             base["dialect"] = {
                 "version_declared": None,

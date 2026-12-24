@@ -1336,8 +1336,9 @@ def acquire_run_lock(
     if active is not None:
         raise RunAlreadyActiveError(active, root_res)
 
-    now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    effective_run_id = str(run_id or f"run-{now_utc}-{os.getpid()}")
+    from .run_record import new_run_id
+
+    effective_run_id = str(run_id or new_run_id())
     resolved_stage_paths = {
         str(k): str(Path(v).expanduser().resolve())
         for k, v in (stage_paths or {}).items()
