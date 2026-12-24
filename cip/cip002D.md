@@ -197,6 +197,8 @@ Studies without `execute` behave as they do now. Discovery will return more edge
 - [x] `RunButton`
 - [ ] Study `execute` lists
 
+The referia work is complete ([#132](https://github.com/lawrennd/referia/pull/132), [#133](https://github.com/lawrennd/referia/pull/133), [#134](https://github.com/lawrennd/referia/pull/134), [#135](https://github.com/lawrennd/referia/pull/135)). The study `execute` lists belong to `dods-pub-dialogue`. This CIP moves to Implemented when they land.
+
 ## References
 
 - `referia/web/routes.py` (`_run_populate_all_and_respond`, `_get_cached_reviewer`)

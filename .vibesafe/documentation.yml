@@ -1,0 +1,38 @@
+# referia documentation structure (CIP compression targets).
+# Sphinx sources live in docs/ (not docs/source); myst_parser reads the .md files.
+
+documentation:
+  system: "sphinx-myst"
+  source_dir: "docs"
+  build_dir: "docs/_build"
+  format: "rst"
+  parser: "myst"
+
+  targets:
+    infrastructure: "docs/modules/"
+    feature: "docs/usage/"
+    process: "docs/contributing.rst"
+    guides: "docs/"
+
+  inheritance: "docs/inheritance.rst"
+  getting_started: "docs/quickstart.rst"
+
+  build_command: "make -C docs html"
+  view_command: "open docs/_build/html/index.html"
+  clean_command: "make -C docs clean"
+
+compression:
+  enabled: true
+  workflow: "WHY→WHAT→HOW→DO→DOCUMENT"
+  triggers:
+    - "CIP status changes to Closed"
+    - "CIP has compressed: false"
+    - "Manual check via whats-next --compression-check"
+  quality_metrics:
+    - "Closed CIPs name their Sphinx destination"
+    - "User-facing behaviour from the CIP is in formal docs, not only the CIP"
+    - "Documentation builds without new warnings"
+
+notes: |
+  Layering between referia, lynguine and vongole goes in docs/inheritance.rst.
+  Compute and assess behaviour goes in docs/modules/assess.rst.

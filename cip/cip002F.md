@@ -2,11 +2,11 @@
 author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002F"
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 status: "Proposed"
 compressed: false
 related_requirements: ["0010"]
-related_cips: ["0022", "0023", "002D", "002E"]
+related_cips: ["0022", "0023", "002D", "002E", "0030"]
 tags:
 - cip
 - pipeline
@@ -99,6 +99,10 @@ The save functions themselves should also refuse to write through a link that le
 
 A variant records the hashes of its shared inputs. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
 
+### Run records and snapshots
+
+With CIP-0030, each variant folder has its own `_runs/` and `_snapshots/`, beside its own `_data/`. A variant's `run.yml` names the primary run whose stores it shares, and its snapshots copy only the stores it owns. Checks with `max_change` compare a variant with its own earlier accepted runs, never with the primary run.
+
 ### Serving pages
 
 Permalink mode scans the whole study root and raises an error when two pages share a permalink. Linked configs would trigger that, so `_variants` must be skipped by the page scan, and by the hub and directory listings. To browse a variant, serve its folder as the root.
@@ -117,7 +121,7 @@ Variants run one after another at first, because LLM rate limits are shared.
 
 ### Privacy and size
 
-Variant folders contain extracted phrases, so `_variants/` must be added to `.gitignore` before the first run. Each prompt variant needs its own extracts and embeddings; an earlier `embeds.parquet` for this study was about 620 MB (CIP-002B). The k variants share those files. `--dry-run` should report the expected number of external calls.
+Variant folders contain extracted phrases, so `_variants/` must be added to `.gitignore` before the first run. Ignoring `_variants/` also covers each variant's `_snapshots/`. Each prompt variant needs its own extracts and embeddings; an earlier `embeds.parquet` for this study was about 620 MB (CIP-002B). The k variants share those files. `--dry-run` should report the expected number of external calls.
 
 ## Alternatives considered
 

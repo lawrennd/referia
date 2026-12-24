@@ -2,11 +2,11 @@
 author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002E"
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 status: "Proposed"
 compressed: false
 related_requirements: ["0010", "0011"]
-related_cips: ["002B", "002D", "002F"]
+related_cips: ["002B", "002D", "002F", "0030"]
 tags:
 - cip
 - pipeline
@@ -85,14 +85,14 @@ Vongole registry entries need to carry the version through to the compute plan.
 
 ### The record
 
-One file per stage, owned by the runner and kept beside the stage's output:
+This CIP uses the per-stage record defined in CIP-0030 (`_runs/records/<stage>.parquet`), which holds the latest record for each row and compute. There is one record, not two. CIP-0030 supplies `index`, `function`, `version`, `fields`, `run_id`, `settings` and `finished`. This CIP adds two fields:
 
 | Field | Meaning |
 |---|---|
-| `index`, `function`, `fields` | Which compute, on which row |
 | `input_hash` | The key above |
 | `output_hash` | The saved result, read back from disk |
-| `version`, `finished` | For reporting |
+
+If this CIP is built before CIP-0030, it writes the same file with only the fields it needs, and CIP-0030 adds the rest.
 
 It is written only after the stage has saved. A crash can therefore cause extra work, but cannot mark unsaved work as done.
 

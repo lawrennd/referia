@@ -10,46 +10,61 @@ Compute Class
 
     lynguine.assess.compute.Compute   # engine + access registry
         ↑
-        └── vongole.assess.compute.Compute   # verified assessment seeds
-                ↑
-                └── referia.assess.compute.Compute   # review-domain + studies
+        └── referia.assess.compute.Compute   # app shell: profile default, review helpers
 
-The ``referia.assess.compute.Compute`` class inherits from
-``vongole.assess.compute.Compute`` (CIP-0007 Phase 4a) and extends it with:
+    vongole admitted registry  ──composed by profile──▶  lynguine engine
 
-- Review-domain and study orchestrator registrations (intermediate surface)
-- Extended preprocessing capabilities
-- Screen capture functionality
-- Custom document processing methods
+``referia.assess.compute.Compute`` inherits directly from
+``lynguine.assess.compute.Compute``. Vongole is not a class in the chain.
+Its admitted functions (``add``, ``word_count``, ``max``, …) are added to
+the lynguine engine's registry according to the compute profile.
 
-Pure assessment seeds (``add``, ``word_count``, ``max``, …) are admitted in
-vongole and must not be re-registered in referia.
+**The YAML compute surface.** A ``function:`` name in a config resolves only
+to a lynguine access function or a vongole-admitted function. Referia adds
+no YAML names of its own: ``_compute_functions_list`` returns the parent
+registry unchanged, and no registry entry binds a method (``self._…``) or
+passes ``data=self``. A name outside that set fails at lookup.
 
-Inherited methods include:
+**Profiles.**
 
-- ``prep`` - Prepares compute settings
-- ``run`` - Executes computations
-- ``run_all`` - Runs computations on all data
-- Core computation infrastructure (lynguine) and admitted seeds (vongole)
+- ``restricted`` is the default. It is used when neither the caller nor the
+  interface sets ``compute_profile``.
+- ``unrestricted`` may be set on the interface or passed explicitly.
+- ``development`` adds confined candidate code (``candidate_paths``). Only
+  the operator can choose it, with ``referia serve --compute-profile development``.
+  Setting it, or ``candidate_paths``, in a page or interface config raises an error.
+
+**What referia keeps.** Review-domain helpers, such as grain proposals,
+comparisons and store status, remain Python methods and module functions.
+Widgets, drivers and notebooks call them directly. They are not YAML-callable,
+and a new one should not be added to the compute registry.
+
+Inherited methods include ``prep``, ``run`` and ``run_all``. Referia does
+not reimplement them.
+
+**Choosing the engine class.** ``referia.assess.data.CustomDataFrame.from_flow``
+and ``compute_from_flow`` accept lynguine's ``compute``, ``compute_cls`` and
+``compute_profile`` arguments, and pass them on. The default ``compute_cls`` is
+``referia.assess.compute.Compute``. Passing another class, such as
+``vongole.assess.compute.Compute``, still works.
 
 **See also**: :py:class:`referia.assess.compute.Compute`,
-:py:class:`vongole.assess.compute.Compute`,
 :py:class:`lynguine.assess.compute.Compute`
 
 Data Classes
 -----------
 
-Referia uses the ``CustomDataFrame`` class from lynguine for data management:
-
 .. code-block:: text
 
     lynguine.assess.data.CustomDataFrame
         ↑
-        └── (used directly in referia)
+        └── referia.assess.data.CustomDataFrame
 
-The ``CustomDataFrame`` is not subclassed in referia, but is used directly with some referia-specific methods that operate on it.
+Referia's ``CustomDataFrame`` extends lynguine's. Its ``from_flow`` and
+``compute_from_flow`` build referia's ``Compute`` by default, as described above.
 
-**See also**: :py:class:`lynguine.assess.data.CustomDataFrame`
+**See also**: :py:class:`referia.assess.data.CustomDataFrame`,
+:py:class:`lynguine.assess.data.CustomDataFrame`
 
 Configuration System
 ------------------
