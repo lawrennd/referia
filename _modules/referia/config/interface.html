@@ -1470,7 +1470,8 @@
 <span class="sd">        """</span>
         
         <span class="n">default_append</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"viewer"</span><span class="p">]</span>
-        <span class="n">default_ignore</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">,</span> <span class="s2">"execute"</span><span class="p">]</span>
+        <span class="n">never_inherited</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"execute"</span><span class="p">,</span> <span class="s2">"checks"</span><span class="p">)</span>
+        <span class="n">default_ignore</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"compute"</span><span class="p">,</span> <span class="s2">"review"</span><span class="p">,</span> <span class="o">*</span><span class="n">never_inherited</span><span class="p">]</span>
         <span class="n">inherit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="p">[</span><span class="s2">"inherit"</span><span class="p">]</span>
 
         <span class="n">inherit</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"append"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">default_append</span><span class="p">))</span>
@@ -1488,14 +1489,16 @@
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">reuse</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="n">reuse</span> <span class="o">=</span> <span class="p">[</span><span class="n">reuse</span><span class="p">]</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">reuse</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"execute"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">never_inherited</span><span class="p">:</span>
                 <span class="k">continue</span>
             <span class="k">while</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">]:</span>
                 <span class="n">inherit</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
-        <span class="c1"># CIP-002D: ``execute`` is never inherited, even via ``reuse`` or ``append``.</span>
-        <span class="k">while</span> <span class="s2">"execute"</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">[</span><span class="s2">"append"</span><span class="p">]:</span>
-            <span class="n">inherit</span><span class="p">[</span><span class="s2">"append"</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="s2">"execute"</span><span class="p">)</span>
+        <span class="c1"># ``execute`` (CIP-002D) and ``checks`` (CIP-0030) are never inherited,</span>
+        <span class="c1"># even via ``reuse`` or ``append``.</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">never_inherited</span><span class="p">:</span>
+            <span class="k">while</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">inherit</span><span class="p">[</span><span class="s2">"append"</span><span class="p">]:</span>
+                <span class="n">inherit</span><span class="p">[</span><span class="s2">"append"</span><span class="p">]</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
 
         <span class="c1"># Add links to parent assessment by placing in viewer, unless the</span>
         <span class="c1"># child owns chrome (`inherit.ignore` includes `viewer`; CIP-001C).</span>
