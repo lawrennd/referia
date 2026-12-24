@@ -3,7 +3,7 @@ author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002F"
 last_updated: "2026-12-24"
-status: "Proposed"
+status: "Accepted"
 compressed: false
 related_requirements: ["0010"]
 related_cips: ["0022", "0023", "002D", "002E", "0030"]
@@ -19,12 +19,12 @@ title: "Variant folders: run a pipeline under different parameters"
 # CIP-002F: Variant folders: run a pipeline under different parameters
 
 **Repository:** `lawrennd/referia`.
-**Order:** 4 of 5. Depends on CIP-002D. Works without CIP-002E, but restarting is then less efficient. Scheduled before CIP-002E. Acceptance waits for CIP-0030: review this CIP again once its run records are in place.
+**Order:** 4 of 5. Depends on CIP-002D. Works without CIP-002E, but restarting is then less efficient. Scheduled before CIP-002E. Accepted on 2026-12-24 after CIP-0030 closed; its run records and snapshots are in place.
 
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work
 - [ ] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
