@@ -866,42 +866,54 @@
 <h2>Compute Class<a class="headerlink" href="#compute-class" title="Link to this heading"></a></h2>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lynguine.assess.compute.Compute   # engine + access registry
     ↑
-    └── vongole.assess.compute.Compute   # verified assessment seeds
-            ↑
-            └── referia.assess.compute.Compute   # review-domain + studies
+    └── referia.assess.compute.Compute   # app shell: profile default, review helpers
+
+vongole admitted registry  ──composed by profile──▶  lynguine engine
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code> class inherits from
-<code class="docutils literal notranslate"><span class="pre">vongole.assess.compute.Compute</span></code> (CIP-0007 Phase 4a) and extends it with:</p>
+<p><code class="docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code> inherits directly from
+<code class="docutils literal notranslate"><span class="pre">lynguine.assess.compute.Compute</span></code>. Vongole is not a class in the chain.
+Its admitted functions (<code class="docutils literal notranslate"><span class="pre">add</span></code>, <code class="docutils literal notranslate"><span class="pre">word_count</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, …) are added to
+the lynguine engine’s registry according to the compute profile.</p>
+<p><strong>The YAML compute surface.</strong> A <code class="docutils literal notranslate"><span class="pre">function:</span></code> name in a config resolves only
+to a lynguine access function or a vongole-admitted function. Referia adds
+no YAML names of its own: <code class="docutils literal notranslate"><span class="pre">_compute_functions_list</span></code> returns the parent
+registry unchanged, and no registry entry binds a method (<code class="docutils literal notranslate"><span class="pre">self._…</span></code>) or
+passes <code class="docutils literal notranslate"><span class="pre">data=self</span></code>. A name outside that set fails at lookup.</p>
+<p><strong>Profiles.</strong></p>
 <ul class="simple">
-<li><p>Review-domain and study orchestrator registrations (intermediate surface)</p></li>
-<li><p>Extended preprocessing capabilities</p></li>
-<li><p>Screen capture functionality</p></li>
-<li><p>Custom document processing methods</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">restricted</span></code> is the default. It is used when neither the caller nor the
+interface sets <code class="docutils literal notranslate"><span class="pre">compute_profile</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">unrestricted</span></code> may be set on the interface or passed explicitly.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">development</span></code> adds confined candidate code (<code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>). Only
+the operator can choose it, with <code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">serve</span> <span class="pre">--compute-profile</span> <span class="pre">development</span></code>.
+Setting it, or <code class="docutils literal notranslate"><span class="pre">candidate_paths</span></code>, in a page or interface config raises an error.</p></li>
 </ul>
-<p>Pure assessment seeds (<code class="docutils literal notranslate"><span class="pre">add</span></code>, <code class="docutils literal notranslate"><span class="pre">word_count</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, …) are admitted in
-vongole and must not be re-registered in referia.</p>
-<p>Inherited methods include:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">prep</span></code> - Prepares compute settings</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">run</span></code> - Executes computations</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">run_all</span></code> - Runs computations on all data</p></li>
-<li><p>Core computation infrastructure (lynguine) and admitted seeds (vongole)</p></li>
-</ul>
+<p><strong>What referia keeps.</strong> Review-domain helpers, such as grain proposals,
+comparisons and store status, remain Python methods and module functions.
+Widgets, drivers and notebooks call them directly. They are not YAML-callable,
+and a new one should not be added to the compute registry.</p>
+<p>Inherited methods include <code class="docutils literal notranslate"><span class="pre">prep</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code> and <code class="docutils literal notranslate"><span class="pre">run_all</span></code>. Referia does
+not reimplement them.</p>
+<p><strong>Choosing the engine class.</strong> <code class="docutils literal notranslate"><span class="pre">referia.assess.data.CustomDataFrame.from_flow</span></code>
+and <code class="docutils literal notranslate"><span class="pre">compute_from_flow</span></code> accept lynguine’s <code class="docutils literal notranslate"><span class="pre">compute</span></code>, <code class="docutils literal notranslate"><span class="pre">compute_cls</span></code> and
+<code class="docutils literal notranslate"><span class="pre">compute_profile</span></code> arguments, and pass them on. The default <code class="docutils literal notranslate"><span class="pre">compute_cls</span></code> is
+<code class="docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code>. Passing another class, such as
+<code class="docutils literal notranslate"><span class="pre">vongole.assess.compute.Compute</span></code>, still works.</p>
 <p><strong>See also</strong>: <a class="reference internal" href="modules/assess.html#referia.assess.compute.Compute" title="referia.assess.compute.Compute"><code class="xref py py-class docutils literal notranslate"><span class="pre">referia.assess.compute.Compute</span></code></a>,
-<code class="xref py py-class docutils literal notranslate"><span class="pre">vongole.assess.compute.Compute</span></code>,
 <code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.compute.Compute</span></code></p>
 </section>
 <section id="data-classes">
 <h2>Data Classes<a class="headerlink" href="#data-classes" title="Link to this heading"></a></h2>
-<p>Referia uses the <code class="docutils literal notranslate"><span class="pre">CustomDataFrame</span></code> class from lynguine for data management:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>lynguine.assess.data.CustomDataFrame
     ↑
-    └── (used directly in referia)
+    └── referia.assess.data.CustomDataFrame
 </pre></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">CustomDataFrame</span></code> is not subclassed in referia, but is used directly with some referia-specific methods that operate on it.</p>
-<p><strong>See also</strong>: <code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.data.CustomDataFrame</span></code></p>
+<p>Referia’s <code class="docutils literal notranslate"><span class="pre">CustomDataFrame</span></code> extends lynguine’s. Its <code class="docutils literal notranslate"><span class="pre">from_flow</span></code> and
+<code class="docutils literal notranslate"><span class="pre">compute_from_flow</span></code> build referia’s <code class="docutils literal notranslate"><span class="pre">Compute</span></code> by default, as described above.</p>
+<p><strong>See also</strong>: <a class="reference internal" href="modules/assess.html#referia.assess.data.CustomDataFrame" title="referia.assess.data.CustomDataFrame"><code class="xref py py-class docutils literal notranslate"><span class="pre">referia.assess.data.CustomDataFrame</span></code></a>,
+<code class="xref py py-class docutils literal notranslate"><span class="pre">lynguine.assess.data.CustomDataFrame</span></code></p>
 </section>
 <section id="configuration-system">
 <h2>Configuration System<a class="headerlink" href="#configuration-system" title="Link to this heading"></a></h2>

@@ -23,7 +23,7 @@ Key Features
 ^^^^^^^^^^^
 
 - **Data Processing Pipeline**: Supports preprocessing, computation, and postprocessing phases
-- **Template Rendering**: Liquid template rendering for text generation
+- **Template Rendering**: Liquid template rendering for text generation, through lynguine's ``render_liquid``
 - **Text Analysis**: Word counting, summarization, and entity extraction
 - **PDF Processing**: Extract comments and annotations from PDF files
 - **Screen Capture**: Integration with system screen capture for assessment workflows
@@ -31,18 +31,30 @@ Key Features
 Function Registry
 ^^^^^^^^^^^^^^^
 
-The Compute class maintains a registry of functions that can be used in computation tasks.
-These are available through the ``_compute_functions_list`` method and include:
+The functions a config can name under ``compute`` come from two places: lynguine's
+access functions, and the functions vongole admits. Referia adds none of its own,
+and ``_compute_functions_list`` returns the parent registry unchanged. A name
+outside these sets fails at lookup.
+
+The default profile is ``restricted``. A config may set ``compute_profile:
+unrestricted``. The ``development`` profile, which adds confined candidate code,
+can only be chosen when starting the server. See :doc:`../inheritance` for how
+the registry is composed.
+
+Each registry entry has this shape:
 
 .. code-block:: python
 
-   # Example of registering a compute function
    {
      "name": "word_count",
      "function": word_count,
      "default_args": {},
      "docstr": "Count words in text."
    }
+
+To make a new function callable from YAML, admit it in vongole rather than
+registering it in referia. Review helpers that need the reviewer's state stay
+as Python methods and are called directly.
 
 Usage Example
 ^^^^^^^^^^^^
