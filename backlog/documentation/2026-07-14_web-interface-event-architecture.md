@@ -1,10 +1,10 @@
 ---
 id: 2026-07-14_web-interface-event-architecture
 title: Document and review web interface event/compute architecture
-status: In Progress
+status: Completed
 priority: High
 created: '2026-07-14'
-last_updated: '2026-07-14'
+last_updated: '2026-12-24'
 tags:
 - web
 - htmx
@@ -217,3 +217,9 @@ is missing the compute-engine integration for `PopulateButton` (Issue 2 above).
 Architecture documented following debugging session.  Issues 1-4 identified.
 `hx-include` fix (Issue 3 mitigation) already in place.  Issues 1 and 2 are
 open items for future work.
+
+### 2026-12-24
+Marked Completed: the write-up is done. Issue 2 has since been fixed, since
+`POST /populate/{field}` and `/populate-all/{field}` now run the compute engine.
+Issue 1 (Save does not refresh computed fields) moves to
+`backlog/features/2026-12-24_web-save-refreshes-computed-fields.md`.

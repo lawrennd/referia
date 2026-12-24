@@ -1,10 +1,10 @@
 ---
 id: "2026-10-07_web-unsafe-field-dom-ids"
 title: "Web UI: safe DOM ids for field names with spaces (and load-time warning)"
-status: "In Progress"
+status: "Ready"
 priority: "High"
 created: "2026-10-07"
-last_updated: "2026-10-07"
+last_updated: "2026-12-24"
 category: "features"
 related_cips: ["000B"]
 owner: "Neil D. Lawrence"
@@ -99,3 +99,8 @@ Diagnosed Fairness populate: LLM/status path succeeded; HTMX OOB failed
 because `#widget-Importance Fairness` is not a valid selector. Implemented
 DOM-id sanitisation + URL encoding + render-time warning. Remaining work is
 load-time warning on `WebReviewer` and a short policy note.
+
+### 2026-12-24
+
+Moved back to Ready. The render-time warning is in place, but the load-time
+scan on `WebReviewer` and the short policy note are still wanted.

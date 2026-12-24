@@ -1,10 +1,10 @@
 ---
 id: "2026-10-12_inline-list-collapsible-detail-field"
 title: "inline_list: collapsible display.detail_field per listing row"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-10-12"
-last_updated: "2026-10-12"
+last_updated: "2026-12-24"
 category: "features"
 related_cips: ["0010"]
 owner: "Neil D. Lawrence"
@@ -70,3 +70,7 @@ already used for subtitle · venue.
 
 Task created; implementation landed in the same session (render + reviewer +
 routes + CSS + tests + talks wiring).
+
+### 2026-12-24
+
+Verified complete: `WebReviewer.get_display_detail_field()` in `referia/assess/web_review.py`, with every acceptance item ticked.

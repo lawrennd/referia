@@ -1,10 +1,10 @@
 ---
 id: "2026-10-22_mppca-dominant-components"
 title: "MPPCA M-step: dominant components, cheap matrix side, stop early"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-10-22"
-last_updated: "2026-10-22"
+last_updated: "2026-12-24"
 category: "features"
 related_cips: ["0012", "0015"]
 owner: "lawrennd"
@@ -341,3 +341,7 @@ KMeans and the E-loop. EM also stops on `|Δℓ|/n`. Packed embeddings
 stack to C-contiguous float64. Default `max_q=128` is an explicit
 factor cap (optional YAML still deferred). `tests/test_compute_mppca.py`
 passes, including a 1028 × 3072 k=1 smoke test.
+
+### 2026-12-24
+
+Verified complete: `weighted_leading_ppca` in `referia/assess/compute/mppca.py` replaces the full SVD, with every acceptance item ticked.

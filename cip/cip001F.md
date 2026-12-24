@@ -2,8 +2,8 @@
 author: "Neil D. Lawrence"
 created: "2026-10-29"
 id: "001F"
-last_updated: "2026-10-30"
-status: "In Progress"
+last_updated: "2026-12-24"
+status: "Implemented"
 compressed: false
 related_requirements: ["0016"]
 related_cips: ["0015", "001E"]
@@ -25,9 +25,9 @@ title: "Siding: bag-of-words reconstruction of discrete phrase codes"
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work
 - [x] In Progress - Actively being implemented
-- [ ] Implemented - Work complete, awaiting verification
+- [x] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed

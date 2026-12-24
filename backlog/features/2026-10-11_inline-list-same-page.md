@@ -1,10 +1,10 @@
 ---
 id: "2026-10-11_inline-list-same-page"
 title: "display.layout inline_list — same-page list, rows, filter/sort"
-status: "In Progress"
+status: "Ready"
 priority: "High"
 created: "2026-10-11"
-last_updated: "2026-10-11"
+last_updated: "2026-12-24"
 category: "features"
 related_cips: ["0010"]
 owner: "Neil D. Lawrence"
@@ -85,3 +85,7 @@ In Progress — web path implemented:
 - Example added: `examples/overview_inline_list/`
 - Web chrome now directory-listing style: CIP-000C-like filter bar, `<ul>` rows with
   leading Complete checkbox + title/date/desc, compact extras for other review fields
+
+### 2026-12-24
+
+Moved back to Ready. The web path is done. Remaining: the Jupyter list chrome, and a check that `side_by_side` reviews are unchanged unless they opt into `filters:` / `sort:`.

@@ -2,8 +2,8 @@
 author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002D"
-last_updated: "2026-12-23"
-status: "In Progress"
+last_updated: "2026-12-24"
+status: "Implemented"
 compressed: false
 related_requirements: ["0010", "0018"]
 related_cips: ["001D", "0023", "0024", "002A", "002B", "002E", "002F"]
@@ -26,7 +26,7 @@ title: "referia run: execute a chained pipeline end to end"
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved, ready to start work (2026-12-23)
 - [x] In Progress - Actively being implemented
-- [ ] Implemented - Work complete, awaiting verification
+- [x] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
@@ -195,9 +195,11 @@ Studies without `execute` behave as they do now. Discovery will return more edge
 - [x] Lock, run marker and Save guard
 - [x] `referia run`
 - [x] `RunButton`
-- [ ] Study `execute` lists
+- [x] Study `execute` lists
 
-The referia work is complete ([#132](https://github.com/lawrennd/referia/pull/132), [#133](https://github.com/lawrennd/referia/pull/133), [#134](https://github.com/lawrennd/referia/pull/134), [#135](https://github.com/lawrennd/referia/pull/135)). The study `execute` lists belong to `dods-pub-dialogue`. This CIP moves to Implemented when they land.
+The referia work is complete ([#132](https://github.com/lawrennd/referia/pull/132), [#133](https://github.com/lawrennd/referia/pull/133), [#134](https://github.com/lawrennd/referia/pull/134), [#135](https://github.com/lawrennd/referia/pull/135)). The study `execute` lists belong to `dods-pub-dialogue`.
+
+2026-12-24: the study's stage pages (`02_extract`, `02_embed`, `03_cluster`, `04_grain`, `05_shared`, `06_distance`, `07_fingerprint`, `08_temporal`) now declare `execute:` lists, so this CIP is Implemented. It closes after a full `referia run` of the study is checked against the hand-pressed stores.
 
 ## References
 

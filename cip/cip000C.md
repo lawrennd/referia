@@ -1,8 +1,8 @@
 ---
 author: Neil D. Lawrence
 created: '2026-07-15'
-last_updated: '2026-10-06'
-status: Accepted
+last_updated: "2026-12-24"
+status: "In Progress"
 related_requirements:
 - 0009
 related_cips:
@@ -24,7 +24,7 @@ title: Multi-Config Web Server (Root-Based Path Routing)
 
 - [x] Proposed
 - [x] Accepted
-- [ ] In Progress
+- [x] In Progress
 - [ ] Implemented
 - [ ] Closed
 - [ ] Rejected
@@ -226,6 +226,8 @@ None formalised yet.
 - [x] Non-default config filename support in path (e.g. `_referia_draft.yml`)
 - [x] CLI `--root` option
 - [x] Tests (root-server routing and listing; index/subindex query semantics still open)
+
+2026-12-24: moved to In Progress. `referia serve --root` (`referia/cli.py`), `create_app(..., root=)` with `resolve_serve_root` and `root_router` (`referia/web/app.py`) are in place. The `index` and `subindex` query parameters are not implemented (`referia/web/routes.py` has no `subindex` handling), so this CIP is not yet Implemented.
 
 ## References
 

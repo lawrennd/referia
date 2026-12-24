@@ -1,10 +1,10 @@
 ---
 id: 2026-07-15_cip000C-create-app-root-refactor
 title: Refactor create_app() to accept optional root directory
-status: Ready
+status: "Completed"
 priority: High
 created: '2026-07-15'
-last_updated: '2026-07-15'
+last_updated: "2026-12-24"
 related_cips:
 - 000C
 owner: lawrennd
@@ -39,3 +39,9 @@ first request for each path.
 ## Related
 
 - CIP: 000C
+
+## Progress Updates
+
+### 2026-12-24
+
+Verified complete: `create_app(..., root=)` in `referia/web/app.py` resolves the root with `resolve_serve_root` and includes `root_router`.
