@@ -283,6 +283,7 @@ def _reviewer(request: Request):
                 reviewer._loaded_run_marker = marker
             except Exception:
                 log.exception("Failed to reload single-config reviewer after run marker update")
+        _refresh_stale_reviewer(reviewer)
         return reviewer
     # Root-server: unprefixed routes (``/record``, ``/save``, …) serve the
     # hub — permalink ``/`` in CIP-0022 mode, else ``{root}/_referia.md``
@@ -1633,12 +1634,47 @@ def _save_with_run_guard(
                 return HTMLResponse(_user_error_html("Save"))
 
     try:
-        reviewer.save_flows()
+        report = reviewer.save_flows()
         _write_page_row_records(request, reviewer)
-        return HTMLResponse('<span class="status-ok">&#10003; Saved</span>')
+        return HTMLResponse(_save_status_html(report))
     except Exception as exc:
         _log_route_error("Save", exc)
         return HTMLResponse(_user_error_html("Save"))
+
+
+_SAVE_CONFLICTS_SHOWN = 5
+
+
+def _save_status_html(report: Any) -> str:
+    """Status toast for a Save, noting merged external edits and conflicts."""
+    if not isinstance(report, dict) or not report.get("merged"):
+        return '<span class="status-ok">&#10003; Saved</span>'
+    conflicts = [str(c) for c in report.get("conflicts") or []]
+    if not conflicts:
+        return (
+            '<span class="status-ok">&#10003; Saved (merged with changes '
+            "made to the files outside this page)</span>"
+        )
+    shown = ", ".join(_esc(c) for c in conflicts[:_SAVE_CONFLICTS_SHOWN])
+    more = len(conflicts) - _SAVE_CONFLICTS_SHOWN
+    if more > 0:
+        shown += f" and {more} more"
+    return (
+        '<span class="status-warning">&#9888; Saved, merged with changes made '
+        "outside this page. These were also changed on disk and your values "
+        f"were kept: {shown}</span>"
+    )
+
+
+def _refresh_stale_reviewer(reviewer: Any) -> None:
+    """Reload *reviewer* if its store files changed on disk (no unsaved edits)."""
+    refresh = getattr(reviewer, "refresh_if_stale", None)
+    if not callable(refresh):
+        return
+    try:
+        refresh()
+    except Exception:
+        log.exception("Failed to reload reviewer after its data files changed on disk")
 
 
 @router.post("/save", response_class=HTMLResponse)
@@ -1972,6 +2008,7 @@ def _get_cached_reviewer(app_state, config_file: Path, user_file: str):
 
     cached = app_state.reviewer_cache.get(key)
     if cached is not None and cached[0] == cache_stamp:
+        _refresh_stale_reviewer(cached[1])
         return cached[1]
 
     # Builds are CPU-bound Python, so concurrent builds share the GIL and slow

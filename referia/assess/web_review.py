@@ -505,6 +505,7 @@ class WebReviewer:
             "page": None,
             "page_size": None,
         }
+        self._mark_persisted()
 
     @staticmethod
     def _enforce_no_page_candidate_escalation(interface: Any) -> None:
@@ -1448,20 +1449,35 @@ class WebReviewer:
     # Persistence
     # ------------------------------------------------------------------
 
-    def save_flows(self) -> None:
+    def save_flows(self) -> dict:
         """Persist current data to the configured output files.
+
+        If any store file changed on disk since it was loaded (or last
+        saved), the stores are reloaded first and only the cells edited in
+        this session are re-applied, so edits made outside the server
+        survive.  When the same cell changed both on disk and here, the
+        value from this session wins and the cell is reported.
 
         File paths in the interface may be relative; chdir to the review
         directory so they resolve to the same location used by ``from_flow``.
+
+        :return: ``{"merged": bool, "conflicts": [str, ...]}`` describing
+            whether external changes were merged and which cells were
+            edited in both places.
         """
         import os
 
+        report: dict = {"merged": False, "conflicts": []}
+        if self._changed_store_files():
+            report = self._merge_external_changes()
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
             self._data.save_flows()
         finally:
             os.chdir(_orig)
+        self._mark_persisted()
+        return report
 
     def save_cache_flows(self) -> None:
         """Persist only cache partitions to their configured checkpoint stores."""
@@ -1473,6 +1489,147 @@ class WebReviewer:
             self._data.save_cache_flows()
         finally:
             os.chdir(_orig)
+        cache_types = [
+            typ for typ in self._data.writable_store_types()
+            if typ in self._data.types["cache"]
+        ]
+        self._mark_persisted(cache_types)
+
+    # -- External-edit detection (save merges, stale reload) ------------
+
+    def _store_files(self) -> dict:
+        """Store files for every input and writable flow type, keyed by type."""
+        from pathlib import Path
+        from referia.assess.store_merge import store_paths
+
+        data = self._data
+        types = list(data.types["input"]) + data.writable_store_types()
+        return store_paths(self._interface, types, Path(self._directory))
+
+    def _mark_persisted(self, types: list | None = None) -> None:
+        """Record store stamps and snapshot writable partitions as on disk.
+
+        With *types*, only those partitions are re-snapshotted (used after a
+        cache-only save, where output edits are still unsaved).
+        """
+        from referia.assess.store_merge import file_stamp
+
+        data = getattr(self, "_data", None)
+        if data is None or not hasattr(data, "writable_store_types"):
+            return
+        writable = data.writable_store_types()
+        snapshot = dict(getattr(self, "_store_snapshot", {})) if types is not None else {}
+        for typ in (writable if types is None else types):
+            if typ in writable:
+                snapshot[typ] = data.store_partition(typ).copy()
+        self._store_snapshot = snapshot
+        self._store_stamps = {
+            path: file_stamp(path)
+            for paths in self._store_files().values()
+            for path in paths
+        }
+
+    def _changed_store_files(self) -> list:
+        """Store files whose content changed since they were last stamped."""
+        from referia.assess.store_merge import stamp_changed
+
+        stamps = getattr(self, "_store_stamps", None)
+        if stamps is None or not hasattr(getattr(self, "_data", None), "writable_store_types"):
+            return []
+        return [path for path, stamp in stamps.items() if stamp_changed(path, stamp)]
+
+    def has_unsaved_changes(self) -> bool:
+        """True when any writable partition differs from its last-saved snapshot."""
+        from referia.assess.store_merge import partition_changed
+
+        snapshot = getattr(self, "_store_snapshot", None)
+        if snapshot is None:
+            return False
+        data = self._data
+        return any(
+            partition_changed(data.store_partition(typ), snapshot.get(typ))
+            for typ in data.writable_store_types()
+        )
+
+    def refresh_if_stale(self) -> bool:
+        """Reload when store files changed on disk and nothing here is unsaved.
+
+        Called by the web app before serving a cached reviewer so pages
+        show edits made outside the server.  With unsaved edits the reload
+        is left to :meth:`save_flows`, which merges instead.
+
+        :return: True if the data was reloaded.
+        """
+        if not self._changed_store_files():
+            return False
+        if getattr(self, "_pending_row_records", None) or self.has_unsaved_changes():
+            return False
+        self.load_flows(reload=True)
+        return True
+
+    def _merge_external_changes(self) -> dict:
+        """Reload changed stores and re-apply this session's edits on top."""
+        import pandas as pd
+        from referia.assess.store_merge import (
+            MISSING, cells_equal, changed_cells, changed_keys, lookup, partition_changed,
+        )
+
+        old_data = self._data
+        snapshot = dict(getattr(self, "_store_snapshot", {}))
+        edited = {
+            typ: old_data.store_partition(typ).copy()
+            for typ in old_data.writable_store_types()
+        }
+        self.load_flows(reload=True)
+        fresh = self._data
+        fresh_types = set(fresh.writable_store_types())
+        conflicts: list[str] = []
+
+        def note_conflict(disk_value, old_value, new_value, label):
+            if disk_value is not MISSING and not cells_equal(disk_value, old_value) \
+                    and not cells_equal(disk_value, new_value):
+                conflicts.append(label)
+
+        for typ, now in edited.items():
+            if typ not in fresh_types:
+                continue
+            old = snapshot.get(typ)
+            disk = fresh.store_partition(typ)
+            if isinstance(now, pd.Series):
+                for key in changed_keys(now, old):
+                    note_conflict(lookup(disk, key), lookup(old, key), now[key], str(key))
+                    try:
+                        fresh.set_column(key)
+                        fresh.set_value(now[key])
+                    except KeyError:
+                        conflicts.append(f"{key} (no longer in the data; not saved)")
+            elif (
+                fresh.is_series_store(typ)
+                or not now.index.is_unique
+                or not isinstance(disk, pd.DataFrame)
+                or not disk.index.is_unique
+            ):
+                if partition_changed(now, old):
+                    if partition_changed(disk, old):
+                        conflicts.append(f"all of '{typ}' (edited in both places; this session's copy kept)")
+                    fresh.replace_store_partition(typ, now)
+            else:
+                for index, column in changed_cells(now, old):
+                    value = now.at[index, column]
+                    if index not in fresh.index or column not in fresh.columns:
+                        conflicts.append(f"{index} / {column} (no longer in the data; not saved)")
+                        continue
+                    note_conflict(
+                        lookup(disk, index, column), lookup(old, index, column),
+                        value, f"{index} / {column}",
+                    )
+                    try:
+                        fresh.set_cell(index, column, value)
+                    except KeyError:
+                        conflicts.append(f"{index} / {column} (could not be written; not saved)")
+
+        self._liquid_rows_cache = None
+        return {"merged": True, "conflicts": conflicts}
 
     def load_flows(self, reload: bool = False) -> None:
         """Reload data from the configured source files.
@@ -1519,6 +1676,7 @@ class WebReviewer:
         self._run_review_precompute()
         self._run_interface_compute()
         self._run_interface_compute_all_rows()
+        self._mark_persisted()
 
     # ------------------------------------------------------------------
     # Widget spec extraction

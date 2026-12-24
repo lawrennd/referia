@@ -62,6 +62,17 @@ referia serve --root ~/referia/
 
 Each config is then reachable at its relative path (e.g. `http://127.0.0.1:8000/reports/review/`). A catalog root can own `due` / `event` / `notes` in tall scores and expose sibling **Today** (`/today/`) and **Year** (`/year/`) views; see the Sphinx guide *Catalog schedule, Today, and Year*.
 
+#### Editing data files while the server runs
+
+Scripts may write a review's input or output files while `referia serve` is running. The server records each data file's modification time, size and content hash when it loads, and checks them again on every page load and on every Save:
+
+- **Page loads.** If the files changed and you have no unsaved edits, the server reloads them, so the form shows the new values.
+- **Save.** If the files changed since they were loaded, Save reloads them first. It then re-applies only the cells you edited in the browser, and writes the result. Rows and columns you did not touch keep the values on disk. The status line reads *Saved (merged with changes made to the files outside this page)*.
+- **Same cell edited in both places.** Your value from the browser is kept, and the status line lists the cells whose disk values were overwritten. A cell you edited in a row that has since been removed from the file is listed as not saved.
+- **Stores without one row per key.** For series stores, which have a repeated index, cell-level merging is not possible. If you edited one, the browser's copy of the whole store is kept and reported. Otherwise the disk copy is kept.
+
+Touching a file without changing its contents does not count as a change.
+
 ### Jupyter notebook interface
 
 The original notebook interface is still supported. Add a notebook to your review directory and instantiate a `Reviewer`:
