@@ -2,7 +2,7 @@
 id: "2026-12-24_cip0030-llm-reply-source"
 title: "LLM functions return reply source and model version with the text"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
 last_updated: "2026-12-24"
@@ -28,11 +28,11 @@ to the runner.
 
 ## Acceptance Criteria
 
-- [ ] A new reply reports `reply_source: new` and the provider's model version.
-- [ ] A cached reply reports `reply_source: cache` and the model version stored with it.
-- [ ] Cache entries written before this change report the model version as `unknown`.
-- [ ] Existing callers that use only the text still work.
-- [ ] Tests use a stub provider; no test makes a network call.
+- [x] A new reply reports `reply_source: new` and the provider's model version.
+- [x] A cached reply reports `reply_source: cache` and the model version stored with it.
+- [x] Cache entries written before this change report the model version as `unknown`.
+- [x] Existing callers that use only the text still work.
+- [x] Tests use a stub provider; no test makes a network call.
 
 ## Implementation Notes
 
@@ -49,3 +49,14 @@ here (CIP-0030 open question 3).
 ### 2026-12-24
 
 Task created with Ready status when CIP-0030 was accepted.
+
+### 2026-12-24 (completed)
+
+`LLMManager.call_reply` returns an `LLMReply` (text, `reply_source`, model,
+`model_version`). `call()` still returns text and records each reply into
+`collect_llm_replies()`. Cache entries now store the model version; older
+string entries report `unknown`. `Compute.call` returns a
+`ReferiaComputeOutcome` carrying the replies the call made, so the runner can
+copy them into run records. The cache checks now use `is not None`, because an
+empty `diskcache.Cache` is falsy and the first reply was never cached. Tests in
+`referia/tests/test_llm_reply_source.py`.
