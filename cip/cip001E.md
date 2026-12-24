@@ -2,7 +2,7 @@
 author: "Neil D. Lawrence"
 created: "2026-10-29"
 id: "001E"
-last_updated: "2026-10-30"
+last_updated: "2026-12-24"
 status: "In Progress"
 compressed: false
 related_requirements: ["0015", "0010"]
@@ -26,7 +26,7 @@ title: "Formats Part A compare, Part B grounds, and word-list floor as referia s
 ## Status
 
 - [x] Proposed - Initial idea documented
-- [ ] Accepted - Approved, ready to start work
+- [x] Accepted - Approved, ready to start work
 - [x] In Progress - Actively being implemented
 - [ ] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
