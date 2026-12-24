@@ -134,8 +134,12 @@ def package_info(name: str) -> dict[str, Any] | None:
 
 def _plain(value: Any) -> Any:
     """Convert *value* to something ``yaml.safe_dump`` writes as a scalar or list."""
-    if value is None or isinstance(value, (bool, int, float, str)):
+    if value is None or type(value) in (bool, int, float, str):
         return value
+    # NumPy's float64 and str_ subclass float and str, but safe_dump refuses them.
+    for base in (bool, int, float, str):
+        if isinstance(value, base):
+            return base(value)
     if hasattr(value, "item") and callable(value.item):
         try:
             return _plain(value.item())
