@@ -316,6 +316,42 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     snap_restore.add_argument("name", metavar="NAME")
 
+    provenance = subparsers.add_parser(
+        "provenance",
+        help="Show which settings made a stage's stored values",
+        description=(
+            "Read a stage's row records (_runs/records/<stage>.parquet) and "
+            "count, for each field, the rows made with each combination of "
+            "settings (CIP-0030).  Rows with a value but no record were made "
+            "before records existed and are reported as unknown."
+        ),
+    )
+    provenance.add_argument(
+        "--root",
+        default=".",
+        metavar="DIR",
+        help="Study root holding the stage markdown files (default: .).",
+    )
+    provenance.add_argument("stage", metavar="STAGE", help="Stage id (the stage file's name without .md).")
+    provenance.add_argument(
+        "--index",
+        default=None,
+        metavar="UNIT",
+        help="Show the latest record for this row instead of counts.",
+    )
+    provenance.add_argument(
+        "--field",
+        default=None,
+        metavar="FIELD",
+        help="Only this field (default: every recorded or stored field).",
+    )
+    provenance.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format.",
+    )
+
     return parser
 
 
@@ -333,6 +369,8 @@ def main(argv=None):
         _run(args)
     elif args.command == "snapshot":
         _snapshot(args, parser)
+    elif args.command == "provenance":
+        _provenance(args)
     else:
         parser.print_help()
         sys.exit(1)
@@ -444,6 +482,38 @@ def _check(args):
             print(format_text(results, args.root))
 
     sys.exit(1 if errors else 0)
+
+
+def _provenance(args):
+    """Implement ``referia provenance`` (CIP-0030 Part 1)."""
+    import json
+
+    from referia.assess.provenance import (
+        ProvenanceError,
+        format_index_records,
+        format_provenance,
+        index_records,
+        stage_provenance,
+    )
+
+    try:
+        if args.index is not None:
+            records = index_records(args.root, args.stage, args.index, args.field)
+            if args.format == "json":
+                print(json.dumps({"index": args.index, "records": records}, indent=2, default=str))
+            else:
+                print(format_index_records(args.index, records))
+        else:
+            fields = [args.field] if args.field else None
+            results = stage_provenance(args.root, args.stage, fields)
+            if args.format == "json":
+                print(json.dumps({"stage": args.stage, "fields": [r.to_dict() for r in results]}, indent=2, default=str))
+            else:
+                print(format_provenance(results) or f"{args.stage}: no records and no stored fields")
+    except ProvenanceError as exc:
+        print(f"referia provenance: {exc}", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(0)
 
 
 def _migrate(args):
