@@ -113,6 +113,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
+from referia.assess.run_record import SOURCE_PAGE, RunRecord, new_run_id
 from referia.assess.runner import (
     build_populate_compute_spec as _build_populate_compute_spec,
     clear_refresh_if as _clear_refresh_if,
@@ -2722,6 +2723,116 @@ def _flush_after_populate_batch(reviewer, target: str | None = None) -> bool:
     )
 
 
+def _page_run_target(request, reviewer) -> tuple[Path, str, str | None] | None:
+    """Return ``(study_root, stage_id, config_path)`` for a page run summary."""
+    config_file = _reviewer_config_file(reviewer)
+    app_state = getattr(getattr(request, "app", None), "state", None)
+    roots = _candidate_study_roots(app_state, config_file, reviewer)
+    if not roots:
+        return None
+    root = roots[0]
+    if config_file is None:
+        return root, "page", None
+    try:
+        stage_id = config_file.resolve().relative_to(root).as_posix()
+    except ValueError:
+        stage_id = config_file.name
+    return root, stage_id, str(config_file)
+
+
+def _record_page_populate(request, reviewer, field: str, *, ok: bool, error: str | None = None) -> None:
+    """Write a one-row ``_runs/<run_id>/run.yml`` for a single page populate."""
+    try:
+        target = _page_run_target(request, reviewer)
+        if target is None:
+            return
+        root, stage_id, path = target
+        record = RunRecord(root, new_run_id(), SOURCE_PAGE)
+        record.stage_started(stage_id, path, write=False)
+        record.stage_parameters(stage_id, reviewer, write=False)
+        record.button_counts(
+            stage_id, field, total=1, ok=int(ok), failed=int(not ok), write=False
+        )
+        if ok:
+            record.stage_saved(stage_id, write=False)
+        record.finish("completed" if ok else "failed", error)
+    except Exception as exc:
+        log.warning("Could not record page populate run for %r: %s", field, exc)
+
+
+def _record_page_populate_all(
+    request,
+    reviewer,
+    field: str,
+    remembered: dict,
+    *,
+    paused: bool,
+    n_ok: int = 0,
+    n_fail: int = 0,
+    n_skipped: int = 0,
+    n_total: int = 0,
+    saved_ok: bool = True,
+    final: bool = False,
+) -> dict:
+    """Update the chain's run summary; return the run keys for ``_populate_progress``."""
+    prior = remembered if remembered.get("run_open") else {}
+    keys = {
+        "run_id": prior.get("run_id") or remembered.get("run_id"),
+        "run_open": bool(prior),
+        "run_ok": int(prior.get("run_ok", 0) or 0),
+        "run_fail": int(prior.get("run_fail", 0) or 0),
+    }
+    try:
+        target = _page_run_target(request, reviewer)
+        if target is None:
+            return keys
+        root, stage_id, path = target
+        record = RunRecord.load(root, prior["run_id"]) if prior.get("run_id") else None
+        if paused:
+            if record is not None:
+                record.finish("stopped")
+            keys["run_open"] = False
+            return keys
+        if record is None:
+            keys["run_ok"] = keys["run_fail"] = 0
+            record = RunRecord(root, new_run_id(), SOURCE_PAGE)
+            record.stage_started(stage_id, path, write=False)
+            record.stage_parameters(stage_id, reviewer, write=False)
+        prior_ok = keys["run_ok"]
+        keys["run_id"] = record.run_id
+        keys["run_ok"] = prior_ok + int(n_ok)
+        keys["run_fail"] += int(n_fail)
+        record.button_counts(
+            stage_id,
+            field,
+            total=n_total,
+            ok=keys["run_ok"],
+            failed=keys["run_fail"],
+            skipped=max(0, int(n_skipped) - prior_ok),
+            write=False,
+        )
+        if saved_ok and (n_ok or n_fail):
+            record.stage_saved(stage_id, write=False)
+        if not saved_ok:
+            record.finish("failed", "batch not saved")
+            keys["run_open"] = False
+        elif final:
+            if keys["run_fail"] == 0:
+                state = "completed"
+            elif keys["run_ok"] > 0:
+                state = "partial"
+            else:
+                state = "failed"
+            record.finish(state)
+            keys["run_open"] = False
+        else:
+            record.write()
+            keys["run_open"] = True
+    except Exception as exc:
+        log.warning("Could not record populate-all run for %r: %s", field, exc)
+    return keys
+
+
 def _run_populate_all_and_respond(
     reviewer,
     field: str,
@@ -2786,6 +2897,13 @@ def _run_populate_all_and_respond(
             n_classified = n_ok + n_skipped
 
     if n_ok == 0 and n_fail > 0 and n_skipped == 0:
+        if not paused:
+            run_keys = _record_page_populate_all(
+                request, reviewer, field, remembered, paused=False,
+                n_ok=n_ok, n_fail=n_fail, n_skipped=n_skipped, n_total=n_total,
+                saved_ok=saved_ok, final=True,
+            )
+            _remember_populate_progress(reviewer, field, {**remembered, **run_keys})
         return HTMLResponse(_user_error_html("Populate all"))
 
     n_done = n_skipped + n_ok
@@ -2796,6 +2914,11 @@ def _run_populate_all_and_respond(
         and remaining > 0
         and not (n_ok == 0 and n_fail > 0)
     )
+    run_keys = _record_page_populate_all(
+        request, reviewer, field, remembered, paused=paused,
+        n_ok=n_ok, n_fail=n_fail, n_skipped=n_skipped, n_total=n_total,
+        saved_ok=saved_ok, final=not chain,
+    )
     progress_payload = {
         "n_ok": n_ok,
         "n_fail": n_fail,
@@ -2803,6 +2926,7 @@ def _run_populate_all_and_respond(
         "n_classified": n_classified,
         "n_empty": n_empty,
         "n_total": n_total,
+        **run_keys,
     }
     if not skip_filled:
         progress_payload["overwrite_seen"] = (
@@ -2885,7 +3009,9 @@ def _run_populate_and_respond(
         _clear_refresh_if(reviewer, btn_spec)
     except Exception as exc:
         _log_route_error("Populate", exc, field=field)
+        _record_page_populate(request, reviewer, field, ok=False, error=type(exc).__name__)
         return HTMLResponse(_user_error_html("Populate"))
+    _record_page_populate(request, reviewer, field, ok=True)
 
     try:
         layout = reviewer.get_display_layout()

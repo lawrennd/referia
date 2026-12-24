@@ -11,6 +11,7 @@ Usage::
 """
 
 import argparse
+import signal
 import sys
 
 
@@ -569,6 +570,13 @@ def _run(args):
         elif event == "stage_saved":
             print(f"  saved {info['stage']}")
 
+    def _stop_on_sigterm(_signum, _frame):
+        raise KeyboardInterrupt("SIGTERM")
+
+    try:
+        previous_sigterm = signal.signal(signal.SIGTERM, _stop_on_sigterm)
+    except ValueError:  # not the main thread
+        previous_sigterm = None
     try:
         result = execute_run(
             plan,
@@ -582,6 +590,12 @@ def _run(args):
     except (PipelineRunError, RunAlreadyActiveError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)
+    except KeyboardInterrupt:
+        print("Run stopped.", file=sys.stderr)
+        sys.exit(130)
+    finally:
+        if previous_sigterm is not None:
+            signal.signal(signal.SIGTERM, previous_sigterm)
 
     if args.format == "json":
         print(json.dumps(

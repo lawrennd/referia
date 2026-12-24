@@ -2,7 +2,7 @@
 id: "2026-12-24_cip0030-run-summary"
 title: "Write a run summary (_runs/<run_id>/run.yml) for every run"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
 last_updated: "2026-12-24"
@@ -26,11 +26,11 @@ rows run, skipped and failed for each button.
 
 ## Acceptance Criteria
 
-- [ ] `referia run` and `RunButton` write `run.yml` with all the listed fields.
-- [ ] Each page press, including populate-all, gets its own `run_id` and a `run.yml` with source `page`.
-- [ ] A run that fails or is stopped still writes `run.yml` with its final state.
-- [ ] Package commits are recorded when installed from source, and omitted otherwise.
-- [ ] `run.yml` contains no source text, phrases or API keys.
+- [x] `referia run` and `RunButton` write `run.yml` with all the listed fields.
+- [x] Each page press, including populate-all, gets its own `run_id` and a `run.yml` with source `page`.
+- [x] A run that fails or is stopped still writes `run.yml` with its final state.
+- [x] Package commits are recorded when installed from source, and omitted otherwise.
+- [x] `run.yml` contains no source text, phrases or API keys.
 
 ## Implementation Notes
 
@@ -47,3 +47,11 @@ writes the files.
 ### 2026-12-24
 
 Task created with Ready status when CIP-0030 was accepted.
+
+Completed. `referia/assess/run_record.py` writes the summary. `execute_run`
+records each stage, its parameters, button counts and saves, and ends as
+`completed`, `partial`, `failed` or `stopped` (Ctrl-C or SIGTERM from
+`referia run`). Page presses get `source: page`; one populate-all chain,
+across batches, shares one `run_id`, and Pause ends it as `stopped`, so
+Resume starts a new run. Row counts in a chain are running totals. Tests are
+in `tests/test_cip0030_run_summary.py`.
