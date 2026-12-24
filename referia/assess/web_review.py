@@ -549,21 +549,45 @@ class WebReviewer:
         return list(fn()) if callable(fn) else []
 
     def _sync_candidate_store_status(self) -> None:
-        """Annotate ``store_status`` with ``candidates_used`` when present."""
+        """Annotate ``store_status`` with ``candidates_used`` and ``mixed_settings``.
+
+        ``mixed_settings`` (CIP-0030) lists columns filled with more than one
+        combination of settings, read from the stage's row records.
+        """
+        if "store_status" not in self._data.columns:
+            return
         used = self.candidates_used()
-        if not used or "store_status" not in self._data.columns:
+        mixed = self._mixed_settings_status()
+        if not used and not mixed:
             return
         try:
             cur = self.get_value("store_status")
             if isinstance(cur, dict):
                 updated = dict(cur)
-                updated["candidates_used"] = {
-                    "label": "Unadmitted candidate compute invoked",
-                    "names": used,
-                }
+                if used:
+                    updated["candidates_used"] = {
+                        "label": "Unadmitted candidate compute invoked",
+                        "names": used,
+                    }
+                if mixed:
+                    updated["mixed_settings"] = mixed
                 self._data.set_value_column(updated, "store_status")
         except Exception:
             pass
+
+    def _mixed_settings_status(self) -> dict | None:
+        from pathlib import Path
+
+        from .provenance import mixed_settings_status
+
+        user_file = getattr(getattr(self, "_interface", None), "user_file", None)
+        if not isinstance(user_file, str) or not user_file:
+            return None
+        try:
+            return mixed_settings_status(Path(self._directory) / user_file, self._data)
+        except Exception as exc:
+            log.warning(f"Could not read row records for store status: {exc}")
+            return None
 
     # ------------------------------------------------------------------
     # Index management

@@ -2,7 +2,7 @@
 id: "2026-12-24_cip0030-provenance-command"
 title: "referia provenance command and mixed-settings store status"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-24"
 last_updated: "2026-12-24"
@@ -26,10 +26,10 @@ Show mixed settings within one column in the stage's store status (REQ-0011).
 
 ## Acceptance Criteria
 
-- [ ] `provenance` reads one records file per stage, however many runs filled the store.
-- [ ] After changing the temperature and running one row, `provenance` reports both settings with their counts.
-- [ ] Rows without records are reported as `unknown`, never inferred from current parameters.
-- [ ] The stage's store status flags a column filled with more than one combination of settings.
+- [x] `provenance` reads one records file per stage, however many runs filled the store.
+- [x] After changing the temperature and running one row, `provenance` reports both settings with their counts.
+- [x] Rows without records are reported as `unknown`, never inferred from current parameters.
+- [x] The stage's store status flags a column filled with more than one combination of settings.
 
 ## Related
 
@@ -41,3 +41,14 @@ Show mixed settings within one column in the stage's store status (REQ-0011).
 ### 2026-12-24
 
 Task created with Ready status when CIP-0030 was accepted.
+
+### 2026-12-24
+
+Completed. `referia/assess/provenance.py` groups a stage's records by function,
+version, model version, prompt hash and settings. Settings read from the data
+differ by row, so records now name them in `data_args` and grouping leaves them
+out; for older records, a setting that varies within one run is treated the
+same way. Rows the output store holds without a record count as `unknown`.
+`--format json` gives the same counts for scripts. The `mixed_settings` store
+status entry is added both by referia's `named_store_status` and by the web
+reviewer, since served pages may use vongole's copy of that compute.

@@ -59,6 +59,9 @@ class RowRecord:
     reply_source: str
     model_version: str
     run_id: str = ""
+    # Comma-joined names of the settings read from the data; their values
+    # differ by row, so they do not count towards a settings combination.
+    data_args: str = ""
 
 
 _record_sink: contextvars.ContextVar[list[RowRecord] | None] = contextvars.ContextVar(
@@ -268,6 +271,7 @@ def record_from_plan(plan: Any, outcome: Any) -> RowRecord:
         finished=_utc_now(),
         reply_source=source,
         model_version=model_version,
+        data_args=", ".join(sorted({str(n) for n in data_args})),
     )
 
 
