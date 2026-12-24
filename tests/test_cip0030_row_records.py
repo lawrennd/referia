@@ -257,6 +257,44 @@ def test_function_version_known_and_unknown(monkeypatch):
     monkeypatch.setattr(vreg, "get_registry", lambda: _Reg())
     assert rrec.function_version("anything") == "2.1"
 
+    def _broken():
+        raise RuntimeError("registry unavailable")
+
+    monkeypatch.setattr(vreg, "get_registry", _broken)
+    assert rrec.function_version("anything") == "unknown"
+
+
+def test_missing_scalar_numpy_and_other_types():
+    assert rrec._is_missing_scalar(np.float32("nan"))
+    assert not rrec._is_missing_scalar(np.int32(3))
+    assert not rrec._is_missing_scalar(np.datetime64("2026-12-24"))
+    assert not rrec._is_missing_scalar(object())
+
+
+def test_bound_arguments_without_signature():
+    class _NoSignature:
+        __signature__ = "not a signature"
+
+        def __call__(self, **kw):
+            return kw
+
+    assert bound_arguments(_NoSignature(), {"a": 1}) == {"a": 1}
+
+
+def test_unconvertible_values_still_hash():
+    class _BadItem:
+        ndim = 0
+
+        def item(self):
+            raise ValueError("no scalar")
+
+    bad = _BadItem()
+    assert rrec._plain_scalar(bad) is bad
+    circular: list = []
+    circular.append(circular)
+    assert setting_value(circular).startswith("sha256:")
+    assert rrec._hash_value(circular).startswith("sha256:")
+
 
 def test_stage_records_path_is_safe(tmp_path):
     path = stage_records_path(tmp_path, "../a b/c")
@@ -611,3 +649,46 @@ def test_queue_ignores_empty_and_replaces_non_list():
     web_routes._queue_page_row_records(reviewer, [_record()], None)
     assert len(reviewer._pending_row_records) == 1
     assert reviewer._pending_row_records[0][0] == ""
+
+
+class _FrozenPending:
+    """A reviewer whose pending-records attribute cannot be reassigned."""
+
+    def __init__(self, pending):
+        object.__setattr__(self, "_pending_row_records", pending)
+
+    def __setattr__(self, name, value):
+        raise AttributeError(name)
+
+
+def test_pending_records_tolerate_read_only_reviewer(tmp_path):
+    reviewer = _FrozenPending([])
+    web_routes._queue_page_row_records(reviewer, [_record()], "r")
+    assert len(reviewer._pending_row_records) == 1
+    with patch.object(web_routes, "_page_run_target", return_value=(tmp_path, "embed.md", None)):
+        web_routes._write_page_row_records(None, reviewer)
+    assert list(read_stage_records(tmp_path, "embed")["index"]) == ["r1"]
+
+
+def test_record_page_populate_logs_target_failure(caplog):
+    with patch.object(web_routes, "_page_run_target", side_effect=RuntimeError("no root")):
+        assert web_routes._record_page_populate(None, MagicMock(), "_a", ok=True) is None
+    assert "Could not record page populate run" in caplog.text
+
+
+def test_save_after_run_reload_drops_pending_records(tmp_path):
+    """A pipeline run reloaded the page, so records for its earlier presses no longer apply."""
+    reviewer = MagicMock()
+    reviewer._loaded_run_marker = "old"
+    reviewer._pending_row_records = [("page-run", [_record()])]
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    with patch.object(web_routes, "_candidate_study_roots", return_value=[tmp_path]), \
+            patch.object(web_routes, "read_active_run_lock", return_value={"run_id": "pipe"}), \
+            patch.object(web_routes, "is_stage_unfinished_in_run", return_value=False), \
+            patch.object(web_routes, "read_run_marker_token", return_value="new"), \
+            patch.object(web_routes, "_page_run_target", return_value=(tmp_path, "embed.md", None)):
+        resp = web_routes._save_with_run_guard(request, reviewer, config_file=tmp_path / "embed.md")
+    assert "Saved" in resp.body.decode()
+    reviewer.load_flows.assert_called_once_with(reload=True)
+    assert reviewer._pending_row_records == []
+    assert read_stage_records(tmp_path, "embed") is None
