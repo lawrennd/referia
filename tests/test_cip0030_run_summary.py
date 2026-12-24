@@ -317,3 +317,229 @@ def test_press_after_completion_gets_new_run_id(tmp_path):
     found = _summaries(tmp_path)
     assert len({s["run_id"] for s in found}) == 2
     assert all(s["state"] == "completed" for s in found)
+
+
+# ---------------------------------------------------------------------------
+# run_record fallbacks
+# ---------------------------------------------------------------------------
+
+def test_git_unavailable_gives_no_state(tmp_path, monkeypatch):
+    def _no_git(*_a, **_k):
+        raise OSError("no git")
+
+    monkeypatch.setattr(rr.subprocess, "run", _no_git)
+    assert study_git_state(tmp_path) == (None, None)
+
+
+def test_package_dir_import_failure():
+    assert rr._package_dir("no_such_package_cip0030") is None
+
+
+class _BadDist(_Dist):
+    def __init__(self, raw=None, error=False):
+        super().__init__(None)
+        self._raw, self._error = raw, error
+
+    def read_text(self, name):
+        if self._error:
+            raise OSError("unreadable")
+        return self._raw
+
+
+@pytest.mark.parametrize("dist", [_BadDist(error=True), _BadDist(raw="{not json")])
+def test_unreadable_direct_url_records_version_only(monkeypatch, dist):
+    monkeypatch.setattr(rr.importlib.metadata, "distribution", lambda _n: dist)
+    assert package_info("lynguine") == {"version": "9.9.9"}
+
+
+def test_directory_install_records_checkout_commit(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        rr.importlib.metadata, "distribution",
+        lambda _n: _Dist({"url": "file:///src", "dir_info": {"editable": True}}),
+    )
+    monkeypatch.setattr(rr, "_package_dir", lambda _n: tmp_path)
+    monkeypatch.setattr(rr, "_git", lambda _cwd, *_a: "def456\n")
+    assert package_info("lynguine") == {"version": "9.9.9", "commit": "def456"}
+
+
+def test_plain_converts_values():
+    import numpy as np
+
+    class _NoItem:
+        def item(self):
+            raise ValueError("not scalar")
+
+        def tolist(self):
+            return [1, 2]
+
+    assert rr._plain(np.int64(3)) == 3
+    assert rr._plain(np.array([1.5, 2.5])) == [1.5, 2.5]
+    assert rr._plain(_NoItem()) == [1, 2]
+    assert rr._plain({"a": (1, 2), "secret_x": 1}) == {"a": [1, 2]}
+    assert rr._plain({3}) == [3]
+    assert rr._plain(Path("p")) == "p"
+
+
+def test_stage_parameters_falls_back_to_column_values():
+    data = MagicMock()
+    data.colspecs = {"parameters": ["seed", "broken"]}
+    data._d = {}
+
+    def _value(col):
+        if col == "broken":
+            raise KeyError(col)
+        return 11
+
+    data.get_value_column.side_effect = _value
+    reviewer = MagicMock()
+    reviewer._data = data
+    assert stage_parameters(reviewer) == {"seed": 11}
+
+
+def test_load_missing_or_bad_summary(tmp_path):
+    assert RunRecord.load(tmp_path, "nope") is None
+    path = rr.run_summary_path(tmp_path, "bad")
+    path.parent.mkdir(parents=True)
+    path.write_text("- a list\n", encoding="utf-8")
+    assert RunRecord.load(tmp_path, "bad") is None
+
+
+def test_record_methods_update_counts(tmp_path):
+    record = RunRecord.start(tmp_path, "command", "r-x")
+    assert record.state == "running"
+    record.stage_started("s1", "s1.md")
+    record.stage_parameters("s1", MagicMock(_data=None))
+    record.button_counts("s1", "_a", total=5, run=3, ok=2, failed=1)
+    record.button_counts("s1", "_a", ok=1, failed=1, skipped=2, add=True)
+    record.stage_saved("s1")
+    loaded = RunRecord.load(tmp_path, "r-x")
+    assert loaded.data["stages"][0]["buttons"][0] == {
+        "field": "_a", "rows_total": 5, "rows_run": 5,
+        "rows_ok": 3, "rows_failed": 2, "rows_skipped": 2,
+    }
+    assert loaded.data["stages"][0]["saved"] is True
+
+
+# ---------------------------------------------------------------------------
+# Page record helpers
+# ---------------------------------------------------------------------------
+
+from referia.web import routes as web_routes  # noqa: E402
+
+
+def _helper_reviewer():
+    reviewer = MagicMock()
+    reviewer._data = None
+    return reviewer
+
+
+def _target_with(monkeypatch, roots, config_file):
+    monkeypatch.setattr(web_routes, "_candidate_study_roots", lambda *_a: roots)
+    monkeypatch.setattr(web_routes, "_reviewer_config_file", lambda _r: config_file)
+
+
+@pytest.mark.page_run_records
+def test_page_target_variants(tmp_path, monkeypatch):
+    request = MagicMock()
+    _target_with(monkeypatch, [], None)
+    assert web_routes._page_run_target(request, None) is None
+    _target_with(monkeypatch, [tmp_path], None)
+    assert web_routes._page_run_target(request, None) == (tmp_path, "page", None)
+    outside = tmp_path.parent / "elsewhere.yml"
+    _target_with(monkeypatch, [tmp_path], outside)
+    assert web_routes._page_run_target(request, None) == (tmp_path, "elsewhere.yml", str(outside))
+
+
+@pytest.mark.page_run_records
+def test_page_helpers_skip_without_target(tmp_path, monkeypatch):
+    _target_with(monkeypatch, [], None)
+    web_routes._record_page_populate(MagicMock(), _helper_reviewer(), "_f", ok=True)
+    keys = web_routes._record_page_populate_all(
+        MagicMock(), _helper_reviewer(), "_f", {}, paused=False, n_ok=1, final=True
+    )
+    assert keys == {"run_id": None, "run_open": False, "run_ok": 0, "run_fail": 0}
+    assert not (tmp_path / "_runs").exists()
+
+
+@pytest.mark.page_run_records
+def test_page_helpers_log_errors(monkeypatch, caplog):
+    def _boom(*_a):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(web_routes, "_page_run_target", _boom)
+    web_routes._record_page_populate(MagicMock(), _helper_reviewer(), "_f", ok=True)
+    web_routes._record_page_populate_all(MagicMock(), _helper_reviewer(), "_f", {}, paused=False)
+    assert "Could not record page populate run" in caplog.text
+    assert "Could not record populate-all run" in caplog.text
+
+
+@pytest.mark.page_run_records
+@pytest.mark.parametrize(
+    "n_ok, n_fail, saved_ok, state, error",
+    [
+        (1, 1, True, "partial", None),
+        (0, 2, True, "failed", None),
+        (2, 0, False, "failed", "batch not saved"),
+    ],
+)
+def test_populate_all_final_states(tmp_path, monkeypatch, n_ok, n_fail, saved_ok, state, error):
+    _target_with(monkeypatch, [tmp_path], None)
+    keys = web_routes._record_page_populate_all(
+        MagicMock(), _helper_reviewer(), "_f", {}, paused=False,
+        n_ok=n_ok, n_fail=n_fail, n_total=2, saved_ok=saved_ok, final=True,
+    )
+    assert keys["run_open"] is False
+    summary = _only_summary(tmp_path)
+    assert summary["state"] == state and summary["error"] == error
+
+
+# ---------------------------------------------------------------------------
+# referia run: stopping
+# ---------------------------------------------------------------------------
+
+import signal  # noqa: E402
+
+from referia.assess import pipeline_run as pr  # noqa: E402
+from referia.cli import main as cli_main  # noqa: E402
+
+
+def _cli_stop(tmp_path, monkeypatch, capsys, execute):
+    monkeypatch.setattr(pr, "plan_run", lambda *a, **k: RunPlan(root=tmp_path, stages=[]))
+    monkeypatch.setattr(pr, "execute_run", execute)
+    with pytest.raises(SystemExit) as exc:
+        cli_main(["run", "--yes"])
+    return exc.value.code, capsys.readouterr().err
+
+
+def test_cli_interrupt_exits_130(tmp_path, monkeypatch, capsys):
+    def _interrupt(*_a, **_k):
+        raise KeyboardInterrupt
+
+    code, err = _cli_stop(tmp_path, monkeypatch, capsys, _interrupt)
+    assert code == 130 and "Run stopped." in err
+
+
+def test_cli_sigterm_stops_and_restores_handler(tmp_path, monkeypatch, capsys):
+    before = signal.getsignal(signal.SIGTERM)
+
+    def _sigterm(*_a, **_k):
+        signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+
+    code, err = _cli_stop(tmp_path, monkeypatch, capsys, _sigterm)
+    assert code == 130 and "Run stopped." in err
+    assert signal.getsignal(signal.SIGTERM) == before
+
+
+def test_cli_off_main_thread_skips_sigterm(tmp_path, monkeypatch, capsys):
+    import referia.cli as cli
+
+    def _not_main(*_a):
+        raise ValueError("signal only works in main thread")
+
+    monkeypatch.setattr(cli.signal, "signal", _not_main)
+
+    def _interrupt(*_a, **_k):
+        raise KeyboardInterrupt
+
+    code, _ = _cli_stop(tmp_path, monkeypatch, capsys, _interrupt)
+    assert code == 130
