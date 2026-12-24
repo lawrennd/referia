@@ -1,6 +1,9 @@
 import pandas as pd
 
+from dataclasses import dataclass
+
 from lynguine.assess.compute import Compute as LynguineCompute
+from lynguine.assess.compute import ComputeOutcome
 from lynguine.config.context import Context
 from lynguine.log import Logger
 
@@ -106,6 +109,13 @@ _VONGOLE_RELOCATED_SEEDS = frozenset(
 
 # CIP-0028 Wave 3: frozenset stays empty; YAML admission is parent-only.
 _BOUND_METHOD_REGISTRY_EXCEPTIONS = frozenset()
+
+
+@dataclass(frozen=True)
+class ReferiaComputeOutcome(ComputeOutcome):
+    """Lynguine's ``ComputeOutcome`` plus the LLM replies the call made (CIP-0030)."""
+
+    llm_replies: tuple = ()
 
 
 class Compute(LynguineCompute):
@@ -854,6 +864,23 @@ class Compute(LynguineCompute):
         self.interface = interface
         self._data = data
         super().run(data, interface)
+
+    def call(self, plan):
+        """Run *plan* as lynguine does and attach the LLM replies it made (CIP-0030).
+
+        :return: :class:`ReferiaComputeOutcome` whose ``llm_replies`` holds one
+            :class:`referia.util.llm.LLMReply` per ``LLMManager.call``, in order.
+        """
+        from ...util.llm import collect_llm_replies
+
+        with collect_llm_replies() as replies:
+            outcome = super().call(plan)
+        return ReferiaComputeOutcome(
+            ok=outcome.ok,
+            value=outcome.value,
+            error=outcome.error,
+            llm_replies=tuple(replies),
+        )
     
     def run_onchange(self, data, index, column):
         """
