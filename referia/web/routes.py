@@ -113,6 +113,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
+from referia.assess.row_records import collect_row_records, write_stage_records
 from referia.assess.run_record import SOURCE_PAGE, RunRecord, new_run_id
 from referia.assess.runner import (
     build_populate_compute_spec as _build_populate_compute_spec,
@@ -1625,12 +1626,15 @@ def _save_with_run_guard(
             try:
                 reviewer.load_flows(reload=True)
                 reviewer._loaded_run_marker = marker
+                # The reload dropped the pressed values these records describe.
+                reviewer._pending_row_records = []
             except Exception as exc:
                 _log_route_error("Save reload", exc)
                 return HTMLResponse(_user_error_html("Save"))
 
     try:
         reviewer.save_flows()
+        _write_page_row_records(request, reviewer)
         return HTMLResponse('<span class="status-ok">&#10003; Saved</span>')
     except Exception as exc:
         _log_route_error("Save", exc)
@@ -2740,12 +2744,59 @@ def _page_run_target(request, reviewer) -> tuple[Path, str, str | None] | None:
     return root, stage_id, str(config_file)
 
 
-def _record_page_populate(request, reviewer, field: str, *, ok: bool, error: str | None = None) -> None:
-    """Write a one-row ``_runs/<run_id>/run.yml`` for a single page populate."""
+def _records_stage_id(stage_id: str) -> str:
+    """Pipeline stage id for a page's config path (``embed.md`` -> ``embed``)."""
+    return Path(stage_id).with_suffix("").as_posix()
+
+
+def _queue_page_row_records(reviewer, records: list, run_id: str | None) -> None:
+    """Hold a page press's row records until the page next saves."""
+    if not records:
+        return
+    pending = getattr(reviewer, "_pending_row_records", None)
+    if not isinstance(pending, list):
+        pending = []
+    pending.append((run_id or "", list(records)))
+    try:
+        reviewer._pending_row_records = pending
+    except Exception:
+        pass
+
+
+def _write_page_row_records(request, reviewer, records: list = (), run_id: str | None = None) -> None:
+    """Write queued page records plus *records* to ``_runs/records/<stage>.parquet``.
+
+    Call only after the page's data has been saved to disk.
+    """
+    pending = getattr(reviewer, "_pending_row_records", None)
+    batches = list(pending) if isinstance(pending, list) else []
+    if records:
+        batches.append((run_id or "", list(records)))
+    if not batches:
+        return
+    try:
+        reviewer._pending_row_records = []
+    except Exception:
+        pass
     try:
         target = _page_run_target(request, reviewer)
         if target is None:
             return
+        root, stage_id, _path = target
+        for rid, recs in batches:
+            write_stage_records(root, _records_stage_id(stage_id), recs, rid)
+    except Exception as exc:
+        log.warning("Could not write page row records: %s", exc)
+
+
+def _record_page_populate(
+    request, reviewer, field: str, *, ok: bool, error: str | None = None
+) -> str | None:
+    """Write a one-row ``_runs/<run_id>/run.yml`` for a single page populate; return its run id."""
+    try:
+        target = _page_run_target(request, reviewer)
+        if target is None:
+            return None
         root, stage_id, path = target
         record = RunRecord(root, new_run_id(), SOURCE_PAGE)
         record.stage_started(stage_id, path, write=False)
@@ -2756,8 +2807,10 @@ def _record_page_populate(request, reviewer, field: str, *, ok: bool, error: str
         if ok:
             record.stage_saved(stage_id, write=False)
         record.finish("completed" if ok else "failed", error)
+        return record.run_id
     except Exception as exc:
         log.warning("Could not record page populate run for %r: %s", field, exc)
+        return None
 
 
 def _record_page_populate_all(
@@ -2919,6 +2972,8 @@ def _run_populate_all_and_respond(
         n_ok=n_ok, n_fail=n_fail, n_skipped=n_skipped, n_total=n_total,
         saved_ok=saved_ok, final=not chain,
     )
+    if not paused and saved_ok:
+        _write_page_row_records(request, reviewer, step.records, run_keys.get("run_id"))
     progress_payload = {
         "n_ok": n_ok,
         "n_fail": n_fail,
@@ -3005,13 +3060,15 @@ def _run_populate_and_respond(
             )
 
     try:
-        reviewer.run_populate({"compute": compute_spec})
+        with collect_row_records() as row_records:
+            reviewer.run_populate({"compute": compute_spec})
         _clear_refresh_if(reviewer, btn_spec)
     except Exception as exc:
         _log_route_error("Populate", exc, field=field)
         _record_page_populate(request, reviewer, field, ok=False, error=type(exc).__name__)
         return HTMLResponse(_user_error_html("Populate"))
-    _record_page_populate(request, reviewer, field, ok=True)
+    run_id = _record_page_populate(request, reviewer, field, ok=True)
+    _queue_page_row_records(reviewer, row_records, run_id)
 
     try:
         layout = reviewer.get_display_layout()

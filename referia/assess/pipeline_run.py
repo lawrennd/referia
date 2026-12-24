@@ -33,6 +33,7 @@ from referia.assess.runner import (
     plan_populate_button,
     run_populate_all_rows,
 )
+from referia.assess.row_records import write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
 
 log = logging.getLogger(__name__)
@@ -438,6 +439,7 @@ def execute_run(
             gc.collect()
             reviewer = open_stage(stage.path)
             record.stage_parameters(stage.id, reviewer)
+            stage_records: list = []
             for spec in reviewer.resolve_execute_specs():
                 field = str(spec["field"])
                 lock.mark_stage_started(stage.id, button_field=field)
@@ -474,6 +476,7 @@ def execute_run(
                     failed=out.n_fail,
                     skipped=out.n_skipped,
                 )
+                stage_records.extend(out.records)
                 sres.executed.append(field)
                 sres.n_ok += out.n_ok
                 sres.n_fail += out.n_fail
@@ -485,6 +488,7 @@ def execute_run(
                 )
             reviewer.save_flows()
             sres.saved = True
+            write_stage_records(plan.root, stage.id, stage_records, lock.run_id)
             lock.mark_stage_saved(stage.id, rows_ok=sres.n_ok, rows_failed=sres.n_fail)
             record.stage_saved(stage.id)
             emit(
