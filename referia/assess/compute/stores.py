@@ -6,8 +6,12 @@ loaded frame plus a labelled LLM diskcache line. Display only.
 
 from __future__ import annotations
 
+import logging
 import os
+from pathlib import Path
 from typing import Any, Mapping
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "PRODUCT_SIDECAR_ROLES",
@@ -213,6 +217,21 @@ def load_declared_yaml_rows(
     return data if isinstance(data, list) else []
 
 
+def _mixed_settings_entry(interface: Any, data: Any) -> dict[str, Any] | None:
+    """CIP-0030: columns of this stage filled with more than one combination of settings."""
+    directory = getattr(interface, "directory", None)
+    user_file = getattr(interface, "user_file", None)
+    if not isinstance(directory, (str, os.PathLike)) or not isinstance(user_file, str) or not user_file:
+        return None
+    from ..provenance import mixed_settings_status
+
+    try:
+        return mixed_settings_status(Path(directory) / user_file, data)
+    except Exception as exc:
+        log.warning("Could not read row records for store status: %s", exc)
+        return None
+
+
 def named_store_status(
     interface: Mapping | None,
     data: Any = None,
@@ -261,6 +280,9 @@ def named_store_status(
             "size_bytes": 0,
             "size_human": "—",
         }
+    mixed = _mixed_settings_entry(interface, data)
+    if mixed:
+        status["mixed_settings"] = mixed
     if candidates_used:
         names = [str(name) for name in candidates_used if str(name)]
         if names:
