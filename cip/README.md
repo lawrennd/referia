@@ -61,7 +61,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0021](./cip0021.md): Rolling populate-all: batched POST, progress bar, pause (In Progress)
 - [CIP-0022](./cip0022.md): Permalink-tree serve mode for Jekyll study pages (Implemented)
 - [CIP-0023](./cip0023.md): Multiverse axis picker as a pipeline DAG with expandable parameters (In Progress; REQ-0015 / REQ-0010; Phase 1 merged)
-- [CIP-0024](./cip0024.md): Register sidecar product reads as declared interface stores (Implemented; REQ-0003 / REQ-0010 / REQ-0011; enables CIP-0023 Option B)
+- [CIP-0024](./cip0024.md): Register sidecar product reads as declared interface stores (In Progress; REQ-0003 / REQ-0010 / REQ-0011; enables CIP-0023 Option B)
 - [CIP-0025](./cip0025.md): PDF term redaction in review — paper front matter as a term source (Implemented, awaiting validation on the REF corpus; REQ-001A redaction-only; apply → lynguine CIP-001A; extract optional HOW)
 - [CIP-0026](./cip0026.md): Refresh referia examples around `referia serve` and numeric compute (Implemented; REQ-0008 / REQ-0004 / REQ-0006)
 - [CIP-0027](./cip0027.md): Migrate developer packaging from Poetry to uv (Implemented; parallel to lynguine CIP-001B; REQ-000A)

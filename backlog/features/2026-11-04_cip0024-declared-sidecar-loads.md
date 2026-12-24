@@ -1,7 +1,7 @@
 ---
 id: "2026-11-04_cip0024-declared-sidecar-loads"
 title: "CIP-0024: load_declared_yaml_rows + migrate compute wrappers"
-status: "Ready"
+status: "In Progress"
 priority: "High"
 created: "2026-11-04"
 last_updated: "2026-12-24"
@@ -50,4 +50,4 @@ Task created with CIP acceptance; implementation started.
 
 ### 2026-12-24
 
-Moved back to Ready. `load_declared_yaml_rows` exists in `referia/assess/compute/stores.py` with tests in `tests/test_compute_stores_sidecar.py`, but no compute wrapper calls it yet and there is no deprecation fallback. Remaining: migrate the wrappers and add the fallback log.
+Still In Progress. `load_declared_yaml_rows` exists in `referia/assess/compute/stores.py` with tests in `tests/test_compute_stores_sidecar.py`, but no compute wrapper calls it yet and there is no deprecation fallback. Remaining: migrate the wrappers and add the fallback log.
