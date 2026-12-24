@@ -90,10 +90,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.copy_screen_capture"><code class="docutils literal notranslate"><span class="pre">Compute.copy_screen_capture()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.preprocess"><code class="docutils literal notranslate"><span class="pre">Compute.preprocess()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.apply"><code class="docutils literal notranslate"><span class="pre">Compute.apply()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
@@ -859,7 +859,10 @@
   <h1>Source code for referia.assess.compute</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.compute</span><span class="w"> </span><span class="kn">import</span> <span class="n">Compute</span> <span class="k">as</span> <span class="n">LynguineCompute</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.compute</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComputeOutcome</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.config.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
 
@@ -965,6 +968,13 @@
 
 <span class="c1"># CIP-0028 Wave 3: frozenset stays empty; YAML admission is parent-only.</span>
 <span class="n">_BOUND_METHOD_REGISTRY_EXCEPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ReferiaComputeOutcome</span><span class="p">(</span><span class="n">ComputeOutcome</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Lynguine's ``ComputeOutcome`` plus the LLM replies the call made (CIP-0030)."""</span>
+
+    <span class="n">llm_replies</span><span class="p">:</span> <span class="nb">tuple</span> <span class="o">=</span> <span class="p">()</span>
 
 
 <div class="viewcode-block" id="Compute">
@@ -1726,6 +1736,26 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">interface</span> <span class="o">=</span> <span class="n">interface</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span> <span class="o">=</span> <span class="n">data</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Compute.call">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.call">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">call</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">plan</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Run *plan* as lynguine does and attach the LLM replies it made (CIP-0030).</span>
+
+<span class="sd">        :return: :class:`ReferiaComputeOutcome` whose ``llm_replies`` holds one</span>
+<span class="sd">            :class:`referia.util.llm.LLMReply` per ``LLMManager.call``, in order.</span>
+<span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">...util.llm</span><span class="w"> </span><span class="kn">import</span> <span class="n">collect_llm_replies</span>
+
+        <span class="k">with</span> <span class="n">collect_llm_replies</span><span class="p">()</span> <span class="k">as</span> <span class="n">replies</span><span class="p">:</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ReferiaComputeOutcome</span><span class="p">(</span>
+            <span class="n">ok</span><span class="o">=</span><span class="n">outcome</span><span class="o">.</span><span class="n">ok</span><span class="p">,</span>
+            <span class="n">value</span><span class="o">=</span><span class="n">outcome</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+            <span class="n">error</span><span class="o">=</span><span class="n">outcome</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
+            <span class="n">llm_replies</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">replies</span><span class="p">),</span>
+        <span class="p">)</span></div>
 
     
 <div class="viewcode-block" id="Compute.run_onchange">

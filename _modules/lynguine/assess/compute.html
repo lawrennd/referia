@@ -90,10 +90,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.copy_screen_capture"><code class="docutils literal notranslate"><span class="pre">Compute.copy_screen_capture()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.preprocess"><code class="docutils literal notranslate"><span class="pre">Compute.preprocess()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.apply"><code class="docutils literal notranslate"><span class="pre">Compute.apply()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
@@ -2053,8 +2053,6 @@
         <span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="Compute.call">
-<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.call">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">call</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">plan</span><span class="p">:</span> <span class="s2">"ComputePlan"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ComputeOutcome"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Run the planned function and capture its value or exception (CIP-0034).</span>
 
@@ -2066,8 +2064,7 @@
         <span class="k">try</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">ComputeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">plan</span><span class="o">.</span><span class="n">callable_fn</span><span class="p">(</span><span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">kwargs</span><span class="p">))</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">ComputeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">exc</span><span class="p">)</span></div>
-
+            <span class="k">return</span> <span class="n">ComputeOutcome</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">exc</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Compute.apply">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.apply">[docs]</a>

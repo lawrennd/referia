@@ -93,10 +93,10 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.copy_screen_capture"><code class="docutils literal notranslate"><span class="pre">Compute.copy_screen_capture()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.preprocess"><code class="docutils literal notranslate"><span class="pre">Compute.preprocess()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.apply"><code class="docutils literal notranslate"><span class="pre">Compute.apply()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
@@ -1032,6 +1032,18 @@ configuration so that LLM functions can access it.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="referia.assess.compute.Compute.call">
+<span class="sig-name descname"><span class="pre">call</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.call"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.call" title="Link to this definition"></a></dt>
+<dd><p>Run <em>plan</em> as lynguine does and attach the LLM replies it made (CIP-0030).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="xref py py-class docutils literal notranslate"><span class="pre">ReferiaComputeOutcome</span></code> whose <code class="docutils literal notranslate"><span class="pre">llm_replies</span></code> holds one
+<code class="xref py py-class docutils literal notranslate"><span class="pre">referia.util.llm.LLMReply</span></code> per <code class="docutils literal notranslate"><span class="pre">LLMManager.call</span></code>, in order.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.run_onchange">
 <span class="sig-name descname"><span class="pre">run_onchange</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.run_onchange"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.run_onchange" title="Link to this definition"></a></dt>
 <dd><p>Run computations triggered by changes to a specific data column.</p>
@@ -1095,22 +1107,6 @@ stores <code class="docutils literal notranslate"><span class="pre">{}</span></c
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="referia.assess.compute.Compute.call">
-<span class="sig-name descname"><span class="pre">call</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">plan</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.call"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.call" title="Link to this definition"></a></dt>
-<dd><p>Run the planned function and capture its value or exception (CIP-0034).</p>
-<p>Never reads or writes the frame. Safe on a worker thread when
-<code class="docutils literal notranslate"><span class="pre">plan.parallel_safe</span></code> is true; this method does not check that flag.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>plan</strong> (<em>ComputePlan</em>)</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><em>ComputeOutcome</em></p>
 </dd>
 </dl>
 </dd></dl>
