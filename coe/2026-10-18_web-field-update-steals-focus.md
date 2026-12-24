@@ -3,9 +3,9 @@ id: "2026-10-18_web-field-update-steals-focus"
 title: "Web field update OOB refresh destroys focused control; green status bar feels like focus target"
 class: 1
 owner: "Neil D. Lawrence"
-status: "Analysed"
+status: "Closed"
 created: "2026-10-18"
-last_updated: "2026-10-18"
+last_updated: "2026-12-24"
 incident_date: "2026-10-18"
 spawned_cips: []
 spawned_backlog:
@@ -200,10 +200,10 @@ loss look like the bar stole focus.
 
 ### Validation tripwires
 
-- [ ] Route/unit test: `POST /field/{column}` OOB set does not include the
+- [x] Route/unit test: `POST /field/{column}` OOB set does not include the
       triggering column (and documents focused-column policy) — owner: Neil D.
       Lawrence — implement with the backlog task
-- [ ] Smoke: tab from field A to B after edit; B retains focus while status toast
+- [x] Smoke: tab from field A to B after edit; B retains focus while status toast
       may still show — owner: Neil D. Lawrence
 
 ## Checklist
@@ -218,4 +218,4 @@ loss look like the bar stole focus.
 - [x] Missing/incorrect traceability artifacts identified
 - [x] Follow-up outputs listed with owners (and created)
 - [x] CoE status updated to Analysed once outputs are created
-- [ ] CoE status updated to Closed once outputs are implemented
+- [x] CoE status updated to Closed once outputs are implemented

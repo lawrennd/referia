@@ -316,13 +316,27 @@ class TestRefreshIfStale:
 
 
 class TestCachedReviewerRefresh:
-    def test_cache_hit_refreshes_stale_reviewer(self, tmp_path):
+    def test_cache_hit_skips_refresh_by_default(self, tmp_path):
         cfg = tmp_path / "_referia.yml"
         cfg.write_text("title: test")
         state = MagicMock()
         cached = MagicMock()
         state.reviewer_cache = {str(cfg): (cfg.stat().st_mtime, cached)}
         assert routes._get_cached_reviewer(state, cfg, "_referia.yml") is cached
+        cached.refresh_if_stale.assert_not_called()
+
+    def test_cache_hit_refreshes_stale_reviewer_when_requested(self, tmp_path):
+        cfg = tmp_path / "_referia.yml"
+        cfg.write_text("title: test")
+        state = MagicMock()
+        cached = MagicMock()
+        state.reviewer_cache = {str(cfg): (cfg.stat().st_mtime, cached)}
+        assert (
+            routes._get_cached_reviewer(
+                state, cfg, "_referia.yml", refresh_stale=True
+            )
+            is cached
+        )
         cached.refresh_if_stale.assert_called_once_with()
 
 
@@ -499,3 +513,102 @@ class TestSaveRoute:
             _external_edit(review / "output.csv", "a", "comment", "disk edit")
             client.get("/")
             assert app.state.reviewer.get_value("comment") == "disk edit"
+            _external_edit(review / "output.csv", "b", "comment", "record disk edit")
+            resp = client.get("/record", params={"index": "b"})
+            assert resp.status_code == 200
+            assert "record disk edit" in resp.text
+
+    def test_field_post_after_disk_edit_still_reports_merge(self, review):
+        """Regression: POST /field/... must not silently reload disk before Save."""
+        from fastapi.testclient import TestClient
+        from referia.web.app import create_app
+
+        app = create_app("_referia.yml", str(review))
+        with TestClient(app) as client:
+            client.get("/")
+            _external_edit(review / "output.csv", "b", "comment", "disk edit")
+            upd = client.post("/field/comment", data={"comment": "web edit"})
+            assert upd.status_code == 200
+            save_resp = client.post("/save")
+
+        assert save_resp.status_code == 200
+        assert "merged with changes made to the files outside this page" in save_resp.text
+        out = _read_output(review)
+        assert out.at["a", "comment"] == "web edit"
+        assert out.at["b", "comment"] == "disk edit"
+
+    def test_field_post_after_same_cell_disk_edit_warns_conflict(self, review):
+        """Regression: editing an open form after a same-cell disk edit warns on Save."""
+        from fastapi.testclient import TestClient
+        from referia.web.app import create_app
+
+        app = create_app("_referia.yml", str(review))
+        with TestClient(app) as client:
+            client.get("/")
+            _external_edit(review / "output.csv", "a", "comment", "disk edit")
+            client.post("/field/comment", data={"comment": "web edit"})
+            save_resp = client.post("/save")
+
+        assert save_resp.status_code == 200
+        assert "status-warning" in save_resp.text
+        assert "a / comment" in save_resp.text
+        assert _read_output(review).at["a", "comment"] == "web edit"
+
+    def test_root_mode_field_post_preserves_merge_and_view_refreshes(self, tmp_path):
+        from fastapi.testclient import TestClient
+        from referia.web.app import create_app
+
+        sub = _write_review(
+            tmp_path / "rev" if not (tmp_path / "rev").mkdir() else tmp_path / "rev",
+            "Name,score,comment\na,1,first\nb,2,second\nc,3,third\n",
+        )
+        app = create_app(root=str(tmp_path))
+        with TestClient(app) as client:
+            client.get("/rev/")
+            _external_edit(sub / "output.csv", "a", "comment", "disk edit")
+            client.post("/rev/field/comment", data={"comment": "web edit"})
+            save_resp = client.post("/rev/save")
+            assert "status-warning" in save_resp.text
+            assert "a / comment" in save_resp.text
+
+            _external_edit(sub / "output.csv", "b", "comment", "fresh on disk")
+            rec_resp = client.get("/rev/record", params={"index": "b"})
+            assert "fresh on disk" in rec_resp.text
+
+            _external_edit(sub / "output.csv", "b", "comment", "index disk")
+            idx_resp = client.get("/rev/")
+            assert "index disk" in idx_resp.text
+
+    def test_root_hub_and_permalink_hub_forward_refresh_flag(self, review, tmp_path):
+        from fastapi.testclient import TestClient
+        from referia.web.app import create_app
+
+        # Path-mode hub (config at serve root)
+        app = create_app(root=str(review))
+        with TestClient(app) as client:
+            client.get("/")
+            _external_edit(review / "output.csv", "b", "comment", "hub disk")
+            client.post("/field/comment", data={"comment": "hub web"})
+            save_resp = client.post("/save")
+            assert "merged with changes made" in save_resp.text
+            _external_edit(review / "output.csv", "b", "comment", "hub record")
+            assert "hub record" in client.get("/record", params={"index": "b"}).text
+
+        # Permalink-mode hub (permalink: /)
+        perm_root = tmp_path / "perm"
+        perm_root.mkdir()
+        _write_review(perm_root, "Name,score,comment\na,1,first\nb,2,second\n")
+        yml_body = (perm_root / "_referia.yml").read_text(encoding="utf-8")
+        (perm_root / "_referia.yml").unlink()
+        (perm_root / "hub.md").write_text(
+            f"---\nreferia_config_version: 2\nlayout: referia\npermalink: /\n{yml_body}---\n",
+            encoding="utf-8",
+        )
+        perm_app = create_app(root=str(perm_root), urls="permalink")
+        with TestClient(perm_app) as client:
+            client.get("/")
+            _external_edit(perm_root / "output.csv", "b", "comment", "perm disk")
+            client.post("/field/comment", data={"comment": "perm web"})
+            assert "merged with changes made" in client.post("/save").text
+            _external_edit(perm_root / "output.csv", "b", "comment", "perm record")
+            assert "perm record" in client.get("/record", params={"index": "b"}).text
