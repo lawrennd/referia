@@ -288,7 +288,7 @@ def _validate_checks_declaration(
         _set_check_error(
             base, line_no, context, "invalid_checks", f"checks: {exc}",
             "Give each check a unique name, a store, a measure (rows, missing, "
-            "distinct, min, max or value; all but rows need a column) and at "
+            "distinct, min, max, value or items; all but rows need a column) and at "
             "least one of expect, min, max or max_change.",
         )
         return

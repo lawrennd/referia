@@ -186,6 +186,25 @@ def test_measures(scores):
         measure_value(df, _check(measure="max", column="nope"))
 
 
+def test_items_measure_counts_list_entries(tmp_path):
+    import numpy as np
+
+    pd.DataFrame({
+        "Name": ["corpus", "other", "empty"],
+        "labels": [np.array(["a", "b", "c"]), ["d"], None],
+        "title": ["t", "u", "v"],
+    }).to_parquet(tmp_path / "codebook.parquet")
+    df = read_check_store(tmp_path / "codebook.parquet")
+    items = dict(store="codebook.parquet", measure="items", column="labels")
+    assert measure_value(df, _check(**items, where={"Name": "corpus"})) == 3
+    assert measure_value(df, _check(**items)) == 4
+    assert measure_value(df, _check(**items, where={"Name": "empty"})) == 0
+    with pytest.raises(ValueError, match="needs lists"):
+        measure_value(df, _check(**{**items, "column": "title"}))
+    result = evaluate_check(_check(**items, where={"Name": "corpus"}, expect=3), tmp_path)
+    assert result["passed"] and result["value"] == 3
+
+
 def test_read_check_store_errors(tmp_path):
     with pytest.raises(FileNotFoundError):
         read_check_store(tmp_path / "missing.csv")
