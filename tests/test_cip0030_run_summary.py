@@ -374,6 +374,10 @@ def test_plain_converts_values():
             return [1, 2]
 
     assert rr._plain(np.int64(3)) == 3
+    for value in (np.float64(0.08), np.str_("k"), {"p": np.float64(0.08)}):
+        yaml.safe_dump(rr._plain(value))
+    assert type(rr._plain(np.float64(0.08))) is float
+    assert type(rr._plain(np.str_("k"))) is str
     assert rr._plain(np.array([1.5, 2.5])) == [1.5, 2.5]
     assert rr._plain(_NoItem()) == [1, 2]
     assert rr._plain({"a": (1, 2), "secret_x": 1}) == {"a": [1, 2]}
