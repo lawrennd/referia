@@ -268,6 +268,53 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="PATH",
         help="Candidate function path (repeatable; requires --compute-profile development).",
     )
+    run.add_argument(
+        "--no-snapshot",
+        dest="snapshot",
+        action="store_false",
+        help="Do not copy the run stages' existing stores to _snapshots/ first.",
+    )
+
+    snap = subparsers.add_parser(
+        "snapshot",
+        help="Create, list, compare and restore copies of a study's stores",
+        description=(
+            "Snapshots are real copies of each stage's markdown, saved output "
+            "stores and row records under _snapshots/ (CIP-0030).  referia run "
+            "takes one automatically before each run and keeps the newest five; "
+            "named snapshots are kept until removed by hand."
+        ),
+    )
+    snap.add_argument(
+        "--root",
+        default=".",
+        metavar="DIR",
+        help="Study root holding the stage markdown files (default: .).",
+    )
+    snap.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format.",
+    )
+    snap_sub = snap.add_subparsers(dest="snapshot_command", metavar="ACTION")
+    snap_create = snap_sub.add_parser("create", help="Take a named snapshot")
+    snap_create.add_argument("name", metavar="NAME")
+    snap_create.add_argument(
+        "--to",
+        default=None,
+        metavar="STAGE",
+        help="Snapshot this stage and its ancestors only (default: every stage).",
+    )
+    snap_sub.add_parser("list", help="List snapshots, oldest first")
+    snap_diff = snap_sub.add_parser(
+        "diff", help="Compare a snapshot's row counts, parameters and checks with now"
+    )
+    snap_diff.add_argument("name", metavar="NAME")
+    snap_restore = snap_sub.add_parser(
+        "restore", help="Put a snapshot's files back (snapshots the current state first)"
+    )
+    snap_restore.add_argument("name", metavar="NAME")
 
     return parser
 
@@ -284,6 +331,8 @@ def main(argv=None):
         _migrate(args)
     elif args.command == "run":
         _run(args)
+    elif args.command == "snapshot":
+        _snapshot(args, parser)
     else:
         parser.print_help()
         sys.exit(1)
@@ -547,6 +596,7 @@ def _run(args):
 
     from referia.assess.pipeline_run import PipelineRunError, execute_run, plan_run
     from referia.assess.runner import RunAlreadyActiveError
+    from referia.assess.snapshots import SnapshotError
     from referia.assess.stage_checks import parse_accept
 
     if args.candidate_paths and args.compute_profile != "development":
@@ -614,6 +664,8 @@ def _run(args):
             print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed")
         elif event == "stage_saved":
             print(f"  saved {info['stage']}")
+        elif event == "snapshot_taken" and info["snapshot"]:
+            print(f"Snapshot {info['snapshot']}")
         elif event == "checks_finished":
             for line in _format_check_lines(info["checks"]):
                 print(f"    {line}")
@@ -635,8 +687,9 @@ def _run(args):
             candidate_paths=args.candidate_paths,
             on_event=_report,
             accept=accept,
+            snapshot=getattr(args, "snapshot", True),
         )
-    except (PipelineRunError, RunAlreadyActiveError) as exc:
+    except (PipelineRunError, RunAlreadyActiveError, SnapshotError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)
     except KeyboardInterrupt:
@@ -653,6 +706,7 @@ def _run(args):
                 "state": result.state,
                 "error": result.error,
                 "accepted": result.accepted,
+                "snapshot": result.snapshot,
                 "stages": [
                     {"id": s.id, "n_ok": s.n_ok, "n_fail": s.n_fail,
                      "executed": s.executed, "failures": s.failures, "saved": s.saved,
@@ -672,6 +726,106 @@ def _run(args):
             print("Accepted." if result.accepted else
                   'Not accepted: pass --accept "NAME: reason" for each failed check you accept.')
     sys.exit(0 if result.ok else 1)
+
+
+def _format_snapshot_diff(diff) -> str:
+    lines = [f"Snapshot {diff['name']} ({diff.get('kind')}, {diff.get('created')})"]
+    for stage in diff["stages"]:
+        lines.append(f"{stage['id']}:")
+        for f in stage["files"]:
+            rows = ""
+            if "rows_then" in f:
+                rows = f"  rows {f['rows_then']} -> {f['rows_now']}"
+            lines.append(f"  {f['path']}: {f['status']}{rows}")
+        for p in stage["parameters"]:
+            lines.append(f"  parameter {p['key']}: {p['then']!r} -> {p['now']!r}")
+        for c in stage["checks"]:
+            if c.get("name") is None:
+                lines.append(f"  checks: {c['error']}")
+                continue
+            note = "".join(
+                f" ({key.split('_')[0]}: {c[key]})" for key in ("then_error", "now_error") if key in c
+            )
+            lines.append(f"  check {c['name']}: {c['then']!r} -> {c['now']!r}{note}")
+    return "\n".join(lines)
+
+
+def _snapshot(args, parser):
+    """Implement ``referia snapshot`` (CIP-0030 Part 2)."""
+    import json
+
+    from referia.assess.pipeline_run import PipelineRunError, plan_run
+    from referia.assess.runner import RunAlreadyActiveError, acquire_run_lock
+    from referia.assess.snapshots import (
+        SnapshotError,
+        create_snapshot,
+        diff_snapshot,
+        list_snapshots,
+        restore_snapshot,
+        snapshot_stages,
+    )
+
+    as_json = args.format == "json"
+    try:
+        if args.snapshot_command == "create":
+            stage_ids = None
+            if args.to is not None:
+                plan = plan_run(args.root, to=args.to, count_rows=False)
+                stage_ids = [s.id for s in plan.stages]
+            files = snapshot_stages(args.root, stage_ids)
+            lock = acquire_run_lock(args.root, stages=list(files), entry_point="cli")
+            try:
+                made = create_snapshot(args.root, files, name=args.name, run_id=lock.run_id)
+            except BaseException as exc:
+                lock.release(state="failed", error=f"{type(exc).__name__}: {exc}")
+                raise
+            lock.release(state="completed")
+            if made is None:
+                print("error: no stage has saved output to snapshot.", file=sys.stderr)
+                sys.exit(1)
+            out = {
+                "name": made.name,
+                "path": str(made.path),
+                "files": made.n_files,
+                "copied": made.n_copied,
+                "bytes_copied": made.bytes_copied,
+            }
+            print(json.dumps(out, indent=2) if as_json else
+                  f"Snapshot {made.name}: {made.n_files} file(s), {made.n_copied} copied")
+        elif args.snapshot_command == "list":
+            snaps = list_snapshots(args.root)
+            if as_json:
+                print(json.dumps(
+                    [{k: s.get(k) for k in ("name", "kind", "reason", "created", "run_id", "stages")}
+                     | {"files": len(s.get("files") or [])} for s in snaps],
+                    indent=2,
+                    default=str,
+                ))
+            elif not snaps:
+                print("No snapshots.")
+            else:
+                for s in snaps:
+                    print(
+                        f"{s['name']}  {s.get('kind')}  {s.get('created')}  "
+                        f"{', '.join(s.get('stages') or [])}"
+                    )
+        elif args.snapshot_command == "diff":
+            diff = diff_snapshot(args.root, args.name)
+            print(json.dumps(diff, indent=2, default=str) if as_json else _format_snapshot_diff(diff))
+        elif args.snapshot_command == "restore":
+            out = restore_snapshot(args.root, args.name)
+            if as_json:
+                print(json.dumps(out, indent=2))
+            else:
+                if out["before"]:
+                    print(f"Current state saved as {out['before']}")
+                print(f"Restored {len(out['restored'])} file(s) from {out['name']}"
+                      + (f", removed {len(out['removed'])}" if out["removed"] else ""))
+        else:
+            parser.parse_args(["snapshot", "--help"])
+    except (SnapshotError, PipelineRunError, RunAlreadyActiveError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

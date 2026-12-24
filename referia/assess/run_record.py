@@ -195,6 +195,7 @@ class RunRecord:
             "packages": {name: package_info(name) for name in RECORDED_PACKAGES},
             "variant": None,
             "accepted": None,
+            "snapshot": None,
             "options": {str(k): _plain(v) for k, v in (options or {}).items()},
             "stages": [],
         }

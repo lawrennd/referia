@@ -35,6 +35,7 @@ from referia.assess.runner import (
 )
 from referia.assess.row_records import write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
+from referia.assess.snapshots import snapshot_before_run
 from referia.assess.stage_checks import (
     CheckSpecError,
     StageCheck,
@@ -143,6 +144,7 @@ class RunResult:
     state: str = "completed"
     error: str | None = None
     accepted: bool | None = None
+    snapshot: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -449,8 +451,13 @@ def execute_run(
     opener: Opener | None = None,
     on_event: Callable[[str, Mapping[str, Any]], None] | None = None,
     accept: Mapping[str, str] | None = None,
+    snapshot: bool = True,
 ) -> RunResult:
     """Run every stage marked ``run`` in *plan*, holding the study-root lock.
+
+    With *snapshot*, run stages that already have output are copied to
+    ``_snapshots/`` first (CIP-0030); if that fails the run stops before any
+    stage opens.
 
     Raises :class:`PipelineRunError` before taking the lock when a stage
     outside the run range lacks its saved output, or when *accept* names a
@@ -489,6 +496,11 @@ def execute_run(
         options={"refresh": bool(plan.refresh), "allow_partial": bool(allow_partial)},
     )
     try:
+        if snapshot:
+            taken = snapshot_before_run(plan, lock.run_id)
+            result.snapshot = taken.name if taken else None
+            record.data["snapshot"] = result.snapshot
+            emit("snapshot_taken", {"snapshot": result.snapshot})
         for stage in run_stages:
             sres = StageResult(id=stage.id)
             result.stages.append(sres)

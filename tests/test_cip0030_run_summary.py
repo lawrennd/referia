@@ -54,8 +54,9 @@ def test_completed_run_writes_every_field(tmp_path):
     summary = _only_summary(root)
     assert list(summary) == [
         "run_id", "source", "state", "started_at", "finished_at", "last_updated_at",
-        "error", "study", "packages", "variant", "accepted", "options", "stages",
+        "error", "study", "packages", "variant", "accepted", "snapshot", "options", "stages",
     ]
+    assert summary["snapshot"] is None  # the first run has no output to snapshot
     assert summary["run_id"] == "r-ok"
     assert summary["source"] == "command"
     assert summary["state"] == "completed"
