@@ -164,7 +164,7 @@ editpdf:
     last: EndPage
 ```
 
-In `referia serve`, opening an `editpdf` document extracts pages `first` to `last` into `storedirectory` with pdftk and serves that copy. Relative directories resolve against the config file's directory. An existing copy is served as is (annotations included) while its page count matches the range. When the range changes, or an earlier run stored the whole PDF, the copy is rebuilt. If the rebuild fails, the existing copy is kept. While either range field is empty, the source PDF is shown and nothing is extracted.
+In `referia serve`, opening an `editpdf` document extracts pages `first` to `last` into `storedirectory` with pdftk and serves that copy. Relative directories resolve against the config file's directory. An existing copy is served as is (annotations included) while its page count matches the range. When the range changes, or an earlier run stored the whole PDF, the copy is rebuilt. If the rebuild fails, the existing copy is kept. While either range field is empty, the source PDF is shown and nothing is extracted. Editing a field that a PDF entry depends on (its `field`, `visible_if`, or the `pages` range fields) re-renders the Documents panel at once, so the new range shows without Save or a page reload.
 
 ### `urls`
 
