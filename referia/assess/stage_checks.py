@@ -42,8 +42,8 @@ __all__ = [
     "read_check_store",
 ]
 
-CHECK_MEASURES = ("rows", "missing", "distinct", "min", "max", "value")
-_COLUMN_MEASURES = {"missing", "distinct", "min", "max", "value"}
+CHECK_MEASURES = ("rows", "missing", "distinct", "min", "max", "value", "items")
+_COLUMN_MEASURES = {"missing", "distinct", "min", "max", "value", "items"}
 _ON_FAIL = ("warn", "stop")
 _LIMIT_KEYS = ("expect", "min", "max", "max_change")
 _KNOWN_KEYS = {
@@ -212,6 +212,15 @@ def _scalar(value: Any) -> Any:
     return value
 
 
+def _item_count(value: Any, column: str) -> int:
+    """Number of items in one list cell; an empty cell counts as none."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return 0
+    if isinstance(value, (str, bytes, Mapping)) or not hasattr(value, "__len__"):
+        raise ValueError(f"measure 'items' needs lists in {column!r}, found {type(value).__name__}")
+    return len(value)
+
+
 def measure_value(df, check: StageCheck) -> Any:
     rows = _select(df, check)
     if check.measure == "rows":
@@ -225,6 +234,8 @@ def measure_value(df, check: StageCheck) -> Any:
         if len(rows) != 1:
             raise ValueError(f"measure 'value' needs exactly one row, found {len(rows)}")
         return _scalar(col.iloc[0])
+    if check.measure == "items":
+        return sum(_item_count(v, check.column) for v in col)
     present = col.dropna()
     if present.empty:
         return None
