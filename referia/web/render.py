@@ -2610,7 +2610,7 @@ def render_document_panel(
     index_q = ""
     if current_index is not None:
         index_q = f"?index={quote(str(current_index), safe='')}"
-    parts = ['<div class="document-panel">', "<h2>Documents</h2>"]
+    parts = ['<div class="document-panel" id="document-panel">', "<h2>Documents</h2>"]
     if urls:
         parts.append('<ul class="document-url-list">')
         for entry in urls:
@@ -2626,7 +2626,12 @@ def render_document_panel(
         kind = _escape(str(entry.get("kind") or "localpdf"))
         n = int(entry.get("n") or 0)
         label = _escape(str(entry.get("label") or kind))
-        src = _escape(f"{prefix}/record-document/{kind}/{n}{index_q}")
+        url = f"{prefix}/record-document/{kind}/{n}{index_q}"
+        if entry.get("pages"):
+            # A new range must change the URL or the browser keeps the old iframe.
+            first, last = entry["pages"]
+            url += f"{'&' if index_q else '?'}pages={int(first)}-{int(last)}"
+        src = _escape(url)
         # Stable key so open/closed state can survive HTMX index swaps.
         doc_key = _escape(f"{kind}/{n}")
         parts.append(f'<details class="pdf-entry" data-doc-key="{doc_key}">')

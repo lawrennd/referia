@@ -1163,6 +1163,7 @@ def _field_update_oob_parts(
     data: dict,
     record_index: Any = None,
     source: Any = None,
+    prefix: str = "",
 ) -> list[str]:
     """OOB widget / viewer fragments after a field write."""
     parts: list[str] = []
@@ -1192,7 +1193,39 @@ def _field_update_oob_parts(
             parts.append(_make_oob(widget_html))
     parts.extend(_viewer_highlight_oobs(reviewer, column))
     parts.append(_document_actions_oob(reviewer, data))
+    panel_oob = _document_panel_oob(reviewer, column, data, prefix, oob_index)
+    if panel_oob:
+        parts.append(panel_oob)
     return parts
+
+
+def _document_panel_oob(
+    reviewer, column: str, data: dict, prefix: str, record_index: Any
+) -> str:
+    """Re-render the PDF panel when *column* feeds a PDF entry (range, file, visibility).
+
+    Returns ``""`` when *column* is unrelated, so ordinary edits leave the
+    loaded iframes alone.
+    """
+    try:
+        if column not in reviewer.pdf_entry_columns():
+            return ""
+        if reviewer.get_display_layout() == "inline_list":
+            return ""
+        current_index = (
+            record_index if record_index is not None else reviewer.get_index()
+        )
+        html = render_document_panel(
+            reviewer.list_pdf_entries(),
+            reviewer.list_url_entries(),
+            prefix,
+            current_index=current_index,
+            data=data,
+        )
+    except Exception as exc:
+        _log_route_error("Document panel refresh", exc, column=column)
+        return ""
+    return f'<div id="document-panel-slot" hx-swap-oob="innerHTML">{html}</div>'
 
 
 def _document_actions_oob(reviewer, data: dict) -> str:
@@ -3422,6 +3455,7 @@ async def root_update_field(request: Request, config_path: str, column: str):
             data=data,
             record_index=record_index,
             source=source,
+            prefix=_config_path_prefix(config_path),
         )
     )
     return HTMLResponse("\n".join(parts))

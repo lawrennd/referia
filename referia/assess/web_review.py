@@ -1878,6 +1878,10 @@ class WebReviewer:
                 }
                 if "visible_if" in view:
                     entry["visible_if"] = view["visible_if"]
+                if kind == "editpdf":
+                    page_range = self._editpdf_page_range(view)
+                    if page_range is not None:
+                        entry["pages"] = page_range
                 entries.append(entry)
                 try:
                     orders.append(float(view.get("order", 0) or 0))
@@ -1889,6 +1893,31 @@ class WebReviewer:
                     orders.append(0.0)
         ranked = sorted(range(len(entries)), key=lambda i: orders[i])
         return [entries[i] for i in ranked]
+
+    def pdf_entry_columns(self) -> set[str]:
+        """Columns whose value changes what the document panel shows.
+
+        Covers each PDF view's ``field``, ``visible_if`` and, for ``editpdf``,
+        the ``pages.first`` / ``pages.last`` range fields.
+        """
+        out: set[str] = set()
+        for kind in ("localpdf", "editpdf", "redactpdf"):
+            for view in self._interface_section(kind):
+                if not isinstance(view, dict):
+                    continue
+                if isinstance(view.get("field"), str):
+                    out.add(view["field"])
+                condition = view.get("visible_if")
+                if isinstance(condition, str):
+                    out.add(condition)
+                elif isinstance(condition, dict) and condition.get("field"):
+                    out.add(str(condition["field"]))
+                pages = view.get("pages")
+                if kind == "editpdf" and isinstance(pages, dict):
+                    for key in ("first", "last"):
+                        if isinstance(pages.get(key), str):
+                            out.add(pages[key])
+        return out
 
     def get_record_document(self, kind: str, n: int):
         """Return the resolved PDF path for ``localpdf``/``editpdf``/``redactpdf``.
