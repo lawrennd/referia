@@ -2,7 +2,7 @@
 id: "2026-12-24_cip002f-variants-file"
 title: "Read and check variants.yml; find each variant's first changed stage"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
 last_updated: "2026-12-24"
@@ -32,10 +32,10 @@ Add `referia/assess/variants.py` with:
 
 ## Acceptance Criteria
 
-- [ ] The four-variant example from CIP-002F loads; `k60` starts at `03_cluster`, `prompt_b` at `02_extract`.
-- [ ] Unknown stage, unknown parameter, duplicate name and unsafe name each raise `VariantError` naming the offending entry.
-- [ ] A variant that sets a parameter to its current value has no first changed stage.
-- [ ] A study with no variants file returns an empty list.
+- [x] The four-variant example from CIP-002F loads; `k60` starts at `03_cluster`, `prompt_b` at `02_extract`.
+- [x] Unknown stage, unknown parameter, duplicate name and unsafe name each raise `VariantError` naming the offending entry.
+- [x] A variant that sets a parameter to its current value has no first changed stage.
+- [x] A study with no variants file returns an empty list.
 
 ## Implementation Notes
 
@@ -51,3 +51,11 @@ is written out by hand, so there is no expansion logic.
 ### 2026-12-24
 
 Task created with Ready status when CIP-002F was accepted.
+
+Implemented in `referia/assess/variants.py` with tests in
+`tests/test_cip002f_variants_file.py`. The functions take a `StudyStages`
+(stage order, edges and frontmatter from `load_study_stages`) rather than a
+`RunPlan`, because building a `RunPlan` opens every stage table. Parameter
+values are read from each stage's `parameters` store; a list of records is
+narrowed with the block's `index` and `select`. A variant may also not touch
+a stage that has no parameters store.
