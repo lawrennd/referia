@@ -85,10 +85,12 @@ dev = [
     "pytest-mock>=3.3.1,<4",
     "deepdiff>=8.6.2,<9",
 ]
+# docutils>=0.23.1 (security fixes) requires sphinx>=9.2, which requires Python>=3.13.
 docs = [
-    "sphinx>=8.2.3,<9",
-    "sphinx-rtd-theme>=3.0.2,<4",
-    "myst-parser>=4.0.1,<5",
+    "sphinx>=9.2,<10; python_version >= '3.13'",
+    "sphinx-rtd-theme>=3.1.1,<4; python_version >= '3.13'",
+    "myst-parser>=5.0,<6; python_version >= '3.13'",
+    "docutils>=0.23.1,<0.24; python_version >= '3.13'",
 ]
 
 [tool.uv.sources]
