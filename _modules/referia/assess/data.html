@@ -136,6 +136,11 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.generate_subindex"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.generate_subindex()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_series_value"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_series_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_value"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_value()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.writable_store_types"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.writable_store_types()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.store_partition"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.store_partition()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.is_series_store"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.is_series_store()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.replace_store_partition"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.replace_store_partition()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_cell"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_cell()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.drop_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.drop_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.filter_rows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.filter_rows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.get_shape"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_shape()</span></code></a></li>
@@ -1863,6 +1868,67 @@
                     <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> <span class="o">=</span> <span class="n">updated</span>
                     <span class="k">return</span>
         <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="CustomDataFrame.writable_store_types">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.writable_store_types">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">writable_store_types</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Flow types that ``save_flows`` writes back to disk."""</span>
+        <span class="n">writable</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">typ</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"output"</span><span class="p">])</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"cache"</span><span class="p">])</span> <span class="o">+</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"parameters"</span><span class="p">]):</span>
+            <span class="k">if</span> <span class="n">typ</span> <span class="ow">in</span> <span class="n">writable</span> <span class="ow">or</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">typ</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">writable</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">typ</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">writable</span></div>
+
+
+<div class="viewcode-block" id="CustomDataFrame.store_partition">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.store_partition">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">store_partition</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">typ</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Return the partition (DataFrame or Series) held for flow type *typ*."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="CustomDataFrame.is_series_store">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.is_series_store">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_series_store</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">typ</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""True when *typ* holds a multi-row-per-index (series) store."""</span>
+        <span class="k">return</span> <span class="n">typ</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="CustomDataFrame.replace_store_partition">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.replace_store_partition">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">replace_store_partition</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">typ</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">partition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Replace a series or parameters partition wholesale.</span>
+
+<span class="sd">        Only for partitions that are not joined into the main frame</span>
+<span class="sd">        (series stores and parameter Series); replacing a regular output</span>
+<span class="sd">        partition here would leave the main frame out of sync.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> <span class="o">=</span> <span class="n">partition</span></div>
+
+
+<div class="viewcode-block" id="CustomDataFrame.set_cell">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.set_cell">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">column</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Write one cell without running the per-row compute hooks.</span>
+
+<span class="sd">        :meth:`set_index` triggers post/pre computes when the focus moves;</span>
+<span class="sd">        merging externally edited stores must not, so focus is moved with</span>
+<span class="sd">        the base-class method and restored afterwards.</span>
+<span class="sd">        """</span>
+        <span class="n">orig_index</span><span class="p">,</span> <span class="n">orig_column</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_index</span><span class="p">(),</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
+        <span class="n">data</span><span class="o">.</span><span class="n">CustomDataFrame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">data</span><span class="o">.</span><span class="n">CustomDataFrame</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">orig_index</span> <span class="k">if</span> <span class="n">orig_index</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">orig_column</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">orig_column</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+                    <span class="k">pass</span></div>
 
 
 <div class="viewcode-block" id="CustomDataFrame.drop_column">
