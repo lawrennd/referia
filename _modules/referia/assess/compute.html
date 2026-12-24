@@ -91,9 +91,10 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.preprocess"><code class="docutils literal notranslate"><span class="pre">Compute.preprocess()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run"><code class="docutils literal notranslate"><span class="pre">Compute.run()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.call"><code class="docutils literal notranslate"><span class="pre">Compute.call()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.plan"><code class="docutils literal notranslate"><span class="pre">Compute.plan()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.apply"><code class="docutils literal notranslate"><span class="pre">Compute.apply()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_onchange"><code class="docutils literal notranslate"><span class="pre">Compute.run_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters"><code class="docutils literal notranslate"><span class="pre">Compute.add_liquid_filters()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.apply"><code class="docutils literal notranslate"><span class="pre">Compute.apply()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.candidates_used"><code class="docutils literal notranslate"><span class="pre">Compute.candidates_used()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_post"><code class="docutils literal notranslate"><span class="pre">Compute.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.compute_pre"><code class="docutils literal notranslate"><span class="pre">Compute.compute_pre()</span></code></a></li>
@@ -104,7 +105,6 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.gca_"><code class="docutils literal notranslate"><span class="pre">Compute.gca_()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.gcf_"><code class="docutils literal notranslate"><span class="pre">Compute.gcf_()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.load_liquid"><code class="docutils literal notranslate"><span class="pre">Compute.load_liquid()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.plan"><code class="docutils literal notranslate"><span class="pre">Compute.plan()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.postcomputes"><code class="docutils literal notranslate"><span class="pre">Compute.postcomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.precomputes"><code class="docutils literal notranslate"><span class="pre">Compute.precomputes</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
@@ -859,10 +859,10 @@
   <h1>Source code for referia.assess.compute</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">fields</span> <span class="k">as</span> <span class="n">dataclass_fields</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.compute</span><span class="w"> </span><span class="kn">import</span> <span class="n">Compute</span> <span class="k">as</span> <span class="n">LynguineCompute</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.compute</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComputeOutcome</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.compute</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComputeOutcome</span><span class="p">,</span> <span class="n">ComputePlan</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.config.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
 
@@ -975,6 +975,22 @@
 <span class="w">    </span><span class="sd">"""Lynguine's ``ComputeOutcome`` plus the LLM replies the call made (CIP-0030)."""</span>
 
     <span class="n">llm_replies</span><span class="p">:</span> <span class="nb">tuple</span> <span class="o">=</span> <span class="p">()</span>
+
+
+<span class="c1"># Compute-spec keys whose arguments are read from the data, not set in config.</span>
+<span class="n">_DATA_ARG_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"row_args"</span><span class="p">,</span> <span class="s2">"column_args"</span><span class="p">,</span> <span class="s2">"subseries_args"</span><span class="p">,</span> <span class="s2">"view_args"</span><span class="p">,</span> <span class="s2">"function_args"</span><span class="p">)</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ReferiaComputePlan</span><span class="p">(</span><span class="n">ComputePlan</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Lynguine's ``ComputePlan`` plus what a row record needs (CIP-0030).</span>
+
+<span class="sd">    ``record_fn`` is the registered function, so its signature gives the</span>
+<span class="sd">    defaults the call used; ``data_args`` names the arguments read from data.</span>
+<span class="sd">    """</span>
+
+    <span class="n">record_fn</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">data_args</span><span class="p">:</span> <span class="nb">tuple</span> <span class="o">=</span> <span class="p">()</span>
 
 
 <div class="viewcode-block" id="Compute">
@@ -1756,6 +1772,57 @@
             <span class="n">error</span><span class="o">=</span><span class="n">outcome</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
             <span class="n">llm_replies</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">replies</span><span class="p">),</span>
         <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_registered_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+        <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"_record_fn_cache"</span><span class="p">,</span> <span class="p">{})</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+                <span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span><span class="p">),</span>
+                <span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">cache</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"function"</span><span class="p">)</span> <span class="k">if</span> <span class="n">entry</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+
+<div class="viewcode-block" id="Compute.plan">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.plan">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">plan</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">compute</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Plan as lynguine does; while row records are collected, add their inputs (CIP-0030)."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..row_records</span><span class="w"> </span><span class="kn">import</span> <span class="n">collecting_row_records</span>
+
+        <span class="n">plan</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">plan</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">compute</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">plan</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">collecting_row_records</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">compute</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">plan</span>
+        <span class="n">data_args</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_DATA_ARG_KEYS</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">ReferiaComputePlan</span><span class="p">(</span>
+            <span class="o">**</span><span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">dataclass_fields</span><span class="p">(</span><span class="n">ComputePlan</span><span class="p">)},</span>
+            <span class="n">record_fn</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_registered_function</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">function_name</span><span class="p">),</span>
+            <span class="n">data_args</span><span class="o">=</span><span class="n">data_args</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Compute.apply">
+<a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.apply">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">outcome</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Apply as lynguine does, then record how the row's value was made (CIP-0030).</span>
+
+<span class="sd">        A record is kept only for a successful outcome that wrote fields, and</span>
+<span class="sd">        only while a populate batch is collecting records.</span>
+<span class="sd">        """</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">outcome</span><span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..row_records</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_row_record</span><span class="p">,</span> <span class="n">collecting_row_records</span><span class="p">,</span> <span class="n">record_from_plan</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">outcome</span><span class="o">.</span><span class="n">ok</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">plan</span><span class="o">.</span><span class="n">columns</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">collecting_row_records</span><span class="p">():</span>
+            <span class="k">return</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">add_row_record</span><span class="p">(</span><span class="n">record_from_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">outcome</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Could not build row record for </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">function_name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
     
 <div class="viewcode-block" id="Compute.run_onchange">
