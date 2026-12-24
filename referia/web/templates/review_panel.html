@@ -4,7 +4,7 @@
   Variables expected from the route:
     layout          : "side_by_side" | "inline_list"
     index_selector  : HTML string for the <select> nav widget (side_by_side)
-    filter_bar_html : HTML string for filter/sort bar (inline_list)
+    filter_bar_html : HTML string for filter/sort bar (any layout with filters:)
     viewer_blocks   : list of HTML strings (optional intro chrome)
     form_html       : HTML string for the review <form> (side_by_side)
     listing_html    : directory-listing style rows (inline_list)
@@ -12,7 +12,7 @@
     position        : 1-based position in the index list / working-set size
     total           : total number of records / working-set size
 -->
-<div class="panel-nav{% if layout == 'inline_list' and filter_bar_html %} panel-nav-with-filters{% endif %}">
+<div class="panel-nav{% if filter_bar_html %} panel-nav-with-filters{% endif %}">
     {% if layout == "inline_list" %}
     <div class="nav-counter">{{ total }} item{% if total != 1 %}s{% endif %}</div>
     {% else %}
@@ -44,7 +44,7 @@
 
 {{ candidate_banner_html | default('<div id="candidate-compute-banner" class="candidate-compute-banner is-empty"></div>', true) | safe }}
 
-{% if layout == "inline_list" and filter_bar_html %}
+{% if filter_bar_html %}
 <div class="panel-filters">
     {{ filter_bar_html | safe }}
 </div>

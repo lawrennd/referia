@@ -2471,6 +2471,48 @@ class TestRowsAndFilters:
         assert reviewer.get_filter_state()["complete"] == "false"
         assert reviewer.working_indices() == ["a"]
 
+    def test_navigation_indices_without_filters_is_index_list(self):
+        reviewer, _, _ = _build_reviewer(
+            index_vals=["a", "b", "c"],
+            col_vals={"complete": False},
+            extra={"display": {"layout": "side_by_side"}},
+        )
+        assert reviewer.navigation_filters_active() is False
+        assert reviewer.navigation_indices() == ["a", "b", "c"]
+
+    def test_navigation_indices_applies_filters_and_suspends_hooks(self):
+        reviewer, data, storage = _build_reviewer(
+            index_vals=["a", "b", "c"],
+            col_vals={"complete": False},
+            extra={
+                "display": {
+                    "layout": "side_by_side",
+                    "filter_defaults": {"complete": False},
+                },
+                "filters": [{"field": "complete", "type": "boolean"}],
+            },
+        )
+        storage[("a", "complete")] = False
+        storage[("b", "complete")] = True
+        storage[("c", "complete")] = None  # blank counts as false
+        hooks = [{"field": "x"}]
+        data._precompute = hooks
+        data._postcompute = hooks
+        seen = []
+        original = data.set_index.side_effect
+
+        def _record(idx):
+            seen.append((list(data._precompute), list(data._postcompute)))
+            if original is not None:
+                return original(idx)
+
+        data.set_index.side_effect = _record
+        assert reviewer.navigation_filters_active() is True
+        assert reviewer.navigation_indices() == ["a", "c"]
+        assert seen and all(pre == [] and post == [] for pre, post in seen)
+        assert data._precompute is hooks
+        assert data._postcompute is hooks
+
     def test_filter_defaults_any_does_not_hide_complete(self):
         """``complete: Any`` must not shrink the working set like False."""
         reviewer, _, storage = _build_reviewer(

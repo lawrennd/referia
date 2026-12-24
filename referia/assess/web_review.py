@@ -45,7 +45,8 @@ from __future__ import annotations
 import logging
 import math
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import date, timedelta
 from typing import Any
 
@@ -990,6 +991,44 @@ class WebReviewer:
                 except Exception:
                     pass
         return indices
+
+    def navigation_filters_active(self) -> bool:
+        """True when ``filters:`` or ``display.filter_defaults`` are configured."""
+        if self.get_filter_specs():
+            return True
+        return bool(self._display_config().get("filter_defaults"))
+
+    @contextmanager
+    def _review_hooks_suspended(self) -> Iterator[None]:
+        """Disable ``type: precompute`` / ``postcompute`` hooks for a scan.
+
+        Filter evaluation moves the index across every row; firing review
+        hooks on each move would run per-row computes the reviewer never
+        asked for. Filters read stored values instead.
+        """
+        data = self._data
+        pre = getattr(data, "_precompute", None)
+        post = getattr(data, "_postcompute", None)
+        try:
+            data._precompute = []
+            data._postcompute = []
+            yield
+        finally:
+            data._precompute = pre
+            data._postcompute = post
+
+    def navigation_indices(self) -> list:
+        """Records the form-layout selector steps through.
+
+        ``working_indices()`` (filters, then sort) when ``filters:`` or
+        ``display.filter_defaults`` are configured; ``index_list()``
+        otherwise. Blank boolean cells count as false, so an undecided row
+        is excluded by a ``true`` filter.
+        """
+        if not self.navigation_filters_active():
+            return self.index_list()
+        with self._review_hooks_suspended():
+            return self.working_indices()
 
     @staticmethod
     def _coerce_bool_cell(val: Any) -> bool | None:

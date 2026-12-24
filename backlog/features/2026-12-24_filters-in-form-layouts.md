@@ -1,7 +1,7 @@
 ---
 id: "2026-12-24_filters-in-form-layouts"
 title: "Apply filters to next/previous navigation in form layouts"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-24"
 last_updated: "2026-12-24"
@@ -44,25 +44,25 @@ records a `Sift1 Pass` checkbox (126 passed, 98 not, 46 to decide). The
 
 ## Acceptance Criteria
 
-- [ ] In `side_by_side` and other non-list layouts, the index selector and
+- [x] In `side_by_side` and other non-list layouts, the index selector and
       next/previous controls iterate `working_indices()` when `filters:` or
       `display.filter_defaults` are configured, and `index_list()` otherwise
       (no change for existing configs).
-- [ ] A filter bar is available in form layouts, or the configured
+- [x] A filter bar is available in form layouts, or the configured
       `filter_defaults` apply without one. Decide which in the CIP-0020
       update; the minimum is that `filter_defaults` work.
-- [ ] The position display ("n of N") counts the filtered set.
-- [ ] If the current row is outside the filtered set (for example after a
+- [x] The position display ("n of N") counts the filtered set.
+- [x] If the current row is outside the filtered set (for example after a
       filter change or after saving a value that removes it from the filter),
       the view moves to the nearest in-set row. It does not silently show
       an excluded row and does not error.
-- [ ] Saving a row that drops out of the filter does not lose the save.
-- [ ] `inherit` does not carry `filters:` or `display` into a child unless
+- [x] Saving a row that drops out of the filter does not lose the save.
+- [x] `inherit` does not carry `filters:` or `display` into a child unless
       the child lists them (already the case; add a test so it stays so).
-- [ ] Tests cover boolean and categorical filters in a form layout, empty
+- [x] Tests cover boolean and categorical filters in a form layout, empty
       result sets (a clear "no rows match" message), and the unchanged
       behaviour when no filters are configured.
-- [ ] Docs: the CIP-0020 filter section states which layouts honour filters.
+- [x] Docs: the CIP-0020 filter section states which layouts honour filters.
 
 ## Implementation Notes
 
@@ -102,3 +102,14 @@ records a `Sift1 Pass` checkbox (126 passed, 98 not, 46 to decide). The
 
 Task created with Proposed status after the cst-aiml-uto sift1 "pass to
 sift2" filter showed that filters do not reach form-layout navigation.
+
+Implemented on branch `cip0020-form-layout-filters`.
+`WebReviewer.navigation_indices()` returns `working_indices()` (with
+precompute/postcompute hooks suspended for the scan) when `filters:` or
+`display.filter_defaults` are set, else `index_list()`. Form layouts use it
+for the selector, counter, `/indices` and populate-all; show the filter bar;
+snap an excluded current row to the nearest in-set row; and render "No records
+match the current filters." for an empty set. Tests:
+`tests/test_form_layout_filters.py` and two `navigation_indices` cases in
+`tests/test_web_reviewer.py`. CIP-0020 gains a "Which layouts honour filters"
+section.

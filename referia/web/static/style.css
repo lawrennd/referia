@@ -735,7 +735,9 @@ span.entry-title {
     border-radius: 3px;
 }
 
-.no-viewer {
+.no-viewer,
+.no-records-match,
+.index-select-empty {
     color: var(--colour-muted);
     font-style: italic;
     font-size: 0.9rem;
