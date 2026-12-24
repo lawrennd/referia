@@ -100,6 +100,13 @@ def _is_document_action(doc: Any) -> bool:
     return True
 
 
+def _pdf_page_count(path) -> int:
+    """Number of pages in the PDF at *path*, via pdftk."""
+    import pypdftk
+
+    return int(pypdftk.get_num_pages(str(path)))
+
+
 def _visible_if_depends_on(condition: Any, column: str) -> bool:
     """True when a widget ``visible_if`` condition references *column*."""
     if isinstance(condition, str):
@@ -2139,8 +2146,37 @@ class WebReviewer:
             return None
         return self._resolve_config_relative_dir(view.get("directory")) / Path(val)
 
+    def _editpdf_page_range(self, view: dict):
+        """Return ``(first, last)`` from the view's ``pages`` fields, or None when unset."""
+        from referia.util.misc import notempty
+
+        pages = view.get("pages")
+        if not isinstance(pages, dict) or "first" not in pages or "last" not in pages:
+            return None
+        try:
+            first = self.get_value(pages["first"])
+            last = self.get_value(pages["last"])
+            if not (notempty(first) and notempty(last)):
+                return None
+            return int(first), int(last)
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def _edit_pdf_is_stale(self, dest, view: dict) -> bool:
+        """True when *dest* does not hold the page count the view's range asks for."""
+        page_range = self._editpdf_page_range(view)
+        if page_range is None:
+            return False
+        first, last = page_range
+        try:
+            count = _pdf_page_count(dest)
+        except Exception as exc:
+            log.debug("Could not count pages in %s: %s", dest, exc)
+            return False
+        return count != abs(last - first) + 1
+
     def _resolve_editpdf_file(self, view: dict):
-        """Prefer the annotated copy when it exists, otherwise the source PDF."""
+        """Serve the page-range extract (rebuilt when stale), else the annotated copy, else the source."""
         from pathlib import Path
 
         from referia.util.files import to_valid_file
@@ -2164,9 +2200,9 @@ class WebReviewer:
         index = self.get_index()
         dest_name = to_valid_file(str(index)) + "_" + to_valid_file(stub)
         dest = (store_dir / dest_name) if store_dir is not None else None
-        if dest is not None and dest.is_file():
+        if dest is not None and dest.is_file() and not self._edit_pdf_is_stale(dest, view):
             return dest
-        if dest is not None and view.get("pages") and orig.is_file():
+        if dest is not None and self._editpdf_page_range(view) is not None and orig.is_file():
             # A page-range view must not fall back to the whole source PDF.
             try:
                 return self._prepare_edit_pdf(view)
@@ -2799,8 +2835,18 @@ class WebReviewer:
         try:
             os.chdir(self._directory)
             store_dir.mkdir(parents=True, exist_ok=True)
-            if not dest.is_file():
-                self._system.copy_file(str(orig), str(dest), view, self._data)
+            if not dest.is_file() or self._edit_pdf_is_stale(dest, view):
+                # Build beside dest so a failed rebuild keeps the existing copy.
+                staging = dest.with_name(dest.stem + ".partial.pdf")
+                staging.unlink(missing_ok=True)
+                self._system.copy_file(str(orig), str(staging), view, self._data)
+                if staging.is_file():
+                    os.replace(staging, dest)
+                elif dest.is_file():
+                    log.warning(
+                        "Could not rebuild %s for the current page range; serving the existing copy",
+                        dest,
+                    )
         finally:
             os.chdir(_orig)
 

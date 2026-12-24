@@ -8,6 +8,7 @@ exercise WebReviewer's logic in isolation.
 from __future__ import annotations
 
 import types
+import shutil
 from pathlib import Path
 from unittest.mock import MagicMock, patch, PropertyMock
 
@@ -1452,18 +1453,18 @@ class TestDocumentEntries:
         assert source_dir.resolve() in roots
         assert store_dir.resolve() in roots
 
-    def _paged_editpdf_reviewer(self, tmp_path):
+    def _paged_editpdf_reviewer(self, tmp_path, first=3, last=5, store=None):
         source_dir = tmp_path / "source"
         source_dir.mkdir()
         src_pdf = source_dir / "app.pdf"
         src_pdf.write_bytes(b"%PDF-1.1\n%%EOF\n")
         reviewer, _, _ = _build_reviewer(
             index_vals=["Alice"],
-            col_vals={"AppPDF": "app.pdf"},
+            col_vals={"AppPDF": "app.pdf", "CVFirst": first, "CVLast": last},
             extra={
                 "editpdf": [{
                     "sourcedirectory": str(source_dir),
-                    "storedirectory": str(tmp_path / "pdfs"),
+                    "storedirectory": store or str(tmp_path / "pdfs"),
                     "field": "AppPDF",
                     "name": "CV",
                     "pages": {"first": "CVFirst", "last": "CVLast"},
@@ -1495,6 +1496,113 @@ class TestDocumentEntries:
         monkeypatch.setattr(reviewer, "_prepare_edit_pdf", failing_prepare)
         path = reviewer._resolve_editpdf_file(reviewer._interface_section("editpdf")[0])
         assert path == src_pdf
+
+    @staticmethod
+    def _fake_extract(calls, pages=b"extract"):
+        def copy_file(orig, dest, view, data):
+            calls.append(Path(dest).name)
+            Path(dest).write_bytes(pages)
+        return copy_file
+
+    def test_view_extracts_missing_copy_into_store(self, tmp_path, monkeypatch):
+        reviewer, _ = self._paged_editpdf_reviewer(tmp_path)
+        reviewer._directory = str(tmp_path)
+        calls = []
+        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 3)
+        with patch.object(reviewer._system, "copy_file", side_effect=self._fake_extract(calls)):
+            path = reviewer.get_record_document("editpdf", 0)
+        dest = (tmp_path / "pdfs" / "Alice_CV.pdf").resolve()
+        assert path == dest and dest.read_bytes() == b"extract"
+        assert calls == ["Alice_CV.partial.pdf"]
+        assert not (tmp_path / "pdfs" / "Alice_CV.partial.pdf").exists()
+
+    def test_view_serves_valid_copy_without_extracting(self, tmp_path, monkeypatch):
+        reviewer, _ = self._paged_editpdf_reviewer(tmp_path)
+        dest = tmp_path / "pdfs" / "Alice_CV.pdf"
+        dest.parent.mkdir()
+        dest.write_bytes(b"annotated")
+        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 3)
+        with patch.object(reviewer._system, "copy_file") as copy:
+            assert reviewer.get_record_document("editpdf", 0) == dest
+            assert reviewer.ensure_edit_pdf(0) == dest.resolve()
+        copy.assert_not_called()
+        assert dest.read_bytes() == b"annotated"
+
+    def test_stale_full_copy_is_rebuilt(self, tmp_path, monkeypatch):
+        reviewer, _ = self._paged_editpdf_reviewer(tmp_path)
+        reviewer._directory = str(tmp_path)
+        dest = tmp_path / "pdfs" / "Alice_CV.pdf"
+        dest.parent.mkdir()
+        dest.write_bytes(b"whole application")
+        monkeypatch.setattr(
+            "referia.assess.web_review._pdf_page_count",
+            lambda p: 3 if Path(p).read_bytes() == b"extract" else 40,
+        )
+        calls = []
+        with patch.object(reviewer._system, "copy_file", side_effect=self._fake_extract(calls)):
+            path = reviewer.get_record_document("editpdf", 0)
+        assert path == dest.resolve() and dest.read_bytes() == b"extract"
+        assert calls == ["Alice_CV.partial.pdf"]
+
+    def test_failed_rebuild_keeps_existing_copy(self, tmp_path, monkeypatch, caplog):
+        reviewer, _ = self._paged_editpdf_reviewer(tmp_path)
+        reviewer._directory = str(tmp_path)
+        dest = tmp_path / "pdfs" / "Alice_CV.pdf"
+        dest.parent.mkdir()
+        dest.write_bytes(b"old extract")
+        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 7)
+        with patch.object(reviewer._system, "copy_file"), caplog.at_level("WARNING"):
+            assert reviewer.ensure_edit_pdf(0) == dest.resolve()
+        assert dest.read_bytes() == b"old extract"
+        assert "Could not rebuild" in caplog.text
+
+    @pytest.mark.parametrize("first,last", [(None, None), (3, None), ("", 5), ("x", 5)])
+    def test_empty_range_serves_source_without_extracting(self, tmp_path, first, last):
+        reviewer, src_pdf = self._paged_editpdf_reviewer(tmp_path, first=first, last=last)
+        with patch.object(reviewer._system, "copy_file") as copy:
+            assert reviewer.get_record_document("editpdf", 0) == src_pdf
+        copy.assert_not_called()
+
+    def test_relative_store_resolves_against_config_dir(self, tmp_path, monkeypatch):
+        config_dir = tmp_path / "review"
+        config_dir.mkdir()
+        reviewer, _ = self._paged_editpdf_reviewer(tmp_path, store="../pdfs")
+        reviewer._directory = str(config_dir)
+        other = tmp_path / "elsewhere"
+        other.mkdir()
+        monkeypatch.chdir(other)
+        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 3)
+        calls = []
+        with patch.object(reviewer._system, "copy_file", side_effect=self._fake_extract(calls)):
+            path = reviewer.get_record_document("editpdf", 0)
+        assert path == (tmp_path / "pdfs" / "Alice_CV.pdf").resolve()
+        assert not (other / "pdfs").exists()
+
+    def test_unreadable_copy_is_not_treated_as_stale(self, tmp_path, monkeypatch):
+        reviewer, _ = self._paged_editpdf_reviewer(tmp_path)
+
+        def broken(path):
+            raise OSError("pdftk failed")
+
+        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", broken)
+        view = reviewer._interface_section("editpdf")[0]
+        assert reviewer._edit_pdf_is_stale(tmp_path / "x.pdf", view) is False
+        assert reviewer._edit_pdf_is_stale(tmp_path / "x.pdf", {"pages": "bad"}) is False
+
+    @pytest.mark.skipif(shutil.which("pdftk") is None, reason="pdftk not installed")
+    def test_pdf_page_count_with_pdftk(self, tmp_path):
+        mpl_pdf = pytest.importorskip("matplotlib.backends.backend_pdf")
+        import matplotlib.pyplot as plt
+
+        from referia.assess.web_review import _pdf_page_count
+
+        pdf = tmp_path / "three.pdf"
+        with mpl_pdf.PdfPages(pdf) as pages:
+            for _ in range(3):
+                fig = plt.figure()
+                pages.savefig(fig)
+                plt.close(fig)
+        assert _pdf_page_count(pdf) == 3
 
 
 class TestDocumentGeneration:

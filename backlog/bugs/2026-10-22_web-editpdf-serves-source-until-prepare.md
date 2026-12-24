@@ -1,10 +1,10 @@
 ---
 id: "2026-10-22_web-editpdf-serves-source-until-prepare"
 title: "Web editpdf iframe serves the full source PDF instead of pdftk page ranges"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-10-22"
-last_updated: "2026-10-22"
+last_updated: "2026-12-24"
 category: "bugs"
 related_cips: ["000B"]
 owner: "Neil D. Lawrence"
@@ -51,14 +51,14 @@ created on view.
 
 ## Acceptance Criteria
 
-- [ ] Opening an `editpdf` document in the web UI extracts `pages.first`–
+- [x] Opening an `editpdf` document in the web UI extracts `pages.first`–
       `pages.last` into `storedirectory` via `Sys.copy_file` / `pdftk`
       (same as Jupyter), then serves that copy.
-- [ ] If first/last are empty, behaviour stays "no extracted copy" (do not
+- [x] If first/last are empty, behaviour stays "no extracted copy" (do not
       silently serve a zero-page file).
-- [ ] Prepare still works and does not re-extract when a valid copy already
+- [x] Prepare still works and does not re-extract when a valid copy already
       exists.
-- [ ] Unit tests cover: dest missing + pages set → extract; dest present →
+- [x] Unit tests cover: dest missing + pages set → extract; dest present →
       serve dest; pages empty → source PDF; relative `storedirectory`
       against the config directory.
 
@@ -99,3 +99,24 @@ corrects a range in `pdfpages/` the old extract keeps being served. The fix
 should rebuild when the stored page count differs from last − first + 1, or
 when the range fields are newer than dest. Application workaround:
 `scripts/build_section_pdfs.py` pre-builds and refreshes all extracts.
+
+### 2026-12-24
+
+Completed. `main` already extracted on view when the copy was missing, so the
+change covers the remaining gaps:
+
+- **Stale copies.** `_edit_pdf_is_stale` compares the copy's page count, read
+  with `pypdftk.get_num_pages`, against `|last − first| + 1`. On a mismatch,
+  both the view path (`_resolve_editpdf_file`) and Prepare (`_prepare_edit_pdf`)
+  rebuild the copy. A matching copy, including an annotated one, is served
+  untouched and never re-extracted.
+- **Safe rebuild.** The rebuild writes to `<dest>.partial.pdf` and then
+  `os.replace`s it over dest. If it fails, the existing copy is kept and a
+  warning is logged.
+- **Empty or non-numeric ranges.** `_editpdf_page_range` returns None. The
+  source PDF is served and pdftk is not called.
+- **Tests and docs.** Tests are in `tests/test_web_reviewer.py`
+  (`TestDocumentEntries`), including a real pdftk page-count check. The
+  behaviour is documented in the README `editpdf` section.
+
+Applications can now drop the `build_section_pdfs.py` workaround.
