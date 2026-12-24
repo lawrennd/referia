@@ -36,7 +36,10 @@ Usage:
 import os
 import logging
 import threading
-from typing import Optional, Dict, Any, List
+import contextlib
+import contextvars
+from dataclasses import dataclass
+from typing import Optional, Dict, Any, List, Iterator
 from functools import lru_cache
 
 _PLACEHOLDER_API_KEYS = frozenset({
@@ -120,6 +123,65 @@ except ImportError:
 
 
 logger = logging.getLogger(__name__)
+
+UNKNOWN_MODEL_VERSION = "unknown"
+
+
+@dataclass(frozen=True)
+class LLMReply:
+    """One LLM reply with where it came from (CIP-0030).
+
+    :param text: Reply text.
+    :param reply_source: ``"new"`` for a provider call, ``"cache"`` for a cache hit.
+    :param model: Model name that was requested.
+    :param model_version: Model name the provider reported, or ``"unknown"``.
+    """
+
+    text: str
+    reply_source: str
+    model: str
+    model_version: str = UNKNOWN_MODEL_VERSION
+
+
+_reply_sink: contextvars.ContextVar[Optional[List[LLMReply]]] = contextvars.ContextVar(
+    "referia_llm_reply_sink", default=None
+)
+
+
+@contextlib.contextmanager
+def collect_llm_replies() -> Iterator[List[LLMReply]]:
+    """Collect every :meth:`LLMManager.call` reply made inside the block.
+
+    The collector is per thread and per context, so open it on the thread that
+    makes the calls. An inner collector hides its replies from an outer one.
+    """
+    replies: List[LLMReply] = []
+    token = _reply_sink.set(replies)
+    try:
+        yield replies
+    finally:
+        _reply_sink.reset(token)
+
+
+def _record_reply(reply: LLMReply) -> None:
+    sink = _reply_sink.get()
+    if sink is not None:
+        sink.append(reply)
+
+
+def _reported_model_version(response: Any) -> str:
+    """Model name from a LangChain response's ``response_metadata``.
+
+    OpenAI reports ``model_name`` and Anthropic reports ``model``.
+    """
+    metadata = getattr(response, "response_metadata", None)
+    if not isinstance(metadata, dict):
+        return UNKNOWN_MODEL_VERSION
+    for key in ("model_name", "model"):
+        value = metadata.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return UNKNOWN_MODEL_VERSION
 
 
 class LLMError(Exception):
@@ -391,6 +453,40 @@ class LLMManager:
     ) -> str:
         """
         Make an LLM call with automatic retry and caching.
+
+        Returns only the text, so existing callers are unchanged. The full
+        :class:`LLMReply` goes to any open :func:`collect_llm_replies` block;
+        use :meth:`call_reply` to get it directly.
+        """
+        reply = self.call_reply(
+            prompt=prompt,
+            model=model,
+            provider=provider,
+            system_prompt=system_prompt,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            use_cache=use_cache,
+            **kwargs,
+        )
+        _record_reply(reply)
+        return reply.text
+
+    def call_reply(
+        self,
+        prompt: str,
+        model: str = "gpt-4o-mini",
+        provider: Optional[str] = None,
+        system_prompt: Optional[str] = None,
+        temperature: float = 0.7,
+        max_tokens: Optional[int] = None,
+        use_cache: bool = True,
+        **kwargs
+    ) -> LLMReply:
+        """
+        Make an LLM call and return the text with its source and model version.
+
+        Cache entries are ``{"text", "model_version"}`` dicts. Entries written
+        before CIP-0030 hold the bare text and report ``model_version="unknown"``.
         
         Args:
             prompt: User prompt
@@ -403,7 +499,7 @@ class LLMManager:
             **kwargs: Additional arguments to pass to the LLM
             
         Returns:
-            Response text from the LLM
+            :class:`LLMReply` for the response
             
         Raises:
             LLMProviderError: If the LLM call fails after retries
@@ -425,12 +521,20 @@ class LLMManager:
         
         # Check cache
         cache_key = None
-        if use_cache and self.cache:
+        if use_cache and self.cache is not None:
             cache_key = self._make_cache_key(messages, model, temperature=temperature)
             cached_response = self.cache.get(cache_key)
             if cached_response is not None:
                 logger.info(f"Cache hit for model {model}")
-                return cached_response
+                if isinstance(cached_response, dict) and "text" in cached_response:
+                    return LLMReply(
+                        text=cached_response["text"],
+                        reply_source="cache",
+                        model=model,
+                        model_version=cached_response.get("model_version")
+                        or UNKNOWN_MODEL_VERSION,
+                    )
+                return LLMReply(text=cached_response, reply_source="cache", model=model)
         
         # Make the call with retry logic
         try:
@@ -438,6 +542,7 @@ class LLMManager:
                 provider, model, messages, temperature, max_tokens, **kwargs
             )
             response_text = response.content
+            model_version = _reported_model_version(response)
             
             # Track cost (approximate based on character count)
             # Note: Actual token counting would require tokenizer
@@ -449,12 +554,21 @@ class LLMManager:
             self.cost_tracker.log_call(model, input_tokens, output_tokens, response_text)
             
             # Cache the response
-            if use_cache and self.cache and cache_key:
+            if use_cache and self.cache is not None and cache_key:
                 ttl = self.config.get("cache_ttl", 3600)  # Default 1 hour
-                self.cache.set(cache_key, response_text, expire=ttl)
+                self.cache.set(
+                    cache_key,
+                    {"text": response_text, "model_version": model_version},
+                    expire=ttl,
+                )
                 logger.debug(f"Cached response for {cache_key}")
             
-            return response_text
+            return LLMReply(
+                text=response_text,
+                reply_source="new",
+                model=model,
+                model_version=model_version,
+            )
             
         except Exception as e:
             logger.error(f"LLM call failed: {e}")
@@ -477,7 +591,7 @@ class LLMManager:
             return []
 
         cache_key = None
-        if use_cache and self.cache:
+        if use_cache and self.cache is not None:
             import hashlib
             import json
 
@@ -506,7 +620,7 @@ class LLMManager:
         response = client.embeddings.create(model=model, input=texts)
         ordered = sorted(response.data, key=lambda item: item.index)
         vectors = [list(item.embedding) for item in ordered]
-        if use_cache and self.cache and cache_key:
+        if use_cache and self.cache is not None and cache_key:
             ttl = self.config.get("cache_ttl", 3600)
             self.cache.set(cache_key, vectors, expire=ttl)
         return vectors
