@@ -1,10 +1,10 @@
 ---
 id: "2026-11-04_cip0024-declared-sidecar-loads"
 title: "CIP-0024: load_declared_yaml_rows + migrate compute wrappers"
-status: "In Progress"
+status: "Ready"
 priority: "High"
 created: "2026-11-04"
-last_updated: "2026-11-04"
+last_updated: "2026-12-24"
 category: "features"
 related_cips: ["0024"]
 owner: "Neil D. Lawrence"
@@ -28,7 +28,7 @@ Add `load_declared_yaml_rows` / path helpers and migrate
 
 ## Acceptance Criteria
 
-- [ ] Helper resolves path from declared store spec on the interface
+- [x] Helper resolves path from declared store spec on the interface
 - [ ] Wrappers in the CIP-0024 inventory prefer declared roles
 - [ ] Deprecation fallback logs when declaration missing
 - [ ] Unit tests cover declared load + discovery edges
@@ -47,3 +47,7 @@ Class B keys are not lynguine `valid_data_types`; Interface retains them;
 ### 2026-11-04
 
 Task created with CIP acceptance; implementation started.
+
+### 2026-12-24
+
+Moved back to Ready. `load_declared_yaml_rows` exists in `referia/assess/compute/stores.py` with tests in `tests/test_compute_stores_sidecar.py`, but no compute wrapper calls it yet and there is no deprecation fallback. Remaining: migrate the wrappers and add the fallback log.

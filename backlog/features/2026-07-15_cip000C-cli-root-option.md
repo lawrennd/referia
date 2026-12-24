@@ -1,10 +1,10 @@
 ---
 id: 2026-07-15_cip000C-cli-root-option
 title: Add --root option to referia serve CLI
-status: Ready
+status: "Completed"
 priority: Medium
 created: '2026-07-15'
-last_updated: '2026-07-15'
+last_updated: "2026-12-24"
 related_cips:
 - 000C
 owner: lawrennd
@@ -39,3 +39,9 @@ a root-based multi-config server from the command line.
 
 - CIP: 000C
 - Task: 2026-07-15_cip000C-create-app-root-refactor
+
+## Progress Updates
+
+### 2026-12-24
+
+Verified complete: `referia serve --root` is defined in `referia/cli.py` and passed through to `create_app`.
