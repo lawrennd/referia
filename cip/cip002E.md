@@ -19,7 +19,7 @@ title: "Skip unchanged computes across runs"
 # CIP-002E: Skip unchanged computes across runs
 
 **Repository:** `lawrennd/referia`. The hashing change belongs in lynguine and the version field in vongole, so each will need its own sign-off, as CIP-002B did with lynguine CIP-0034.
-**Order:** 3 of 5. Depends on CIP-002D. In `dods-pub-dialogue`, also depends on that study's CIP-0002.
+**Order:** 3 of 5. Depends on CIP-002D. In `dods-pub-dialogue`, also depends on that study's CIP-0002. Acceptance waits for CIP-0030: review this CIP again once its run records are in place.
 
 ## Status
 
