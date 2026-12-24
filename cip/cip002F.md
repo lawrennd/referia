@@ -165,7 +165,7 @@ Studies without a variants file are unaffected. Primary store paths do not chang
 ## Implementation Status
 
 - [x] Variant file and checks
-- [ ] Folder builder
+- [x] Folder builder
 - [ ] Write protection
 - [ ] Page discovery exclusion
 - [ ] Commands
