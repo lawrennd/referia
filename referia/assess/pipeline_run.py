@@ -14,6 +14,7 @@ Both ``referia run`` and ``RunButton`` call :func:`plan_run` and
 
 from __future__ import annotations
 
+import gc
 import logging
 import os
 from dataclasses import dataclass, field as dc_field
@@ -343,7 +344,12 @@ def plan_run(
 
     stages: list[StagePlan] = []
     registry_reviewer: Any | None = None
+    reviewer: Any | None = None
     for sid in scope:
+        if reviewer is not None and reviewer is not registry_reviewer:
+            # A stage table can run to gigabytes; release it before the next opens.
+            reviewer = None
+            gc.collect()
         meta = metas[sid]["meta"]
         path = metas[sid]["path"]
         plan = StagePlan(
@@ -373,6 +379,9 @@ def plan_run(
                     meta, plan.execute, registry_reviewer
                 )
         stages.append(plan)
+    # Planning opens whole stage tables; free them before execution opens them again.
+    reviewer = registry_reviewer = None
+    gc.collect()
     return RunPlan(root=root_path, stages=stages, refresh=refresh, counted=count_rows)
 
 
@@ -417,6 +426,8 @@ def execute_run(
             result.stages.append(sres)
             lock.mark_stage_started(stage.id)
             emit("stage_started", {"stage": stage.id})
+            reviewer = None  # release the previous stage's table before opening this one
+            gc.collect()
             reviewer = open_stage(stage.path)
             for spec in reviewer.resolve_execute_specs():
                 field = str(spec["field"])

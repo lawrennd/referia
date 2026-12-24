@@ -109,6 +109,7 @@ for stage in ordered stages:
 - Move row selection, batching and flushing out of `routes.py` into this module. The existing populate-all route then calls it, so there is one implementation.
 - Runs cover every row, not the rows left visible by a page filter.
 - `skip_filled`, `skip_empty`, `refresh_if`, `batch` and `concurrency` keep their meanings. Since #128, "… all" also runs filled rows whose Refresh box is ticked, and a run does the same.
+- `grain: corpus` (button `args`) marks a button whose compute reads whole columns and writes singleton outputs, such as clustering or lens grouping. A run visits the first row only, which avoids a per-row precompute that scales with the table size. The default, `grain: row`, is unchanged.
 - `--dry-run` counts ticked rows, because ticks left in a saved store would otherwise cause unexpected LLM calls.
 - A failed row stops the run after its stage has saved. `--allow-partial` continues and lists the failures.
 
