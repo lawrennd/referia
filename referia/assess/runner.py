@@ -139,6 +139,17 @@ def _populate_skip_filled(spec: dict) -> bool:
     return _arg_flag(spec, "skip_filled", default=True)
 
 
+def _populate_corpus_grain(spec: dict) -> bool:
+    """True when the button computes over the whole table in one call.
+
+    ``args.grain: corpus`` marks corpus-grain buttons (k-means, lens grouping,
+    shared structure). Their compute reads whole columns and writes singleton
+    outputs, so a run visits one row rather than every row of the stage.
+    """
+    raw = (spec.get("args") or {}).get("grain")
+    return isinstance(raw, str) and raw.strip().lower() == "corpus"
+
+
 def _populate_refresh_if_field(spec: dict) -> str:
     """Checkbox field that re-enables a ``PopulateButton`` on a filled row."""
     raw = (spec.get("args") or {}).get("refresh_if")
@@ -566,6 +577,8 @@ def plan_populate_button(
         )
 
     all_rows = list(reviewer.index_list()) if indices is None else list(indices)
+    if _populate_corpus_grain(btn_spec):
+        all_rows = all_rows[:1]
     n_total = len(all_rows)
     saved = None
     try:
@@ -884,9 +897,12 @@ def run_populate_all_rows(
     """Run every eligible row of *btn_spec* across ``reviewer.index_list()``.
 
     Ignores UI session filters, executes in ``args.batch`` chunks flushing
-    after each batch, and attempts any failing row at most once.
+    after each batch, and attempts any failing row at most once. A button with
+    ``args.grain: corpus`` runs on the first row only.
     """
     all_rows = list(reviewer.index_list())
+    if _populate_corpus_grain(btn_spec):
+        all_rows = all_rows[:1]
     label = str((btn_spec.get("args") or {}).get("description") or "Populate")
     target = _populate_button_target(btn_spec)
     compute_spec = build_populate_compute_spec(btn_spec, field)

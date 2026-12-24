@@ -306,6 +306,32 @@ class TestBatchRunnerEdgeCases:
         assert (res.n_attempted, res.n_ok) == (0, 0)
 
 
+class TestCorpusGrain:
+    """``args.grain: corpus`` runs a button once, not once per row."""
+
+    def test_plan_visits_one_row(self):
+        rev = FakeReviewer(_df([None, None, None]))
+        plan = plan_populate_button(rev, "_b", _btn(grain="corpus"))
+        assert plan.n_total == 1
+        assert plan.indices_to_run == ["r0"]
+
+    def test_plan_row_grain_unchanged(self):
+        rev = FakeReviewer(_df([None, None, None]))
+        plan = plan_populate_button(rev, "_b", _btn())
+        assert plan.n_total == 3
+
+    def test_run_all_rows_computes_once(self):
+        rev = FakeReviewer(_df([None, None, None]))
+        res = run_populate_all_rows(rev, "_b", _btn(grain="corpus"))
+        assert (res.n_total, res.n_ok) == (1, 1)
+        assert rev.df["out"].tolist() == ["done", None, None]
+
+    def test_filled_first_row_is_skipped_without_refresh(self):
+        rev = FakeReviewer(_df(["x", None, None]))
+        res = run_populate_all_rows(rev, "_b", _btn(grain="corpus"))
+        assert res.n_attempted == 0
+
+
 # ---------------------------------------------------------------------------
 # Lock, marker, and status files
 # ---------------------------------------------------------------------------
