@@ -35,6 +35,13 @@ from referia.assess.runner import (
 )
 from referia.assess.row_records import write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
+from referia.assess.stage_checks import (
+    CheckSpecError,
+    StageCheck,
+    evaluate_check,
+    latest_accepted_value,
+    parse_checks,
+)
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +73,7 @@ class StagePlan:
     execute: list[str] = dc_field(default_factory=list)
     buttons: list[PopulatePlanSummary] = dc_field(default_factory=list)
     missing_outputs: list[str] = dc_field(default_factory=list)
+    checks: list[StageCheck] = dc_field(default_factory=list)
     error: str | None = None
     # Set when rows could not be counted (``error``) but an execute button
     # may call an external service, judged from its raw spec.
@@ -111,6 +119,10 @@ class RunPlan:
     def needs_confirmation(self) -> bool:
         return bool(self.n_external_rows or self.uncounted_external_stages)
 
+    @property
+    def check_names(self) -> set[str]:
+        return {c.name for s in self.run_stages for c in s.checks}
+
 
 @dataclass
 class StageResult:
@@ -119,6 +131,7 @@ class StageResult:
     n_fail: int = 0
     executed: list[str] = dc_field(default_factory=list)
     failures: dict[str, list[str]] = dc_field(default_factory=dict)
+    checks: list[dict[str, Any]] = dc_field(default_factory=list)
     saved: bool = False
     error: str | None = None
 
@@ -129,6 +142,7 @@ class RunResult:
     stages: list[StageResult] = dc_field(default_factory=list)
     state: str = "completed"
     error: str | None = None
+    accepted: bool | None = None
 
     @property
     def ok(self) -> bool:
@@ -361,6 +375,11 @@ def plan_run(
             execute=executes[sid],
             missing_outputs=missing_stage_outputs(path, meta),
         )
+        if plan.run:
+            try:
+                plan.checks = parse_checks(meta.get("checks"))
+            except CheckSpecError as exc:
+                raise PipelineRunError(f"{sid}: {exc}") from exc
         if plan.run and count_rows and plan.execute:
             try:
                 reviewer = open_stage(path)
@@ -387,6 +406,38 @@ def plan_run(
     return RunPlan(root=root_path, stages=stages, refresh=refresh, counted=count_rows)
 
 
+def _run_stage_checks(
+    stage: StagePlan,
+    sres: StageResult,
+    record: RunRecord,
+    accept: Mapping[str, str],
+) -> str | None:
+    """Evaluate *stage*'s checks into *sres* and the run record.
+
+    Returns the name of the first failed ``stop`` check without a reason.
+    """
+    stage_dir = Path(stage.path).parent
+    stop: str | None = None
+    for check in stage.checks:
+        previous = None
+        if check.max_change is not None:
+            previous = latest_accepted_value(
+                record.study_root,
+                stage.id,
+                check.name,
+                variant=record.data.get("variant"),
+                exclude_run=record.run_id,
+            )
+        entry = evaluate_check(
+            check, stage_dir, previous=previous, accept_reason=accept.get(check.name)
+        )
+        sres.checks.append(entry)
+        if stop is None and check.on_fail == "stop" and not entry["passed"] and not entry.get("accepted"):
+            stop = check.name
+    record.stage_checks(stage.id, sres.checks)
+    return stop
+
+
 def execute_run(
     plan: RunPlan,
     *,
@@ -397,19 +448,28 @@ def execute_run(
     candidate_paths: Sequence[str] | None = None,
     opener: Opener | None = None,
     on_event: Callable[[str, Mapping[str, Any]], None] | None = None,
+    accept: Mapping[str, str] | None = None,
 ) -> RunResult:
     """Run every stage marked ``run`` in *plan*, holding the study-root lock.
 
     Raises :class:`PipelineRunError` before taking the lock when a stage
-    outside the run range lacks its saved output. Raises
+    outside the run range lacks its saved output, or when *accept* names a
+    check no run stage declares. Raises
     :class:`referia.assess.runner.RunAlreadyActiveError` when another run
     holds the lock. A stage with failed rows is saved, then the run stops
-    unless *allow_partial*.
+    unless *allow_partial*. A failed ``on_fail: stop`` check with no reason
+    in *accept* also stops the run after its stage has saved.
     """
     missing = plan.missing_ancestors
     if missing:
         detail = "; ".join(f"{sid}: {', '.join(paths)}" for sid, paths in missing.items())
         raise PipelineRunError(f"stages outside the run have no saved output ({detail})")
+    accept = dict(accept or {})
+    unknown = sorted(set(accept) - plan.check_names)
+    if unknown:
+        raise PipelineRunError(
+            f"--accept names no check in this run: {', '.join(unknown)}"
+        )
 
     open_stage = opener or _default_opener(plan.root, compute_profile, candidate_paths)
     emit = on_event or (lambda _event, _info: None)
@@ -496,6 +556,15 @@ def execute_run(
                 {"stage": stage.id, "n_ok": sres.n_ok, "n_fail": sres.n_fail,
                  "executed": list(sres.executed)},
             )
+            if stage.checks:
+                reviewer = None  # checks re-read the saved stores
+                gc.collect()
+                stop = _run_stage_checks(stage, sres, record, accept)
+                emit("checks_finished", {"stage": stage.id, "checks": list(sres.checks)})
+                if stop:
+                    result.state = "failed"
+                    result.error = f"check {stop!r} failed in {stage.id}"
+                    break
             if sres.n_fail and not allow_partial:
                 result.state = "failed"
                 result.error = f"{sres.n_fail} row(s) failed in {stage.id}"
@@ -522,5 +591,6 @@ def execute_run(
         error=result.error,
     )
     record.finish(result.state, result.error)
-    emit("run_finished", {"state": result.state, "error": result.error})
+    result.accepted = bool(record.data.get("accepted"))
+    emit("run_finished", {"state": result.state, "error": result.error, "accepted": result.accepted})
     return result

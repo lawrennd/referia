@@ -225,6 +225,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Continue past stages with failed rows and list the failures.",
     )
     run.add_argument(
+        "--accept",
+        action="append",
+        default=None,
+        metavar='"NAME: REASON"',
+        help=(
+            "Accept a failed check with a reason (repeatable). A run is "
+            "accepted when every check passes or has a reason; accepted runs "
+            "are what max_change compares with."
+        ),
+    )
+    run.add_argument(
         "--yes",
         action="store_true",
         help="Do not ask for confirmation before external (e.g. LLM) calls.",
@@ -509,16 +520,43 @@ def _run_plan_json(plan) -> dict:
     }
 
 
+def _format_check_lines(checks) -> list[str]:
+    """One line per check result: ``ok``/``FAILED``/``accepted`` and the measured value."""
+    lines = []
+    for c in checks:
+        if c.get("passed"):
+            status = "ok"
+        elif c.get("accepted"):
+            status = "accepted"
+        else:
+            status = "FAILED" if c.get("on_fail") == "stop" else "warning"
+        line = f"check {c.get('name')}: {status}, {c.get('measure')} = {c.get('value')}"
+        if c.get("problems"):
+            line += " (" + "; ".join(c["problems"]) + ")"
+        if c.get("accepted"):
+            line += f" - {c['accepted']}"
+        if c.get("note"):
+            line += f" [{c['note']}]"
+        lines.append(line)
+    return lines
+
+
 def _run(args):
     """Implement ``referia run`` subcommand (CIP-002D)."""
     import json
 
     from referia.assess.pipeline_run import PipelineRunError, execute_run, plan_run
     from referia.assess.runner import RunAlreadyActiveError
+    from referia.assess.stage_checks import parse_accept
 
     if args.candidate_paths and args.compute_profile != "development":
         print("error: --candidate-path requires --compute-profile development.", file=sys.stderr)
         sys.exit(1)
+    try:
+        accept = parse_accept(getattr(args, "accept", None))
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
 
     try:
         plan = plan_run(
@@ -532,6 +570,13 @@ def _run(args):
         )
     except PipelineRunError as exc:
         print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
+    unknown_accept = sorted(set(accept) - plan.check_names)
+    if unknown_accept:
+        print(
+            f"error: --accept names no check in this run: {', '.join(unknown_accept)}",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     if args.dry_run:
@@ -569,6 +614,9 @@ def _run(args):
             print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed")
         elif event == "stage_saved":
             print(f"  saved {info['stage']}")
+        elif event == "checks_finished":
+            for line in _format_check_lines(info["checks"]):
+                print(f"    {line}")
 
     def _stop_on_sigterm(_signum, _frame):
         raise KeyboardInterrupt("SIGTERM")
@@ -586,6 +634,7 @@ def _run(args):
             compute_profile=args.compute_profile,
             candidate_paths=args.candidate_paths,
             on_event=_report,
+            accept=accept,
         )
     except (PipelineRunError, RunAlreadyActiveError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -603,19 +652,25 @@ def _run(args):
                 "run_id": result.run_id,
                 "state": result.state,
                 "error": result.error,
+                "accepted": result.accepted,
                 "stages": [
                     {"id": s.id, "n_ok": s.n_ok, "n_fail": s.n_fail,
-                     "executed": s.executed, "failures": s.failures, "saved": s.saved}
+                     "executed": s.executed, "failures": s.failures, "saved": s.saved,
+                     "checks": s.checks}
                     for s in result.stages
                 ],
             },
             indent=2,
+            default=str,
         ))
     else:
         for s in result.stages:
             for field, rows in s.failures.items():
                 print(f"  failed in {s.id}/{field}: {', '.join(rows)}")
         print(f"Run {result.run_id}: {result.state}" + (f" ({result.error})" if result.error else ""))
+        if any(s.checks for s in result.stages):
+            print("Accepted." if result.accepted else
+                  'Not accepted: pass --accept "NAME: reason" for each failed check you accept.')
     sys.exit(0 if result.ok else 1)
 
 

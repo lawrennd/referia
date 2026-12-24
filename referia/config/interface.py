@@ -598,7 +598,8 @@ class Interface(lynguine.config.interface.Interface):
         """
         
         default_append = ["viewer"]
-        default_ignore = ["compute", "review", "execute"]
+        never_inherited = ("execute", "checks")
+        default_ignore = ["compute", "review", *never_inherited]
         inherit = self._data["inherit"]
 
         inherit.setdefault("append", list(default_append))
@@ -616,14 +617,16 @@ class Interface(lynguine.config.interface.Interface):
         if isinstance(reuse, str):
             reuse = [reuse]
         for key in reuse:
-            if key == "execute":
+            if key in never_inherited:
                 continue
             while key in inherit["ignore"]:
                 inherit["ignore"].remove(key)
 
-        # CIP-002D: ``execute`` is never inherited, even via ``reuse`` or ``append``.
-        while "execute" in inherit["append"]:
-            inherit["append"].remove("execute")
+        # ``execute`` (CIP-002D) and ``checks`` (CIP-0030) are never inherited,
+        # even via ``reuse`` or ``append``.
+        for key in never_inherited:
+            while key in inherit["append"]:
+                inherit["append"].remove(key)
 
         # Add links to parent assessment by placing in viewer, unless the
         # child owns chrome (`inherit.ignore` includes `viewer`; CIP-001C).
