@@ -563,6 +563,85 @@ def _chrome_context(reviewer) -> dict:
     return {"github_edit_url": site.get("github_edit_url")}
 
 
+def _navigation_indices(reviewer) -> list:
+    """Records the form-layout selector and position step through."""
+    try:
+        nav = reviewer.navigation_indices()
+    except Exception as exc:
+        _log_route_error("Navigation filters", exc)
+        nav = None
+    if isinstance(nav, list):
+        return nav
+    return list(reviewer.index_list())
+
+
+def _snap_to_navigation(reviewer, nav: list, indices: list) -> None:
+    """Move off a row the filters exclude onto the nearest in-set row.
+
+    Nearest is by data order: the next included row after the current one,
+    else the closest included row before it.
+    """
+    if not nav:
+        return
+    current = reviewer.get_index()
+    if current in nav:
+        return
+    included = set(nav)
+    target = nav[0]
+    if current in indices:
+        pos = indices.index(current)
+        after = [idx for idx in indices[pos + 1 :] if idx in included]
+        before = [idx for idx in indices[:pos] if idx in included]
+        if after:
+            target = after[0]
+        elif before:
+            target = before[-1]
+    _apply_index(reviewer, target)
+
+
+_NO_MATCH_HTML = (
+    '<p class="no-records-match">No records match the current filters.</p>'
+)
+
+
+def _form_filter_bar_html(reviewer) -> str:
+    """Filter/sort bar for a form layout; empty when no ``filters:`` are set."""
+    try:
+        specs = reviewer.get_filter_specs()
+        if not isinstance(specs, list) or not specs:
+            return ""
+        sort_specs = reviewer.get_sort_specs()
+        return render_filter_bar(
+            specs,
+            sort_specs if isinstance(sort_specs, list) else [],
+            reviewer.get_filter_state(),
+        )
+    except Exception as exc:
+        _log_route_error("Filters", exc)
+        return ""
+
+
+def _no_match_panel_context(reviewer, layout: str) -> dict:
+    """Form-layout panel when the filters leave no records to review."""
+    return {
+        "layout": layout,
+        "index_selector": '<span class="index-select-empty">None</span>',
+        "filter_bar_html": _form_filter_bar_html(reviewer),
+        "viewer_blocks": [],
+        "document_html": "",
+        "document_actions_html": "",
+        "form_html": _NO_MATCH_HTML,
+        "row_forms": [],
+        "listing_html": "",
+        "current_index": None,
+        "total": 0,
+        "position": 0,
+        "needs_plotly": False,
+        "inherit_view_toggle_html": "",
+        "candidate_banner_html": _candidate_banner_html(reviewer),
+    }
+
+
 def _panel_response_context(
     reviewer, prefix: str = "", *, request: Request | None = None
 ) -> dict:
@@ -573,12 +652,22 @@ def _panel_response_context(
     root-server mode.
     """
     indices = reviewer.index_list()
-    current_index = reviewer.get_index()
     try:
         layout = reviewer.get_display_layout()
     except ValueError as exc:
         log.error("Invalid display.layout: %s", exc)
         layout = "side_by_side"
+
+    singleton_output = (
+        layout != "inline_list" and _is_singleton_output_reviewer(reviewer)
+    )
+    nav_indices: list | None = None
+    if layout != "inline_list" and not singleton_output:
+        nav_indices = _navigation_indices(reviewer)
+        _snap_to_navigation(reviewer, nav_indices, list(indices))
+        if not nav_indices and indices:
+            return _no_match_panel_context(reviewer, layout)
+    current_index = reviewer.get_index()
 
     view_options = view_options_for_interface(getattr(reviewer, "_interface", None))
     viewer_specs = reviewer.get_viewer_specs(view_options=view_options)
@@ -664,7 +753,6 @@ def _panel_response_context(
     else:
         row_data = _current_data(reviewer)
         review_specs = reviewer.get_review_specs(view_options=view_options)
-        singleton_output = _is_singleton_output_reviewer(reviewer)
         if singleton_output:
             out_store = getattr(getattr(reviewer, "_data", None), "_d", {}).get("output")
             singleton_label = str(
@@ -674,9 +762,10 @@ def _panel_response_context(
             nav_current = singleton_label
             populate_working = list(indices[:1])
         else:
-            nav_indices = indices
+            nav_indices = list(nav_indices if nav_indices is not None else indices)
             nav_current = current_index
-            populate_working = list(indices)
+            populate_working = list(nav_indices)
+            filter_bar_html = _form_filter_bar_html(reviewer)
         form_html = populate_all_chrome_html(
             review_specs,
             count=len(populate_working),
@@ -1454,7 +1543,9 @@ async def listing_page(request: Request):
 async def get_indices(request: Request):
     """Return the index-selector ``<select>`` fragment."""
     reviewer = _reviewer(request)
-    return HTMLResponse(_render_index_selector(reviewer.index_list(), reviewer.get_index()))
+    return HTMLResponse(
+        _render_index_selector(_navigation_indices(reviewer), reviewer.get_index())
+    )
 
 
 @router.post("/field/{column}", response_class=HTMLResponse)
@@ -3414,7 +3505,9 @@ async def root_listing_page(request: Request, config_path: str):
 @root_router.get("/{config_path:path}/indices", response_class=HTMLResponse)
 async def root_get_indices(request: Request, config_path: str):
     reviewer = _root_reviewer(request, config_path)
-    return HTMLResponse(_render_index_selector(reviewer.index_list(), reviewer.get_index()))
+    return HTMLResponse(
+        _render_index_selector(_navigation_indices(reviewer), reviewer.get_index())
+    )
 
 
 @root_router.post("/{config_path:path}/field/{column}", response_class=HTMLResponse)
