@@ -68,6 +68,7 @@ Each CIP can have one of the following statuses:
 - [CIP-002D](./cip002D.md): `referia run` — execute a chained pipeline end to end, by command or button (Proposed; REQ-0010 / REQ-0018)
 - [CIP-002E](./cip002E.md): Skip unchanged computes across runs (Proposed; depends on CIP-002D; needs lynguine and vongole changes)
 - [CIP-002F](./cip002F.md): Variant folders — run a pipeline under different parameters (Proposed; depends on CIP-002D)
+- [CIP-0030](./cip0030.md): Run records, snapshots and checks between stages (Proposed; REQ-0010 / REQ-0011; builds on CIP-002D, shares its record with CIP-002E)
 
 ## Creating a Good CIP
 
