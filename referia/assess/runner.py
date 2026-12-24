@@ -30,6 +30,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .row_records import collect_row_records
+
 log = logging.getLogger(__name__)
 
 RUN_RUNTIME_DIRNAME = ".referia-run"
@@ -679,6 +681,7 @@ class PopulateBatchResult:
     saved_ok: bool = True
     has_more: bool = False
     missing_compute_spec: bool = False
+    records: list[Any] = dc_field(default_factory=list)
 
 
 def _with_forced_refresh(compute_spec: Any) -> Any:
@@ -757,6 +760,7 @@ def run_populate_step_batch(
     failures_out: dict[Any, Exception] = {}
     to_run: list[Any] = []
     saved_ok = True
+    records: list[Any] = []
 
     try:
         candidates = working
@@ -802,7 +806,9 @@ def run_populate_step_batch(
                 to_run.append(idx)
             else:
                 try:
-                    reviewer.run_populate({"compute": compute_spec})
+                    with collect_row_records() as row_records:
+                        reviewer.run_populate({"compute": compute_spec})
+                    records.extend(row_records)
                     n_ok += 1
                     populated.append(idx)
                 except Exception as exc:
@@ -820,11 +826,15 @@ def run_populate_step_batch(
 
         if to_run:
             try:
-                batch_failures = reviewer.run_populate_batch(
-                    to_run, {"compute": compute_spec}, concurrency=concurrency
-                )
+                with collect_row_records() as row_records:
+                    batch_failures = reviewer.run_populate_batch(
+                        to_run, {"compute": compute_spec}, concurrency=concurrency
+                    )
             except Exception as exc:
                 batch_failures = {idx: exc for idx in to_run}
+            else:
+                ok_keys = {str(idx) for idx in to_run if batch_failures.get(idx) is None}
+                records.extend(r for r in row_records if r.index in ok_keys)
             for idx in to_run:
                 exc = batch_failures.get(idx)
                 if exc is None:
@@ -881,6 +891,7 @@ def run_populate_step_batch(
         overwrite_seen=seen,
         saved_ok=saved_ok,
         has_more=has_more,
+        records=records if saved_ok else [],
     )
 
 
@@ -923,6 +934,7 @@ def run_populate_all_rows(
     last_empty = 0
     all_populated: list[Any] = []
     all_failures: dict[Any, Exception] = {}
+    all_records: list[Any] = []
     seen: set[str] = set()
     attempted_failed: set[Any] = set()
     saved_ok = True
@@ -947,6 +959,7 @@ def run_populate_all_rows(
         last_empty = step.n_empty
         all_populated.extend(step.populated)
         all_failures.update(step.failures)
+        all_records.extend(step.records)
         attempted_failed.update(step.failures.keys())
         seen = set(step.overwrite_seen)
         saved_ok = step.saved_ok
@@ -974,6 +987,7 @@ def run_populate_all_rows(
         overwrite_seen=seen,
         saved_ok=saved_ok,
         has_more=False,
+        records=all_records,
     )
 
 

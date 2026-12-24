@@ -1,9 +1,9 @@
 import pandas as pd
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields as dataclass_fields
 
 from lynguine.assess.compute import Compute as LynguineCompute
-from lynguine.assess.compute import ComputeOutcome
+from lynguine.assess.compute import ComputeOutcome, ComputePlan
 from lynguine.config.context import Context
 from lynguine.log import Logger
 
@@ -116,6 +116,22 @@ class ReferiaComputeOutcome(ComputeOutcome):
     """Lynguine's ``ComputeOutcome`` plus the LLM replies the call made (CIP-0030)."""
 
     llm_replies: tuple = ()
+
+
+# Compute-spec keys whose arguments are read from the data, not set in config.
+_DATA_ARG_KEYS = ("row_args", "column_args", "subseries_args", "view_args", "function_args")
+
+
+@dataclass(frozen=True)
+class ReferiaComputePlan(ComputePlan):
+    """Lynguine's ``ComputePlan`` plus what a row record needs (CIP-0030).
+
+    ``record_fn`` is the registered function, so its signature gives the
+    defaults the call used; ``data_args`` names the arguments read from data.
+    """
+
+    record_fn: object = None
+    data_args: tuple = ()
 
 
 class Compute(LynguineCompute):
@@ -881,6 +897,51 @@ class Compute(LynguineCompute):
             error=outcome.error,
             llm_replies=tuple(replies),
         )
+
+    def _registered_function(self, name):
+        cache = self.__dict__.setdefault("_record_fn_cache", {})
+        if name not in cache:
+            entry = next(
+                (f for f in self._compute_functions_list() if f.get("name") == name),
+                None,
+            )
+            cache[name] = entry.get("function") if entry else None
+        return cache[name]
+
+    def plan(self, data, compute):
+        """Plan as lynguine does; while row records are collected, add their inputs (CIP-0030)."""
+        from ..row_records import collecting_row_records
+
+        plan = super().plan(data, compute)
+        if plan is None or not collecting_row_records() or not isinstance(compute, dict):
+            return plan
+        data_args = tuple(
+            str(name)
+            for key in _DATA_ARG_KEYS
+            if isinstance(compute.get(key), dict)
+            for name in compute[key]
+        )
+        return ReferiaComputePlan(
+            **{f.name: getattr(plan, f.name) for f in dataclass_fields(ComputePlan)},
+            record_fn=self._registered_function(plan.function_name),
+            data_args=data_args,
+        )
+
+    def apply(self, data, plan, outcome):
+        """Apply as lynguine does, then record how the row's value was made (CIP-0030).
+
+        A record is kept only for a successful outcome that wrote fields, and
+        only while a populate batch is collecting records.
+        """
+        super().apply(data, plan, outcome)
+        from ..row_records import add_row_record, collecting_row_records, record_from_plan
+
+        if not outcome.ok or not plan.columns or not collecting_row_records():
+            return
+        try:
+            add_row_record(record_from_plan(plan, outcome))
+        except Exception as exc:
+            log.warning(f"Could not build row record for {plan.function_name}: {exc}")
     
     def run_onchange(self, data, index, column):
         """
