@@ -1,10 +1,10 @@
 ---
 id: "2026-12-18_web-save-overwrites-external-edits"
 title: "referia serve: Save overwrites edits made to the data file outside the server"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-18"
-last_updated: "2026-12-18"
+last_updated: "2026-12-24"
 category: "bugs"
 related_cips: []
 owner: "lawrennd"
@@ -46,15 +46,15 @@ server believes are current.
 
 ## Acceptance Criteria
 
-- [ ] Before writing an output file, Save detects that the file changed on disk
+- [x] Before writing an output file, Save detects that the file changed on disk
       since it was loaded (mtime and/or content hash recorded at load).
-- [ ] On a detected change, Save does not silently overwrite. Either it merges
+- [x] On a detected change, Save does not silently overwrite. Either it merges
       (reload the file, re-apply only the cells the reviewer edited, then
       write), or it refuses with a clear message offering a reload.
-- [ ] Rows and columns the reviewer did not edit are never reverted by a save.
-- [ ] A test covers: load, modify the file externally, edit one cell via the
+- [x] Rows and columns the reviewer did not edit are never reverted by a save.
+- [x] A test covers: load, modify the file externally, edit one cell via the
       web API, save, and assert the external change is still present.
-- [ ] Behaviour is documented, including what happens when the external edit
+- [x] Behaviour is documented, including what happens when the external edit
       and the reviewer's edit touch the same cell.
 
 ## Implementation Notes
@@ -85,3 +85,27 @@ server believes are current.
 
 Task created with Proposed status after the CST AI/ML UTO page-range incident
 above.
+
+### 2026-12-24
+
+Completed, choosing merge over refuse. The fix lives entirely in referia, so no
+lynguine change was needed:
+
+- `WebReviewer` records each data file's (mtime, size, SHA-256) and takes a
+  snapshot of every writable store whenever it loads or saves
+  (`_mark_persisted`). Helpers are in `referia/assess/store_merge.py`.
+- `save_flows()` checks the stamps. If any file changed, it diffs the current
+  stores against the snapshot to find the reviewer's edits, reloads from disk,
+  re-applies those cells with `CustomDataFrame.set_cell` (no compute hooks,
+  focus restored), and then writes. It returns `{"merged", "conflicts"}`.
+  The Save route turns that into the status line.
+- Same-cell edits: the reviewer's value is kept and the cell is listed in the
+  warning. Edits to rows or columns removed on disk are listed as not saved.
+  Series stores, which have a repeated index, are merged as a whole.
+- Reads: `refresh_if_stale()` reloads a cached reviewer on page load when
+  files changed and nothing is unsaved. This fixes the stale-form gap noted
+  above.
+- Edits are found by diffing against the snapshot rather than by tracking
+  `set_value` calls, so writes from computes and row records are covered too.
+- Tests: `tests/test_web_save_merge.py`. Docs: README, *Editing data files
+  while the server runs*.

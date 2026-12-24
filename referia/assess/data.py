@@ -962,6 +962,52 @@ class CustomDataFrame(data.CustomDataFrame):
                     return
         return super().set_value(value)
 
+    def writable_store_types(self) -> list:
+        """Flow types that ``save_flows`` writes back to disk."""
+        writable = []
+        for typ in list(self.types["output"]) + list(self.types["cache"]) + list(self.types["parameters"]):
+            if typ in writable or typ in self.types["input"] or typ not in self._d:
+                continue
+            writable.append(typ)
+        return writable
+
+    def store_partition(self, typ: str):
+        """Return the partition (DataFrame or Series) held for flow type *typ*."""
+        return self._d[typ]
+
+    def is_series_store(self, typ: str) -> bool:
+        """True when *typ* holds a multi-row-per-index (series) store."""
+        return typ in self.types["series"]
+
+    def replace_store_partition(self, typ: str, partition) -> None:
+        """Replace a series or parameters partition wholesale.
+
+        Only for partitions that are not joined into the main frame
+        (series stores and parameter Series); replacing a regular output
+        partition here would leave the main frame out of sync.
+        """
+        self._d[typ] = partition
+
+    def set_cell(self, index, column, value) -> None:
+        """Write one cell without running the per-row compute hooks.
+
+        :meth:`set_index` triggers post/pre computes when the focus moves;
+        merging externally edited stores must not, so focus is moved with
+        the base-class method and restored afterwards.
+        """
+        orig_index, orig_column = self.get_index(), self.get_column()
+        data.CustomDataFrame.set_index(self, index)
+        try:
+            self.set_column(column)
+            self.set_value(value)
+        finally:
+            data.CustomDataFrame.set_index(self, orig_index if orig_index in self.index else None)
+            if orig_column is not None:
+                try:
+                    self.set_column(orig_column)
+                except KeyError:
+                    pass
+
     def drop_column(self, column_name):
         if column_name not in self.columns:
             raise KeyError(f"No column \"{column_name}\" in data object.")
