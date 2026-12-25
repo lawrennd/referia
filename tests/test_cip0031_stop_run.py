@@ -32,7 +32,15 @@ from referia.cli import main as cli_main
 from referia.web import run_routes
 from referia.web.app import create_app
 
-from test_cip002d_pipeline_run import _FakeProc, _make_study, _run_id, _web_study, spawned  # noqa: F401
+from test_cip002d_pipeline_run import (  # noqa: F401
+    _FakeProc,
+    _button,
+    _make_study,
+    _run_id,
+    _web_study,
+    spawned,
+)
+from test_populate_batch import compute  # noqa: F401
 
 
 def _batched_study(root, batch=1):
@@ -194,6 +202,65 @@ def test_stop_during_last_button_does_not_finish_stage(tmp_path):
     assert stage["stopped"] is True and not stage.get("checks")
 
 
+def test_stop_between_buttons_skips_the_rest(tmp_path):
+    root = _make_study(tmp_path / "study")
+    path = root / "01_copy.md"
+    meta = yaml.safe_load(path.read_text(encoding="utf-8").split("---\n")[1])
+    meta["review"] += [{"type": "Textarea", "field": "echo"}, _button("_echo", "echo", "{{ x }}-e", "src")]
+    meta["output"]["columns"].append("echo")
+    meta["execute"].append("_echo")
+    path.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n", encoding="utf-8")
+
+    result = execute_run(plan_run(root), on_event=_stop_on_first("button_finished", root))
+    assert result.state == "stopped"
+    assert result.stages[0].executed == ["_copy"]
+    assert "-e" not in (root / "a.csv").read_text()
+
+
+def test_stop_now_reports_a_vanished_pid(tmp_path, monkeypatch):
+    def _kill(pid, sig):
+        if sig:
+            raise ProcessLookupError
+
+    monkeypatch.setattr(runner.os, "kill", _kill)
+    lock = acquire_run_lock(tmp_path, stages=["s1"], run_id="r-1")
+    try:
+        assert stop_run_now(tmp_path) is False
+    finally:
+        lock.release()
+
+
+def test_status_written_while_stop_pending_shows_it(tmp_path):
+    lock = acquire_run_lock(tmp_path, stages=["s1"], run_id="r-1")
+    try:
+        request_run_stop(tmp_path)
+        lock.mark_progress("s1", button_field="_b", rows_ok=1)
+        assert read_run_status(tmp_path)["stop_requested"]["mode"] == "after_batch"
+    finally:
+        lock.release()
+
+
+def test_interrupt_cancels_queued_pooled_calls(compute, mocker, tmp_path):
+    from test_populate_batch import ROWS, SHOUT, _entry, _registry, _reviewer, _Store
+
+    calls = []
+
+    def slow_shout(text):
+        calls.append(text)
+        if text == "row 0":
+            raise KeyboardInterrupt("SIGTERM")
+        return text.upper()
+
+    _registry(mocker, compute, [_entry("slow_shout", slow_shout)])
+    store = _Store(ROWS, columns=("text", "out"))
+    with pytest.raises(KeyboardInterrupt):
+        _reviewer(compute, store, tmp_path).run_populate_batch(
+            list(ROWS), {"compute": SHOUT}, concurrency=2
+        )
+    assert len(calls) < len(ROWS)
+    assert all(vals.get("out") is None for vals in store.values.values())
+
+
 def test_stop_now_records_mode(tmp_path):
     root = _make_study(tmp_path / "study")
 
@@ -229,6 +296,10 @@ def test_cli_stop(tmp_path, capsys, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         cli_main(["stop", "--root", str(tmp_path)])
     assert exc.value.code == 2
+    with pytest.raises(SystemExit) as exc:
+        cli_main(["stop", "--root", str(tmp_path), "--now"])
+    assert exc.value.code == 2
+    assert "no matching run is active" in capsys.readouterr().err
     lock = acquire_run_lock(tmp_path, stages=["s1"], run_id="r-1")
     try:
         with pytest.raises(SystemExit) as exc:
@@ -254,7 +325,14 @@ def test_cli_run_stopped_exits_130(tmp_path, capsys, monkeypatch):
     real = execute_run
 
     def _execute(plan, **kwargs):
-        kwargs["on_event"] = _stop_on_first("batch_finished", plan.root)
+        report = kwargs["on_event"]
+        stop = _stop_on_first("batch_finished", plan.root)
+
+        def _both(event, info):
+            stop(event, info)
+            report(event, info)
+
+        kwargs["on_event"] = _both
         return real(plan, **kwargs)
 
     monkeypatch.setattr("referia.assess.pipeline_run.execute_run", _execute)
@@ -264,6 +342,7 @@ def test_cli_run_stopped_exits_130(tmp_path, capsys, monkeypatch):
     captured = capsys.readouterr()
     assert "Run stopped after batch." in captured.err
     assert "stopped" in captured.out
+    assert "stopped in 01_copy; rows done so far are saved" in captured.out
 
 
 # ---------------------------------------------------------------------------
@@ -328,3 +407,28 @@ def test_stop_route(tmp_path, spawned):
             assert read_stop_request(root, rid)["mode"] == "now"
         finally:
             lock.release(state="stopped")
+
+
+def test_root_mode_stop_route(tmp_path, spawned):
+    study = _make_study(tmp_path / "study")
+    hub = study / "hub"
+    hub.mkdir()
+    (hub / "items.json").write_text(json.dumps([{"id": "r1"}]))
+    (hub / "_referia.yml").write_text(yaml.safe_dump({
+        "referia_config_version": 1,
+        "input": {"type": "json", "filename": "items.json", "index": "id"},
+        "review": [{"type": "RunButton", "args": {"name": "all", "root": ".."}}],
+    }))
+    app = create_app(root=str(study))
+    with TestClient(app) as client:
+        rid = _run_id(client.post("/hub/run-pipeline/all/start").text)
+        lock = acquire_run_lock(study, stages=["01_copy"], run_id=rid)
+        try:
+            html = client.post("/hub/run-pipeline/all/stop", data={"run_id": rid}).text
+            assert "Stopping after this batch" in html
+        finally:
+            lock.release(state="stopped")
+
+
+def test_seconds_since_ignores_a_bad_stamp():
+    assert run_routes._seconds_since("not a time") is None
