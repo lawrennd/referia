@@ -182,6 +182,18 @@ def test_stop_between_stages(tmp_path):
     assert read_run_status(root)["finished_stages"] == ["01_copy"]
 
 
+def test_stop_during_last_button_does_not_finish_stage(tmp_path):
+    root = _make_study(tmp_path / "study")
+    result = execute_run(plan_run(root), on_event=_stop_on_first("button_finished", root), run_id="r-1")
+    assert result.state == "stopped"
+    assert [(s.id, s.n_ok, s.saved) for s in result.stages] == [("01_copy", 2, True)]
+    assert "b-c" in (root / "a.csv").read_text()
+    assert not (root / "b.csv").exists()
+    assert "01_copy" not in (read_run_status(root).get("finished_stages") or [])
+    stage = RunRecord.load(root, "r-1").data["stages"][0]
+    assert stage["stopped"] is True and not stage.get("checks")
+
+
 def test_stop_now_records_mode(tmp_path):
     root = _make_study(tmp_path / "study")
 

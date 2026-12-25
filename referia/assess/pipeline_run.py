@@ -741,6 +741,8 @@ def execute_run(
                 if out.stopped:
                     stopped = True
                     break
+            if not stopped and _stop_requested(plan.root, lock.run_id):
+                stopped = True
             if variant is not None:
                 _check_variant_writes(plan.root, stage.id, stage.path, stage_metas.get(stage.id, {}))
             reviewer.save_flows()
