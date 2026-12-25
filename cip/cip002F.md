@@ -169,7 +169,7 @@ Studies without a variants file are unaffected. Primary store paths do not chang
 - [x] Write protection (runner checks and saving functions refuse links leaving the variant folder)
 - [x] Page discovery exclusion and serving (`_variants` skipped by page scans, hub and `check`; `referia serve --project-root`; a variant's config links may lead to its primary study)
 - [x] Commands (`referia run --variant/--all-variants`, `referia variants list|clean`)
-- [ ] Out-of-date reporting
+- [x] Out-of-date reporting
 
 ## References
 

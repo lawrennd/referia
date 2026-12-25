@@ -40,6 +40,9 @@ from referia.assess.variants import (
     SharedStoreError,
     assert_writable_store,
     read_variant_manifest,
+    record_stage_inputs,
+    stage_input_hashes,
+    variant_freshness,
 )
 from referia.assess.stage_checks import (
     CheckSpecError,
@@ -142,6 +145,8 @@ class StageResult:
     checks: list[dict[str, Any]] = dc_field(default_factory=list)
     saved: bool = False
     error: str | None = None
+    # For a variant stage: whether its results now count as current.
+    current: bool | None = None
 
 
 @dataclass
@@ -378,6 +383,9 @@ def plan_run(
         and (to is None or to in variant["owned_stages"])
     ):
         from_stage = variant["first_changed_stage"]
+        rerun_from = variant_freshness(root_path)["rerun_from"]
+        if rerun_from in found["stages"] and rerun_from in variant["owned_stages"]:
+            from_stage = rerun_from
     scope, run = select_run_stages(
         found["stages"],
         found["edges"],
@@ -621,6 +629,9 @@ def execute_run(
             emit("stage_started", {"stage": stage.id})
             reviewer = None  # release the previous stage's table before opening this one
             gc.collect()
+            inputs_read = (
+                stage_input_hashes(plan.root, stage.id) if variant is not None else None
+            )
             reviewer = open_stage(stage.path)
             record.stage_parameters(stage.id, reviewer)
             stage_records: list = []
@@ -697,6 +708,10 @@ def execute_run(
                 result.state = "failed"
                 result.error = f"{sres.n_fail} row(s) failed in {stage.id}"
                 break
+            if inputs_read is not None:
+                sres.current = not sres.n_fail and record_stage_inputs(
+                    plan.root, stage.id, lock.run_id, inputs_read, refreshed=bool(plan.refresh)
+                )
         else:
             if result.n_fail:
                 result.state = "partial"
