@@ -267,6 +267,31 @@ def test_failing_row_stops_after_saving_stage(fake_run):
     assert read_run_status(fake_run.root)["state"] == "failed"
 
 
+def test_batch_finished_event_carries_counts_and_causes(fake_run):
+    events = []
+    execute_run(_fake_plan(fake_run.root), opener=fake_run.open,
+                on_event=lambda e, info: events.append((e, info)))
+    batches = [info for e, info in events if e == "batch_finished"]
+    assert batches[0] == {
+        "stage": "s1", "field": "_a", "n_ok": 1, "n_fail": 1, "n_total": 2,
+        "errors": [{"error": "RuntimeError: boom", "count": 1, "first": "r2"}],
+    }
+
+
+def test_failure_causes_groups_ranks_and_truncates():
+    failures = {
+        "r1": ValueError("not registered"),
+        "r2": ValueError("not registered"),
+        "r3": KeyError("x"),
+        "r4": RuntimeError("line one\nline two " + "y" * 300),
+    }
+    causes = pr.failure_causes(failures, width=40)
+    assert causes[0] == {"error": "ValueError: not registered", "count": 2, "first": "r1"}
+    assert {c["error"] for c in causes[1:]} == {"KeyError: 'x'", "RuntimeError: line one"}
+    assert pr.failure_causes(failures, limit=1) == causes[:1]
+    assert pr.failure_causes({}) == []
+
+
 def test_allow_partial_continues(fake_run):
     result = execute_run(_fake_plan(fake_run.root), opener=fake_run.open, allow_partial=True)
     assert result.state == "partial" and not result.ok
@@ -409,6 +434,42 @@ def test_cli_run_reports_result(tmp_path, capsys, monkeypatch):
     code, out, _ = _cli(["--format", "json"], capsys)
     data = json.loads(out)
     assert data["run_id"] == "r-9" and data["stages"][0]["failures"] == {"_a": ["r2"]}
+
+
+def test_cli_run_verbose_prints_batch_progress(tmp_path, capsys, monkeypatch):
+    plan = RunPlan(root=tmp_path, stages=[StagePlan(id="s1", path="s1.md", run=True, execute=["_a"])])
+    monkeypatch.setattr(pr, "plan_run", lambda *a, **k: plan)
+    batch = {"stage": "s1", "field": "_a", "n_ok": 40, "n_fail": 10, "n_total": 200,
+             "errors": [{"error": "ValueError: not registered", "count": 10, "first": "r7"}]}
+
+    def _execute(p, **kwargs):
+        for event, info in [
+            ("stage_started", {"stage": "s1"}),
+            ("button_started", {"stage": "s1", "field": "_a"}),
+            ("batch_finished", batch),
+            ("button_finished", {"stage": "s1", "field": "_a", "n_ok": 40, "n_fail": 10}),
+        ]:
+            kwargs["on_event"](event, info)
+        return pr.RunResult(run_id="r-1", state="completed", stages=[])
+
+    monkeypatch.setattr(pr, "execute_run", _execute)
+    code, out, _ = _cli(["--yes"], capsys)
+    assert code == 0 and "50/200" not in out and "not registered" not in out
+
+    code, out, _ = _cli(["--yes", "-v"], capsys)
+    assert code == 0
+    assert "_a: 50/200, 10 failed" in out
+    assert "10 failed: ValueError: not registered (first: r7)" in out
+
+
+def test_format_batch_progress_rate_and_time_left():
+    from referia.cli import _format_batch_progress
+
+    info = {"field": "_a", "n_ok": 100, "n_fail": 0, "n_total": 400}
+    assert _format_batch_progress(info, 60.0) == "_a: 100/400, 0 failed, 100 rows/min, ~3m00s left"
+    assert _format_batch_progress({**info, "n_total": 100}, 60.0) == "_a: 100/100, 0 failed, 100 rows/min"
+    assert _format_batch_progress({**info, "n_total": None}, 0.0) == "_a: 100, 0 failed"
+    assert _format_batch_progress({**info, "n_total": 100_000}, 60.0).endswith("~16h39m left")
 
 
 def test_cli_run_lock_error_exits_2(tmp_path, capsys, monkeypatch):
