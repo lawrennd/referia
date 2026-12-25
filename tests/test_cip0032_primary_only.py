@@ -163,6 +163,13 @@ def test_naming_the_marked_stage_is_refused_with_its_own_message(study, kwargs):
         plan_run(folder, count_rows=False, **kwargs)
 
 
+def test_bad_marker_in_a_variant_folder_is_a_run_error(study):
+    folder = build_variant_folder(study, Z, _stages(study))
+    _set_marker(folder, "sometimes")
+    with pytest.raises(PipelineRunError, match="not recognised"):
+        plan_run(folder, count_rows=False)
+
+
 def test_primary_run_still_runs_the_marked_stage(study):
     plan = plan_run(study, count_rows=False)
     assert "03_gather" in [s.id for s in plan.run_stages]

@@ -82,6 +82,17 @@ def test_page_is_absent_for_a_study_without_variants(study):
         assert 'href="/variants"' not in client.get("/").text
 
 
+def test_page_is_absent_when_the_variants_file_is_unreadable(study):
+    path = study / DEFAULT_VARIANTS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("name: not-a-list\n", encoding="utf-8")
+    with TestClient(create_app(root=str(study))) as client:
+        assert client.get("/variants").status_code == 404
+        listing = client.get("/")
+    assert listing.status_code == 200
+    assert 'href="/variants"' not in listing.text
+
+
 def test_page_escapes_variant_names(study):
     _declare(study, [{"name": "<b>x</b>", "set": {"02_more": {"suffix": "x"}}}])
     with TestClient(create_app(root=str(study))) as client:
