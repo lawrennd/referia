@@ -2,10 +2,10 @@
 id: "2026-12-24_cip002f-save-refuses-links"
 title: "Save refuses to write through a link that leaves the variant folder"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -29,10 +29,10 @@ The web route returns a clear error message rather than a stack trace.
 
 ## Acceptance Criteria
 
-- [ ] Saving an upstream page while serving a variant folder is refused and nothing is written.
-- [ ] Saving an owned stage in the variant succeeds.
-- [ ] Saving in the primary study is unaffected.
-- [ ] The web response explains that the store is shared with the primary run.
+- [x] Saving an upstream page while serving a variant folder is refused and nothing is written.
+- [x] Saving an owned stage in the variant succeeds.
+- [x] Saving in the primary study is unaffected.
+- [x] The web response explains that the store is shared with the primary run.
 
 ## Related
 
@@ -43,3 +43,11 @@ The web route returns a clear error message rather than a stack trace.
 ### 2026-12-24
 
 Task created with Ready status when CIP-002F was accepted.
+
+### 2026-12-25
+
+Completed. `assert_writable_store` and `find_variant_root` live in `referia/assess/variants.py`.
+`WebReviewer.save_flows` and `save_cache_flows` call the guard for every writable store; the runner
+pre-check and `write_stage_records` reuse it. The web `/save` route returns a "Save refused ... shared
+with the primary run" message (file name only; detail goes to the log). Tests in
+`tests/test_cip002f_save_refuses_links.py`; full suite passes.

@@ -311,6 +311,15 @@ def write_stage_records(
     import pandas as pd
 
     path = stage_records_path(study_root, stage_id)
+    from referia.assess.variants import SharedStoreError, assert_writable_store, find_variant_root
+
+    variant_root = find_variant_root(study_root)
+    if variant_root is not None:
+        try:
+            assert_writable_store(path, variant_root)
+        except SharedStoreError as exc:
+            log.warning("Not writing row records: %s", exc)
+            return None
     rows = [{**asdict(r), "run_id": str(run_id)} for r in records]
     new = pd.DataFrame(rows, columns=list(RowRecord.__dataclass_fields__))
     new = new.drop_duplicates(subset=list(RECORD_KEY), keep="last")

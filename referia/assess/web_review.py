@@ -1537,6 +1537,7 @@ class WebReviewer:
         """
         import os
 
+        self._assert_stores_writable()
         report: dict = {"merged": False, "conflicts": []}
         if self._changed_store_files():
             report = self._merge_external_changes()
@@ -1553,6 +1554,7 @@ class WebReviewer:
         """Persist only cache partitions to their configured checkpoint stores."""
         import os
 
+        self._assert_stores_writable()
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
@@ -1566,6 +1568,27 @@ class WebReviewer:
         self._mark_persisted(cache_types)
 
     # -- External-edit detection (save merges, stale reload) ------------
+
+    def _assert_stores_writable(self) -> None:
+        """In a variant folder, refuse to save through a store shared with the primary run.
+
+        A variant links the stores of the stages it shares with the primary
+        study, so saving an upstream page there would overwrite the primary
+        run. Raises :class:`~referia.assess.variants.SharedStoreError` before
+        anything is written. A primary study is unaffected.
+        """
+        from pathlib import Path
+        from referia.assess.store_merge import store_paths
+        from referia.assess.variants import assert_writable_store, find_variant_root
+
+        root = find_variant_root(self._directory)
+        data = getattr(self, "_data", None)
+        if root is None or not hasattr(data, "writable_store_types"):
+            return
+        stores = store_paths(self._interface, data.writable_store_types(), Path(self._directory))
+        for paths in stores.values():
+            for path in paths:
+                assert_writable_store(path, root)
 
     def _store_files(self) -> dict:
         """Store files for every input and writable flow type, keyed by type."""
