@@ -13,6 +13,7 @@ Usage::
 import argparse
 import signal
 import sys
+import time
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -257,6 +258,15 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["text", "json"],
         default="text",
         help="Output format for --dry-run and the run summary.",
+    )
+    run.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help=(
+            "Print a progress line after each populate batch (rows done, "
+            "failures, rate, time left) and the cause of any failed rows."
+        ),
     )
     run.add_argument(
         "--entry-point",
@@ -753,6 +763,31 @@ def _run_result_json(result) -> dict:
     }
 
 
+def _format_duration(seconds: float) -> str:
+    seconds = int(round(seconds))
+    if seconds < 60:
+        return f"{seconds}s"
+    minutes, seconds = divmod(seconds, 60)
+    if minutes < 60:
+        return f"{minutes}m{seconds:02d}s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h{minutes:02d}m"
+
+
+def _format_batch_progress(info, elapsed: float) -> str:
+    """One progress line for a ``batch_finished`` event."""
+    done = info["n_ok"] + info["n_fail"]
+    total = info.get("n_total")
+    head = f"{info['field']}: {done}" + (f"/{total}" if total else "")
+    parts = [head, f"{info['n_fail']} failed"]
+    if done and elapsed > 0:
+        rate = done / elapsed
+        parts.append(f"{rate * 60:.0f} rows/min")
+        if total and total > done:
+            parts.append(f"~{_format_duration((total - done) / rate)} left")
+    return ", ".join(parts)
+
+
 def _print_run_result(result) -> None:
     for s in result.stages:
         for field, rows in s.failures.items():
@@ -902,20 +937,32 @@ def _run(args):
             print("Cancelled.")
             sys.exit(1)
 
+    button_started_at: dict[str, float] = {}
+
     def _report(event, info):
         if args.format != "text":
             return
         if event == "stage_started":
-            print(f"> {info['stage']}")
+            print(f"> {info['stage']}", flush=True)
+        elif event == "button_started":
+            button_started_at[info["field"]] = time.monotonic()
+        elif event == "batch_finished" and getattr(args, "verbose", False):
+            started = button_started_at.get(info["field"], time.monotonic())
+            print(f"      {_format_batch_progress(info, time.monotonic() - started)}", flush=True)
+            for cause in info.get("errors") or []:
+                print(
+                    f"        {cause['count']} failed: {cause['error']} (first: {cause['first']})",
+                    flush=True,
+                )
         elif event == "button_finished":
-            print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed")
+            print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed", flush=True)
         elif event == "stage_saved":
-            print(f"  saved {info['stage']}")
+            print(f"  saved {info['stage']}", flush=True)
         elif event == "snapshot_taken" and info["snapshot"]:
-            print(f"Snapshot {info['snapshot']}")
+            print(f"Snapshot {info['snapshot']}", flush=True)
         elif event == "checks_finished":
             for line in _format_check_lines(info["checks"]):
-                print(f"    {line}")
+                print(f"    {line}", flush=True)
 
     def _stop_on_sigterm(_signum, _frame):
         raise KeyboardInterrupt("SIGTERM")

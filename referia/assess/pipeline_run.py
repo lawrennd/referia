@@ -513,6 +513,24 @@ def _check_linked_unchanged(before: Mapping[str, tuple[int, int]], stage_id: str
         )
 
 
+def failure_causes(
+    failures: Mapping[Any, BaseException], *, limit: int = 3, width: int = 200
+) -> list[dict[str, Any]]:
+    """Group row failures by exception type and message, most common first.
+
+    Messages are truncated to *width* characters because provider errors can
+    echo request text.
+    """
+    counts: dict[str, int] = {}
+    first: dict[str, str] = {}
+    for idx, exc in failures.items():
+        text = f"{type(exc).__name__}: {exc}".splitlines()[0][:width]
+        counts[text] = counts.get(text, 0) + 1
+        first.setdefault(text, str(idx))
+    ranked = sorted(counts, key=lambda t: -counts[t])[:limit]
+    return [{"error": t, "count": counts[t], "first": first[t]} for t in ranked]
+
+
 def _run_stage_checks(
     stage: StagePlan,
     sres: StageResult,
@@ -654,6 +672,17 @@ def execute_run(
                     )
                     record.button_counts(
                         _stage, _field, ok=done["ok"], failed=done["fail"]
+                    )
+                    emit(
+                        "batch_finished",
+                        {
+                            "stage": _stage,
+                            "field": _field,
+                            "n_ok": done["ok"],
+                            "n_fail": done["fail"],
+                            "n_total": _planned.n_to_run if _planned is not None else None,
+                            "errors": failure_causes(step.failures),
+                        },
                     )
 
                 out = run_populate_all_rows(
