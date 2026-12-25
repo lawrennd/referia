@@ -81,7 +81,11 @@ def iter_configs(search_base: Path):
     seen: set[Path] = set()
     found: list[Path] = []
     for name in REFERIA_CONFIG_FILENAMES:
-        found.extend(search_base.rglob(name))
+        for path in search_base.rglob(name):
+            below = path.relative_to(search_base).parts[:-1]
+            if "_variants" in below:  # CIP-002F: linked copies of the study's configs
+                continue
+            found.append(path)
 
     def sort_key(path: Path):
         prefer = 0 if path.name == "_referia.md" else 1

@@ -44,6 +44,7 @@ def create_app(
     urls: str | None = None,
     compute_profile: str | None = None,
     candidate_paths: list[str] | None = None,
+    project_root: str | None = None,
 ) -> FastAPI:
     """Create and configure a FastAPI application for the given review directory.
 
@@ -73,6 +74,10 @@ def create_app(
             and ``directory`` are ignored.
         urls: ``path`` or ``permalink``.  ``None`` reads ``referia.urls`` from
             the serve-root ``_config.yml`` (default ``path``).
+        project_root: Folder that holds the study's candidate code, when it is
+            not the served folder (CIP-002F: serving ``_variants/<name>``).  It
+            becomes the confinement root for candidate paths and is added to
+            the roots a page may read.  Default: the served folder.
 
     Returns:
         Configured FastAPI application instance.
@@ -104,6 +109,15 @@ def create_app(
     app.state.candidate_paths = (
         [str(p) for p in candidate_paths] if candidate_paths else None
     )
+    if project_root is not None:
+        resolved_project = Path(project_root).expanduser().resolve()
+        if not resolved_project.is_dir():
+            raise NotADirectoryError(
+                f"project root {project_root!r} is not a directory"
+            )
+        app.state.project_root = str(resolved_project)
+    else:
+        app.state.project_root = None
 
     @app.middleware("http")
     async def _capture_inherit_view_query(request, call_next):
@@ -129,7 +143,8 @@ def create_app(
             from vongole.candidates import load_candidate_paths
 
             load_candidate_paths(
-                app.state.candidate_paths, project_root=resolved_root
+                app.state.candidate_paths,
+                project_root=app.state.project_root or resolved_root,
             )
         from referia.config.permalinks import (
             PermalinkCollisionError,
@@ -193,7 +208,8 @@ def create_app(
             from vongole.candidates import load_candidate_paths
 
             load_candidate_paths(
-                app.state.candidate_paths, project_root=resolved_dir
+                app.state.candidate_paths,
+                project_root=app.state.project_root or resolved_dir,
             )
         from referia.config.files import REFERIA_CONFIG_FILENAMES, config_filename
 
@@ -217,7 +233,12 @@ def create_app(
                     resolved_dir,
                     compute_profile=app.state.compute_profile,
                     candidate_paths=app.state.candidate_paths,
-                    project_root=resolved_dir,
+                    project_root=app.state.project_root or resolved_dir,
+                    allowed_roots=(
+                        [resolved_dir, app.state.project_root]
+                        if app.state.project_root
+                        else None
+                    ),
                 )
                 n = len(app.state.reviewer.index_list())
                 log.info(

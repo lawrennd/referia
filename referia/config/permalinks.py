@@ -38,6 +38,9 @@ _SKIP_DIR_NAMES = {
     "_site",
     "_sass",
     "_data",
+    # CIP-002F: variant folders hold links to the study's own pages, so scanning
+    # them would report every permalink twice.  Serve a variant as its own root.
+    "_variants",
 }
 
 _MD_SUFFIXES = {".md", ".markdown", ".mmd"}

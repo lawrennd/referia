@@ -2,10 +2,10 @@
 id: "2026-12-24_cip002f-serve-variants"
 title: "Skip _variants in page discovery; serve a variant with the study's code"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-24"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -30,10 +30,10 @@ related_cips:
 
 ## Acceptance Criteria
 
-- [ ] With `_variants/k60` present, serving the study root lists each page once and raises no duplicate-permalink error.
-- [ ] `referia check` on the study root ignores `_variants`.
-- [ ] `referia serve --root _variants/k60 --project-root .` loads the study's candidate code.
-- [ ] Without `--project-root`, a linked `_compute` is still rejected.
+- [x] With `_variants/k60` present, serving the study root lists each page once and raises no duplicate-permalink error.
+- [x] `referia check` on the study root ignores `_variants`.
+- [x] `referia serve --root _variants/k60 --project-root .` loads the study's candidate code.
+- [x] Without `--project-root`, a linked `_compute` is still rejected.
 
 ## Related
 
@@ -44,3 +44,14 @@ related_cips:
 ### 2026-12-24
 
 Task created with Ready status when CIP-002F was accepted.
+
+### 2026-12-25
+
+Completed. `_variants` is skipped by `iter_markdown_under` (permalink pages) and
+by `iter_configs` (hub, directory listings, `check`, `migrate`). `referia serve`
+and `create_app` take `--project-root` / `project_root`; it is added as the last
+allowed root and used as the confinement root for candidate paths, which are
+still checked against it. In path mode a variant folder's config links may lead
+into its primary study (named in `variant.yml`), and nowhere else; the reviewer
+keeps the variant folder as its directory, so saves stay in the variant.
+Tests: `tests/test_cip002f_serve_variants.py`.
