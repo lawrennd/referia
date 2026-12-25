@@ -335,7 +335,7 @@ def _build_parser() -> argparse.ArgumentParser:
     var_sub = variants.add_subparsers(dest="variants_command", metavar="ACTION")
     var_sub.add_parser(
         "list",
-        help="Show each variant's first changed stage, mode, last run and state",
+        help="Show each variant's first changed stage, mode, last run, state and whether it is current",
     )
     var_clean = var_sub.add_parser(
         "clean",
@@ -778,7 +778,7 @@ def _run(args):
     from referia.assess.runner import RunAlreadyActiveError
     from referia.assess.snapshots import SnapshotError
     from referia.assess.stage_checks import parse_accept
-    from referia.assess.variants import VariantError, prepare_variants
+    from referia.assess.variants import VariantError, prepare_variants, variant_freshness
 
     if args.candidate_paths and args.compute_profile != "development":
         print("error: --candidate-path requires --compute-profile development.", file=sys.stderr)
@@ -806,8 +806,10 @@ def _run(args):
             print(f"error: {exc}", file=sys.stderr)
             sys.exit(2)
         names = [r.name for r in roots]
+        freshness = {name: variant_freshness(r) for r, name in zip(roots, names)}
     else:
         roots, names = [args.root], [None]
+        freshness = {}
 
     plans = []
     for root, name in zip(roots, names):
@@ -841,22 +843,38 @@ def _run(args):
     ]
     missing = any(p.missing_ancestors for p in plans)
 
+    def _freshness_text(name):
+        fresh = freshness.get(name)
+        if not fresh or fresh["status"] != "out_of_date":
+            return ""
+        line = f"Out of date: {', '.join(fresh['changed'])}"
+        if not args.refresh:
+            line += "\n  pass --refresh to recompute rows already filled"
+        return line + "\n"
+
     def _plan_text(plan, name):
-        text = _format_run_plan(plan)
+        text = _freshness_text(name) + _format_run_plan(plan)
         return f"Variant {name}\n{text}" if multi else text
+
+    def _freshness_json(name):
+        fresh = freshness.get(name)
+        if fresh is None:
+            return {}
+        return {"status": fresh["status"], "changed": fresh["changed"]}
 
     if args.dry_run:
         if args.format == "json":
             if multi:
                 out = {
                     "variants": [
-                        {"name": name, **_run_plan_json(p)} for p, name in zip(plans, names)
+                        {"name": name, **_freshness_json(name), **_run_plan_json(p)}
+                        for p, name in zip(plans, names)
                     ],
                     "n_external_rows": n_external,
                     "uncounted_external_stages": uncounted,
                 }
             else:
-                out = _run_plan_json(plans[0])
+                out = {**_freshness_json(names[0]), **_run_plan_json(plans[0])}
             print(json.dumps(out, indent=2))
         else:
             print("\n".join(_plan_text(p, n) for p, n in zip(plans, names)))
@@ -931,8 +949,15 @@ def _run(args):
                 results.append((name, None))
                 continue
             results.append((name, result))
+            if name is not None:
+                freshness[name] = variant_freshness(plan.root)
             if args.format == "text":
                 _print_run_result(result)
+                if name is not None:
+                    fresh = freshness[name]
+                    status = fresh["status"].replace("_", " ")
+                    print(f"Variant {name} is {status}"
+                          + (f": {', '.join(fresh['changed'])}" if fresh["changed"] else ""))
             if multi and not result.ok and not args.allow_partial:
                 if args.format == "text":
                     print(f"Stopped after variant {name}; pass --allow-partial to run the rest.")
@@ -947,11 +972,12 @@ def _run(args):
     if args.format == "json":
         if multi:
             out = {"variants": [
-                {"name": name, **(_run_result_json(r) if r is not None else {"state": "error"})}
+                {"name": name, **(_run_result_json(r) if r is not None else {"state": "error"}),
+                 **_freshness_json(name)}
                 for name, r in results
             ]}
         else:
-            out = _run_result_json(results[0][1])
+            out = {**_run_result_json(results[0][1]), **_freshness_json(names[0])}
         print(json.dumps(out, indent=2, default=str))
     ok = len(results) == len(plans) and all(r is not None and r.ok for _, r in results)
     sys.exit(0 if ok else 1)
@@ -986,8 +1012,11 @@ def _variants(args):
             note = "" if e["declared"] else "  [no longer declared]"
             print(
                 f"{e['name']}  from {e['first_changed_stage'] or '-'}  "
-                f"mode {e['mode'] or '-'}  last run {when}  {e['state']}{note}"
+                f"mode {e['mode'] or '-'}  last run {when}  {e['state']}  "
+                f"{e['status'].replace('_', ' ')}{note}"
             )
+            if e["changed"]:
+                print(f"    changed: {', '.join(e['changed'])}")
         return
 
     if args.variants_command == "clean":
