@@ -466,7 +466,7 @@ def _one_stage_plan(root: Path) -> RunPlan:
 def _fake_populate(*_a, **_k):
     return SimpleNamespace(
         missing_compute_spec=False, n_total=1, n_ok=1, n_fail=0, n_skipped=0,
-        failures=[], records=[_record("r1")],
+        failures=[], records=[_record("r1")], stopped=False,
     )
 
 

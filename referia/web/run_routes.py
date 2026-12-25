@@ -19,6 +19,10 @@ cannot be shadowed by the catch-all ``GET /{config_path:path}`` page route.
 ``POST /run-pipeline/{name}/status``
     Report the run from ``.referia-run/status.json``; stop polling once the
     run reaches a terminal state.
+
+``POST /run-pipeline/{name}/stop``
+    Ask the run to stop after its current batch (``mode=after_batch``) or at
+    once (``mode=now``, SIGTERM) (CIP-0031).
 """
 
 from __future__ import annotations
@@ -37,7 +41,14 @@ from starlette.concurrency import run_in_threadpool
 
 from referia.assess.pipeline_run import PipelineRunError, RunPlan, plan_run
 from referia.assess.run_record import RunRecord
-from referia.assess.runner import read_active_run_lock, read_run_status
+from referia.assess.runner import (
+    STOP_MODES,
+    RunNotActiveError,
+    read_active_run_lock,
+    read_run_status,
+    request_run_stop,
+    stop_run_now,
+)
 from referia.web.check_panel import is_failed, render_check_items
 from referia.web.path_safety import is_path_under_any_root
 from referia.web.render import _url_path_segment, run_button_name
@@ -53,8 +64,9 @@ from referia.web.routes import (
 router = APIRouter()
 root_router = APIRouter()
 
-_TERMINAL_STATES = frozenset({"completed", "failed", "partial"})
+_TERMINAL_STATES = frozenset({"completed", "failed", "partial", "stopped"})
 _LOG_TAIL_LINES = 20
+_STOP_SLOW_SECONDS = 30
 
 
 def _run_button_spec(reviewer: Any, name: str) -> dict:
@@ -280,6 +292,52 @@ def _failed_checks_html(root: Path, run_id: str) -> str:
     return f'<p>Checks that did not pass:</p><ul class="run-checks">{items}</ul>'
 
 
+def _stop_button(name: str, run_id: str, mode: str) -> str:
+    stop_route = _esc(_route(name, "stop"))
+    label = "Stop now" if mode == "now" else "Stop after batch"
+    confirm = (
+        ' hx-confirm="Stop now? The rows in the current batch are lost; '
+        'earlier batches are kept."'
+        if mode == "now" else ""
+    )
+    return (
+        f'<button type="button" class="widget-button run-stop run-stop-{_esc(mode)}" '
+        f'hx-post="{stop_route}" hx-target="closest .run-status" hx-swap="outerHTML" '
+        f'hx-vals=\'{{"run_id": "{_esc(run_id)}", "mode": "{_esc(mode)}"}}\''
+        f'{confirm} hx-disabled-elt="this">{label}</button>'
+    )
+
+
+def _seconds_since(stamp: Any) -> float | None:
+    try:
+        then = datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return (datetime.now(timezone.utc) - then).total_seconds()
+
+
+def _stop_controls_html(name: str, run_id: str, status: dict) -> str:
+    stop = status.get("stop_requested") or {}
+    mode = stop.get("mode")
+    if mode == "now":
+        note = "<p>Stopping…</p>"
+        waited = _seconds_since(stop.get("requested_at"))
+        if waited is not None and waited > _STOP_SLOW_SECONDS:
+            note += (
+                '<p class="run-warning">The run has not exited after '
+                f"{int(waited)}s; check process {_esc(status.get('pid'))}.</p>"
+            )
+        return note
+    if mode == "after_batch":
+        return "<p>Stopping after this batch…</p>" + _stop_button(name, run_id, "now")
+    return (
+        '<p class="run-stop-controls">'
+        + _stop_button(name, run_id, "after_batch") + " "
+        + _stop_button(name, run_id, "now")
+        + "</p>"
+    )
+
+
 def _status_html(request: Request, root: Path, name: str, run_id: str | None) -> str:
     if run_id is None:
         return (
@@ -335,6 +393,7 @@ def _status_html(request: Request, root: Path, name: str, run_id: str | None) ->
         lines.append(_failed_checks_html(root, run_id))
         lines.append('<a class="widget-button" href="">Reload page</a>')
         return f'<div class="run-status run-{_esc(state)}">{"".join(lines)}</div>'
+    lines.append(_stop_controls_html(name, run_id, status))
     return f'<div class="run-status" {_poll_attrs(name, run_id)}>{"".join(lines)}</div>'
 
 
@@ -396,6 +455,28 @@ async def _status_response(request: Request, reviewer: Any, name: str) -> HTMLRe
     return HTMLResponse(_status_html(request, root, run_button_name(spec), run_id))
 
 
+async def _stop_response(request: Request, reviewer: Any, name: str) -> HTMLResponse:
+    spec = _run_button_spec(reviewer, name)
+    root = _study_root(request, reviewer, spec)
+    form = await request.form()
+    run_id = _known_run_id(request, root, str(form.get("run_id") or ""))
+    if run_id is None:
+        raise HTTPException(status_code=400, detail="Unknown run_id")
+    mode = str(form.get("mode") or "after_batch")
+    if mode not in STOP_MODES:
+        raise HTTPException(status_code=400, detail="Unknown stop mode")
+    if mode == "now":
+        stop_run_now(
+            root, run_id=run_id, process=_processes(request).get(run_id), source="run_button"
+        )
+    else:
+        try:
+            request_run_stop(root, run_id=run_id, source="run_button")
+        except RunNotActiveError:
+            pass
+    return HTMLResponse(_status_html(request, root, run_button_name(spec), run_id))
+
+
 @router.post("/run-pipeline/{name}/plan", response_class=HTMLResponse)
 async def run_pipeline_plan(request: Request, name: str):
     return await _plan_response(request, _reviewer(request), name)
@@ -411,6 +492,11 @@ async def run_pipeline_status(request: Request, name: str):
     return await _status_response(request, _reviewer(request), name)
 
 
+@router.post("/run-pipeline/{name}/stop", response_class=HTMLResponse)
+async def run_pipeline_stop(request: Request, name: str):
+    return await _stop_response(request, _reviewer(request), name)
+
+
 @root_router.post("/{config_path:path}/run-pipeline/{name}/plan", response_class=HTMLResponse)
 async def root_run_pipeline_plan(request: Request, config_path: str, name: str):
     return await _plan_response(request, _root_reviewer(request, config_path), name)
@@ -424,3 +510,8 @@ async def root_run_pipeline_start(request: Request, config_path: str, name: str)
 @root_router.post("/{config_path:path}/run-pipeline/{name}/status", response_class=HTMLResponse)
 async def root_run_pipeline_status(request: Request, config_path: str, name: str):
     return await _status_response(request, _root_reviewer(request, config_path), name)
+
+
+@root_router.post("/{config_path:path}/run-pipeline/{name}/stop", response_class=HTMLResponse)
+async def root_run_pipeline_stop(request: Request, config_path: str, name: str):
+    return await _stop_response(request, _root_reviewer(request, config_path), name)

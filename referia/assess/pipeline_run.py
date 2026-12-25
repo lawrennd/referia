@@ -31,6 +31,7 @@ from referia.assess.runner import (
     PopulatePlanSummary,
     acquire_run_lock,
     plan_populate_button,
+    read_stop_request,
     run_populate_all_rows,
 )
 from referia.assess.row_records import stage_records_path, write_stage_records
@@ -563,6 +564,25 @@ def _run_stage_checks(
     return stop
 
 
+STOPPED_AFTER_BATCH = "stopped after batch"
+
+
+def _stop_requested(root: Path, run_id: str) -> bool:
+    return read_stop_request(root, run_id) is not None
+
+
+def _stop_block(stop: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: stop.get(k) for k in ("mode", "requested_at", "source")}
+
+
+def _mark_stopped(result: RunResult, record: RunRecord, root: Path, run_id: str) -> None:
+    result.state = "stopped"
+    result.error = STOPPED_AFTER_BATCH
+    stop = read_stop_request(root, run_id)
+    if stop is not None:
+        record.data["stop"] = _stop_block(stop)
+
+
 def execute_run(
     plan: RunPlan,
     *,
@@ -640,6 +660,9 @@ def execute_run(
             record.data["snapshot"] = result.snapshot
             emit("snapshot_taken", {"snapshot": result.snapshot})
         for stage in run_stages:
+            if _stop_requested(plan.root, lock.run_id):
+                _mark_stopped(result, record, plan.root, lock.run_id)
+                break
             sres = StageResult(id=stage.id)
             result.stages.append(sres)
             lock.mark_stage_started(stage.id)
@@ -653,7 +676,11 @@ def execute_run(
             reviewer = open_stage(stage.path)
             record.stage_parameters(stage.id, reviewer)
             stage_records: list = []
+            stopped = False
             for spec in reviewer.resolve_execute_specs():
+                if _stop_requested(plan.root, lock.run_id):
+                    stopped = True
+                    break
                 field = str(spec["field"])
                 lock.mark_stage_started(stage.id, button_field=field)
                 emit("button_started", {"stage": stage.id, "field": field})
@@ -686,7 +713,8 @@ def execute_run(
                     )
 
                 out = run_populate_all_rows(
-                    reviewer, field, spec, force_refresh=plan.refresh, on_batch=_progress
+                    reviewer, field, spec, force_refresh=plan.refresh, on_batch=_progress,
+                    should_stop=lambda: _stop_requested(plan.root, lock.run_id),
                 )
                 if out.missing_compute_spec:
                     raise PipelineRunError(
@@ -710,11 +738,21 @@ def execute_run(
                     "button_finished",
                     {"stage": stage.id, "field": field, "n_ok": out.n_ok, "n_fail": out.n_fail},
                 )
+                if out.stopped:
+                    stopped = True
+                    break
             if variant is not None:
                 _check_variant_writes(plan.root, stage.id, stage.path, stage_metas.get(stage.id, {}))
             reviewer.save_flows()
             sres.saved = True
             write_stage_records(plan.root, stage.id, stage_records, lock.run_id)
+            if stopped:
+                # The stage keeps its rows but is not finished: no checks, not current.
+                record.stage_saved(stage.id, write=False)
+                record._stage(stage.id)["stopped"] = True
+                _mark_stopped(result, record, plan.root, lock.run_id)
+                emit("stage_stopped", {"stage": stage.id, "n_ok": sres.n_ok, "n_fail": sres.n_fail})
+                break
             if variant is not None:
                 _check_linked_unchanged(linked_before, stage.id)
             lock.mark_stage_saved(stage.id, rows_ok=sres.n_ok, rows_failed=sres.n_fail)
@@ -755,6 +793,9 @@ def execute_run(
     except BaseException as exc:
         result.state = "stopped"
         result.error = type(exc).__name__
+        stop = read_stop_request(plan.root, lock.run_id)
+        if stop is not None:
+            record.data["stop"] = _stop_block(stop)
         lock.release(state="stopped", error=result.error)
         record.finish("stopped", result.error)
         raise
