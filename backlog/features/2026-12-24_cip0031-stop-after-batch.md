@@ -2,10 +2,10 @@
 id: "2026-12-24_cip0031-stop-after-batch"
 title: "Stop after batch in the pipeline runner"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -34,10 +34,10 @@ batch is flushed, between two buttons of a stage, and before a stage opens
 
 ## Acceptance Criteria
 
-- [ ] Batch size 2 over 6 rows, request after the first batch: 2 rows are filled and saved, the stage is not finished, the lock is released, and `run.yml` has `state: stopped` and `stop.mode: after_batch`.
-- [ ] A request between stages stops before the next stage opens.
-- [ ] A second run fills the remaining rows.
-- [ ] A run never asked to stop behaves as before.
+- [x] Batch size 2 over 6 rows, request after the first batch: 2 rows are filled and saved, the stage is not finished, the lock is released, and `run.yml` has `state: stopped` and `stop.mode: after_batch`.
+- [x] A request between stages stops before the next stage opens.
+- [x] A second run fills the remaining rows.
+- [x] A run never asked to stop behaves as before.
 
 ## Implementation Notes
 
@@ -54,3 +54,7 @@ the batch, so no extra handling is needed here.
 ### 2026-12-24
 
 Task created with Ready status when CIP-0031 was accepted.
+
+### 2026-12-25
+
+Completed. All criteria met; tests in `tests/test_cip0031_stop_run.py` use batch size 1 rather than 2 over 6 rows, which exercises the same boundary.

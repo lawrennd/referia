@@ -2,10 +2,10 @@
 id: "2026-12-24_cip0031-referia-stop-cli"
 title: "referia stop [--now] command"
 category: "features"
-status: "Ready"
+status: "In Progress"
 priority: "Medium"
 created: "2026-12-24"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -26,9 +26,9 @@ exits 2 when there is no matching run. It does not wait for the run to end.
 
 ## Acceptance Criteria
 
-- [ ] `referia stop` against a live run writes an `after_batch` request and exits 0.
-- [ ] `referia stop --now` against a live run signals it and exits 0.
-- [ ] Both exit 2 when no run is active or `--run-id` does not match.
+- [x] `referia stop` against a live run writes an `after_batch` request and exits 0.
+- [x] `referia stop --now` against a live run signals it and exits 0.
+- [x] Both exit 2 when no run is active or `--run-id` does not match.
 - [ ] The `referia run` docs describe both stops and `referia stop`.
 
 ## Implementation Notes
@@ -45,3 +45,7 @@ this task; keep the command returning straight away unless that is decided.
 ### 2026-12-24
 
 Task created with Ready status when CIP-0031 was accepted.
+
+### 2026-12-25
+
+In Progress. `referia stop` and `--now` done and tested, exit codes 0 and 2. Outstanding: `referia run` docs (no page exists yet; deferred to CIP compression).
