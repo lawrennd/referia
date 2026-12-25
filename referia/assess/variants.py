@@ -52,6 +52,7 @@ __all__ = [
     "load_study_stages",
     "load_variants",
     "owned_stages",
+    "read_variant_manifest",
     "stage_parameter_values",
 ]
 
@@ -412,3 +413,17 @@ def build_variant_folder(
         encoding="utf-8",
     )
     return folder
+
+
+def read_variant_manifest(root: str | Path) -> dict[str, Any] | None:
+    """The ``variant.yml`` of the variant folder at *root*, or ``None`` for a primary study."""
+    path = Path(root).expanduser() / VARIANT_FILENAME
+    if not path.is_file():
+        return None
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, Mapping):
+        raise VariantError(f"{path} is not a mapping")
+    missing = [k for k in ("name", "primary_root", "owned_stages") if not data.get(k)]
+    if missing:
+        raise VariantError(f"{path} has no {', '.join(missing)}")
+    return dict(data)

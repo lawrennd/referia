@@ -33,9 +33,10 @@ from referia.assess.runner import (
     plan_populate_button,
     run_populate_all_rows,
 )
-from referia.assess.row_records import write_stage_records
+from referia.assess.row_records import stage_records_path, write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
 from referia.assess.snapshots import snapshot_before_run
+from referia.assess.variants import read_variant_manifest
 from referia.assess.stage_checks import (
     CheckSpecError,
     StageCheck,
@@ -93,6 +94,8 @@ class RunPlan:
     stages: list[StagePlan]
     refresh: bool = False
     counted: bool = False
+    # The ``variant.yml`` manifest when *root* is a ``_variants/<name>/`` folder (CIP-002F).
+    variant: dict[str, Any] | None = None
 
     @property
     def run_stages(self) -> list[StagePlan]:
@@ -248,18 +251,30 @@ def open_stage_reviewer(
     compute_profile: str | None = None,
     candidate_paths: Sequence[str] | None = None,
 ):
-    """Open one stage from disk the way the root server does."""
+    """Open one stage from disk the way the root server does.
+
+    In a variant folder the stage configs and shared stores are links into
+    the primary study, so the primary root is also allowed for reading and
+    holds the candidate code. Stores still resolve against the variant
+    folder, where the stage is opened.
+    """
     from referia.assess.web_review import WebReviewer
 
     path = Path(stage_path)
     root_str = str(Path(root).expanduser().resolve())
+    allowed = [root_str]
+    project_root = root_str
+    variant = read_variant_manifest(root_str)
+    if variant is not None:
+        project_root = str(Path(variant["primary_root"]).expanduser().resolve())
+        allowed.append(project_root)
     return WebReviewer(
         path.name,
         str(path.parent),
-        allowed_roots=[root_str],
+        allowed_roots=allowed,
         compute_profile=compute_profile,
         candidate_paths=list(candidate_paths) if candidate_paths else None,
-        project_root=root_str,
+        project_root=project_root,
     )
 
 
@@ -350,6 +365,15 @@ def plan_run(
         stages=list(metas.values()),
     )
     executes = {sid: _execute_list(m["meta"]) for sid, m in metas.items()}
+    variant = read_variant_manifest(root_path)
+    if (
+        variant is not None
+        and from_stage is None
+        and only is None
+        and variant.get("first_changed_stage") in found["stages"]
+        and (to is None or to in variant["owned_stages"])
+    ):
+        from_stage = variant["first_changed_stage"]
     scope, run = select_run_stages(
         found["stages"],
         found["edges"],
@@ -358,6 +382,8 @@ def plan_run(
         from_stage=from_stage,
         only=only,
     )
+    if variant is not None:
+        _refuse_unowned(variant, [s for s in scope if s in run])
     open_stage = opener or _default_opener(root_path, compute_profile, candidate_paths)
 
     stages: list[StagePlan] = []
@@ -405,7 +431,83 @@ def plan_run(
     # Planning opens whole stage tables; free them before execution opens them again.
     reviewer = registry_reviewer = None
     gc.collect()
-    return RunPlan(root=root_path, stages=stages, refresh=refresh, counted=count_rows)
+    return RunPlan(
+        root=root_path, stages=stages, refresh=refresh, counted=count_rows, variant=variant
+    )
+
+
+def _refuse_unowned(variant: Mapping[str, Any], run_ids: Sequence[str]) -> None:
+    """Refuse a variant run that would rerun a stage whose stores it shares."""
+    owned = set(variant["owned_stages"])
+    shared = [sid for sid in run_ids if sid not in owned]
+    if shared:
+        raise PipelineRunError(
+            f"variant {variant['name']!r} shares the stores of "
+            f"{', '.join(shared)} with the primary run; start at "
+            f"{variant.get('first_changed_stage')!r} or later"
+        )
+
+
+def _stage_write_targets(root: Path, stage_id: str, stage_path: str | Path, meta: Mapping[str, Any]) -> list[Path]:
+    """Paths a run of this stage writes: its ``output``/``pack`` stores and row records."""
+    base = Path(stage_path).parent
+    targets = [base / os.path.expandvars(key) for _, key in _iter_role_stores(meta, WRITE_STORE_ROLES)]
+    targets.append(stage_records_path(root, stage_id))
+    return targets
+
+
+def _check_variant_writes(root: Path, stage_id: str, stage_path: str | Path, meta: Mapping[str, Any]) -> None:
+    """Refuse a variant stage whose write targets are links or resolve outside *root*."""
+    real_root = root.resolve()
+    for target in _stage_write_targets(root, stage_id, stage_path, meta):
+        if target.is_symlink():
+            raise PipelineRunError(
+                f"{stage_id}: {target} is a link to {target.resolve()}; "
+                "a variant must not write through to a shared store"
+            )
+        try:
+            target.resolve().relative_to(real_root)
+        except ValueError:
+            raise PipelineRunError(
+                f"{stage_id}: {target} resolves to {target.resolve()}, outside "
+                f"the variant folder {real_root}"
+            ) from None
+
+
+def _linked_files(root: Path) -> dict[str, tuple[int, int]]:
+    """``{path: (size, mtime_ns)}`` for each primary file a variant folder links to."""
+    seen: dict[str, tuple[int, int]] = {}
+
+    def _note(path: Path) -> None:
+        st = path.stat()
+        seen[str(path)] = (st.st_size, st.st_mtime_ns)
+
+    for dirpath, dirnames, filenames in os.walk(root):
+        for name in dirnames + filenames:
+            link = Path(dirpath) / name
+            if not link.is_symlink() or not link.exists():
+                continue
+            target = link.resolve()
+            if target.is_dir():
+                for sub in target.rglob("*"):
+                    if sub.is_file():
+                        _note(sub)
+            else:
+                _note(target)
+    return seen
+
+
+def _check_linked_unchanged(before: Mapping[str, tuple[int, int]], stage_id: str) -> None:
+    changed = []
+    for path, stamp in before.items():
+        p = Path(path)
+        if not p.exists() or (p.stat().st_size, p.stat().st_mtime_ns) != stamp:
+            changed.append(path)
+    if changed:
+        raise PipelineRunError(
+            f"{stage_id}: the variant run changed shared primary file(s) "
+            + ", ".join(sorted(changed))
+        )
 
 
 def _run_stage_checks(
@@ -481,6 +583,17 @@ def execute_run(
     open_stage = opener or _default_opener(plan.root, compute_profile, candidate_paths)
     emit = on_event or (lambda _event, _info: None)
     run_stages = plan.run_stages
+    variant = plan.variant
+    stage_metas: dict[str, Mapping[str, Any]] = {}
+    linked_before: dict[str, tuple[int, int]] = {}
+    if variant is not None:
+        _refuse_unowned(variant, [s.id for s in run_stages])
+        stage_metas = {
+            m["id"]: m.get("meta") or {} for m in _load_referia_stage_metas(plan.root)
+        }
+        for stage in run_stages:
+            _check_variant_writes(plan.root, stage.id, stage.path, stage_metas.get(stage.id, {}))
+        linked_before = _linked_files(plan.root)
     lock = acquire_run_lock(
         plan.root,
         stages=[s.id for s in run_stages],
@@ -495,6 +608,10 @@ def execute_run(
         lock.run_id,
         options={"refresh": bool(plan.refresh), "allow_partial": bool(allow_partial)},
     )
+    if variant is not None:
+        record.data["variant"] = variant["name"]
+        record.data["primary_root"] = str(variant["primary_root"])
+        record.write()
     try:
         if snapshot:
             taken = snapshot_before_run(plan, lock.run_id)
@@ -558,9 +675,13 @@ def execute_run(
                     "button_finished",
                     {"stage": stage.id, "field": field, "n_ok": out.n_ok, "n_fail": out.n_fail},
                 )
+            if variant is not None:
+                _check_variant_writes(plan.root, stage.id, stage.path, stage_metas.get(stage.id, {}))
             reviewer.save_flows()
             sres.saved = True
             write_stage_records(plan.root, stage.id, stage_records, lock.run_id)
+            if variant is not None:
+                _check_linked_unchanged(linked_before, stage.id)
             lock.mark_stage_saved(stage.id, rows_ok=sres.n_ok, rows_failed=sres.n_fail)
             record.stage_saved(stage.id)
             emit(
