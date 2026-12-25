@@ -2,7 +2,7 @@
 author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002F"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 status: "In Progress"
 compressed: false
 related_requirements: ["0010"]
@@ -73,13 +73,15 @@ Names are chosen by the analyst and used as folder names. Unknown stages or para
 _variants/k60/
   *.md                          links to the stage configs
   _data/03_cluster/parameters.yml    real file, n_vq: 60
-  _data/<other>/parameters.yml       links
+  _data/04_grain/parameters.yml      real file, same values as the primary (owned stage)
+  _data/02_extract/parameters.yml    link (stage the variant does not own)
   _data/corpus/phrases.parquet       link to the primary run
   _data/corpus/codebook.parquet      real file, owned by k60
   _data/corpus/...                   real files for later stages
 ```
 
 - The **first changed stage** is the earliest stage with a changed parameter. Its outputs, and those of every later stage, are real files.
+- Each of those stages also has its own `parameters.yml`, even where the variant changes no value, because Save writes that file along with the output. It is made again from the primary's file on each build. (Amended 2026-12-25; it was a link, so Save refused every owned stage after the first.)
 - Earlier stores are links, so all variants with the same prompt share one set of extracts and embeddings.
 - Stage configs are the same files as in the primary run. No page needs to know about variants.
 
@@ -97,7 +99,9 @@ The save functions themselves should also refuse to write through a link that le
 
 ### Keeping variants current
 
-A variant records the hashes of its shared inputs. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
+A variant records the hashes of its shared inputs. These are the config, stores and parameters each owned stage reads, including those it reaches through `inherit`, less anything the variant owns. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
+
+The same applies when a variant's own settings change. Until the folder is rebuilt, the variant is out of date with `variants.yml`. After a rebuild, the stages that hold rows from the old settings are listed under `needs_refresh` in `variant.yml` and become current only when run with `--refresh`. Stages before the earliest changed setting keep their records. (Added 2026-12-25.)
 
 ### Run records and snapshots
 
@@ -170,6 +174,8 @@ Studies without a variants file are unaffected. Primary store paths do not chang
 - [x] Page discovery exclusion and serving (`_variants` skipped by page scans, hub and `check`; `referia serve --project-root`; a variant's config links may lead to its primary study)
 - [x] Commands (`referia run --variant/--all-variants`, `referia variants list|clean`)
 - [x] Out-of-date reporting
+- [x] Own `parameters.yml` for each owned stage (bug, 2026-12-25)
+- [x] Out-of-date reporting covers inherited stores and changed settings, and ignores reruns that compute nothing (bugs, 2026-12-25)
 
 ## References
 

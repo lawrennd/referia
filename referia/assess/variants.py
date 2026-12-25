@@ -13,8 +13,8 @@ run.
 
 :func:`build_variant_folder` lays out ``_variants/<name>/`` for one variant:
 links (or copies) of the shared configs and stores, a real ``parameters.yml``
-for each stage whose values change, and nothing for the stores the variant
-will write itself.
+for each stage the variant owns, and nothing for the stores the variant will
+write itself.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 from dataclasses import dataclass, field as dc_field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -73,6 +74,8 @@ __all__ = [
 DEFAULT_VARIANTS_FILE = "_data/10_multiverse/variants.yml"
 VARIANTS_DIRNAME = "_variants"
 VARIANT_FILENAME = "variant.yml"
+STAGE_INPUTS_KEY = "stage_inputs"
+NEEDS_REFRESH_KEY = "needs_refresh"
 PRIMARY_ONLY_KEY = "variants"
 PRIMARY_ONLY = "primary_only"
 
@@ -350,6 +353,90 @@ def _stage_store_keys(
     return written, read, [params] if params else []
 
 
+def _stages_with_new_settings(
+    stages: StudyStages, old: Mapping[str, Any], new: Mapping[str, Any]
+) -> set[str]:
+    """Stages to which two ``set`` mappings give different parameter values.
+
+    A key one mapping leaves out has the primary's value, so declaring a
+    value the primary already has is not a difference.
+    """
+    out: set[str] = set()
+    for sid in set(old) | set(new):
+        if sid not in stages.metas:
+            continue
+        current = stage_parameter_values(stages.metas[sid]) or {}
+        before, after = old.get(sid) or {}, new.get(sid) or {}
+        if any(
+            before.get(k, current.get(k)) != after.get(k, current.get(k))
+            for k in set(before) | set(after)
+        ):
+            out.add(sid)
+    return out
+
+
+def _result_paths(folder: Path, stages: StudyStages, stage_id: str) -> list[Path]:
+    """Files in the variant folder that hold a stage's own rows: outputs, cache, row records."""
+    meta = stages.metas[stage_id]["meta"]
+    keys = [k for _, k in _iter_role_stores(meta, WRITE_STORE_ROLES | {"cache"})]
+    rels = [_mirror_path(folder, key, stage=stage_id) for key in keys]
+    return [folder / rel for rel in rels if rel is not None] + [
+        stage_records_path(folder, stage_id)
+    ]
+
+
+def _release_shared(path: Path, source: Path) -> None:
+    """Remove a link to, or an unaltered copy of, *source*, the primary's file."""
+    if path.is_symlink():
+        path.unlink()
+    elif path.exists() and _content_hash(path) == _content_hash(source):
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+
+def _carry_over(
+    folder: Path,
+    previous: Mapping[str, Any],
+    variant: Variant,
+    stages: StudyStages,
+    owned: Sequence[str],
+) -> dict[str, Any]:
+    """What a rebuilt folder keeps from its *previous* manifest.
+
+    Input records are kept for the stages whose settings, and whose upstream
+    settings, are as before. The others keep their files but, where those hold
+    rows, are listed under ``needs_refresh``: a run would skip the filled rows
+    and leave results made with the old settings.
+
+    A stage the variant did not own before gives up its link to, or copy of,
+    the primary's output, so that the variant computes its own.
+    """
+    before = set(previous["owned_stages"])
+    for sid in owned:
+        if sid not in before:
+            for path in _result_paths(folder, stages, sid):
+                _release_shared(path, stages.root / path.relative_to(folder))
+    affected = _stages_with_new_settings(stages, previous.get("set") or {}, variant.set)
+    for sid in list(affected):
+        affected |= stages.descendants(sid)
+    affected |= set(owned) - before
+    pending = set(previous.get(NEEDS_REFRESH_KEY) or [])
+    needs = [
+        sid for sid in owned
+        if sid in pending
+        or (sid in affected and any(p.exists() for p in _result_paths(folder, stages, sid)))
+    ]
+    records = {
+        sid: record for sid, record in (previous.get(STAGE_INPUTS_KEY) or {}).items()
+        if sid in owned and sid not in affected
+    }
+    kept: dict[str, Any] = {}
+    if records:
+        kept[STAGE_INPUTS_KEY] = records
+    if needs:
+        kept[NEEDS_REFRESH_KEY] = needs
+    return kept
+
+
 def _place_shared(source: Path, target: Path, mode: str) -> None:
     """Link or copy *source* to *target*.
 
@@ -406,11 +493,14 @@ def build_variant_folder(
     """Create or refresh ``_variants/<variant.name>/`` and return its path.
 
     Stage configs, shared stores (those written before the variant's first
-    changed stage, plus inputs no stage writes) and unchanged parameter files
-    are links to the primary study, or copies when ``mode="copy"``. Each
-    owned stage with changes gets a real ``parameters.yml`` holding the
-    variant's values. Stores written by owned stages are left absent until
-    the variant runs; any that already exist are never touched.
+    changed stage, plus inputs no stage writes) and the parameter files of
+    stages the variant does not own are links to the primary study, or copies
+    when ``mode="copy"``. Each owned stage gets a real ``parameters.yml`` in
+    either mode, because Save writes that file with the stage's output: the
+    primary's values, with the variant's changes applied. Stores written by owned stages are left absent until
+    the variant runs; any that already exist are never touched. Rebuilding
+    after the variant's settings change marks the stages that hold results
+    from the old settings as needing a refresh.
 
     Refused unless ``_variants/`` is git-ignored, since variant folders hold
     study text.
@@ -477,10 +567,17 @@ def build_variant_folder(
 
     folder = root / VARIANTS_DIRNAME / variant.name
     folder.mkdir(parents=True, exist_ok=True)
+    previous = read_variant_manifest(folder)
+    kept = _carry_over(folder, previous, variant, stages, owned) if previous else {}
     real_params = set(changed.values())
+    owned_params = {
+        _mirror_path(root, key, stage=sid)
+        for sid in owned
+        for key in _stage_store_keys(stages.metas[sid]["meta"])[2]
+    }
     for rel in shared_paths:
         if rel not in real_params:
-            _place_shared(root / rel, folder / rel, mode)
+            _place_shared(root / rel, folder / rel, "copy" if rel in owned_params else mode)
     for sid, rel in changed.items():
         target = folder / rel
         if target.is_symlink():
@@ -496,15 +593,8 @@ def build_variant_folder(
         "first_changed_stage": first_changed_stage(stages, variant),
         "owned_stages": owned,
         "set": variant.set,
+        **kept,
     }
-    previous = read_variant_manifest(folder) if (folder / VARIANT_FILENAME).is_file() else None
-    if (
-        previous is not None
-        and previous.get("set") == variant.set
-        and previous.get("owned_stages") == owned
-        and previous.get(STAGE_INPUTS_KEY)
-    ):
-        manifest[STAGE_INPUTS_KEY] = previous[STAGE_INPUTS_KEY]
     _write_manifest(folder, manifest)
     return folder
 
@@ -670,10 +760,10 @@ def variant_statuses(
             state = "not run"
         else:
             state = str(last.get("state"))
-        fresh = (
-            variant_freshness(folder) if manifest is not None
-            else {"status": "not_run", "changed": [], "rerun_from": None}
-        )
+        if manifest is None:
+            fresh = {"status": "not_run", "changed": [], "rerun_from": None}
+        else:
+            fresh = _against_declaration(variant_freshness(folder), manifest, variant, stages)
         entries.append({
             "name": name,
             "first_changed_stage": first,
@@ -691,6 +781,34 @@ def variant_statuses(
             "rerun_from": fresh["rerun_from"],
         })
     return entries
+
+
+def _against_declaration(
+    fresh: dict[str, Any],
+    manifest: Mapping[str, Any],
+    variant: Variant | None,
+    stages: StudyStages | None,
+) -> dict[str, Any]:
+    """*fresh*, or ``out_of_date`` when the folder was built with other settings.
+
+    :func:`variant_freshness` knows only the folder. A variant edited in the
+    variants file since then has results for settings it no longer declares.
+    """
+    if variant is None or stages is None:
+        return fresh
+    differ = _stages_with_new_settings(stages, manifest.get("set") or {}, variant.set)
+    if not differ:
+        return fresh
+    notes = [
+        f"{sid}: settings changed since the folder was built"
+        for sid in stages.order if sid in differ
+    ]
+    out = {**fresh, "changed": notes + list(fresh["changed"])}
+    if fresh["status"] != "not_run":
+        out["status"] = "out_of_date"
+        stale = differ | ({fresh["rerun_from"]} - {None})
+        out["rerun_from"] = next(sid for sid in stages.order if sid in stale)
+    return out
 
 
 def remove_variant_folder(study_root: str | Path, name: str) -> Path:
@@ -722,7 +840,6 @@ def remove_variant_folder(study_root: str | Path, name: str) -> Path:
 # Keeping variants current: hashes of the shared inputs each owned stage read
 # ---------------------------------------------------------------------------
 
-STAGE_INPUTS_KEY = "stage_inputs"
 VARIANT_FRESHNESS = ("current", "out_of_date", "not_run")
 
 
@@ -747,43 +864,107 @@ def _content_hash(path: Path) -> str | None:
     return None
 
 
+def _same_yaml(a: Path, b: Path) -> bool:
+    """Whether two YAML files hold the same values, however they are formatted."""
+    if not (a.is_file() and b.is_file()):
+        return False
+    return yaml.safe_load(a.read_text(encoding="utf-8")) == yaml.safe_load(
+        b.read_text(encoding="utf-8")
+    )
+
+
+def _resolved_reads(folder: Path, primary: Path, stage: Mapping[str, Any]) -> list[str]:
+    """Store paths the stage reads once ``inherit`` is resolved.
+
+    A stage that inherits its input declares no store of its own, so its
+    frontmatter alone does not say what it reads. The resolved interface does,
+    with ``along`` and ``ignore`` applied, and opening it loads no store. The
+    folder's configs may be links into *primary*, so both are allowed roots.
+    """
+    from referia.config.interface import Interface
+
+    path = Path(stage["path"])
+    try:
+        interface = Interface.from_file(
+            user_file=path.name,
+            directory=str(path.parent),
+            allowed_roots=[str(folder), str(primary)],
+        )
+    except Exception as exc:
+        raise VariantError(f"{stage['id']}: cannot read the stage config: {exc}") from exc
+
+    keys: list[str] = []
+
+    def collect(block: Any) -> None:
+        if isinstance(block, Mapping):
+            key = _store_path_key(block)
+            if key:
+                keys.append(key)
+            collect(block.get("specifications"))
+        elif isinstance(block, list):
+            for item in block:
+                collect(item)
+
+    for role in sorted(READ_STORE_ROLES):
+        if role in interface:
+            collect(interface[role])
+    # Stores reached through ``inherit`` carry the folder's own path.
+    out = []
+    for key in keys:
+        full = Path(os.path.normpath(os.path.expandvars(key)))
+        if full.is_absolute() and full.is_relative_to(folder):
+            key = str(full.relative_to(folder))
+        out.append(key)
+    return list(dict.fromkeys(out))
+
+
 def _shared_inputs(
-    folder: Path, manifest: Mapping[str, Any], stages: StudyStages
+    folder: Path,
+    manifest: Mapping[str, Any],
+    stages: StudyStages,
+    *,
+    only: str | None = None,
 ) -> dict[str, dict[str, tuple[Path, Path]]]:
     """``{stage: {key: (path read by the run, primary path now)}}`` for each owned stage.
 
-    The shared inputs of an owned stage are its config, the stores it reads
-    that no owned stage writes, and its parameters file. For a stage whose
-    parameters the variant changes, the primary parameters file is what
-    the variant's own file was made from, so that is hashed instead.
+    With *only*, just that stage. The shared inputs of an owned stage are its
+    config, the stores it reads (through ``inherit`` too) that no owned stage
+    writes, and its parameters file. Parameters inherited from another owned
+    stage are that stage's to track. The variant's own
+    parameters file is made from the primary's, and Save may reformat it, so
+    the primary's is hashed instead unless the variant's was edited to hold
+    other values.
     """
     primary = Path(manifest["primary_root"])
     owned = [s for s in manifest["owned_stages"] if s in stages.metas]
     changes = manifest.get("set") or {}
-    owned_outputs: set[Path] = set()
+    owned_files: set[Path] = set()
     for sid in owned:
-        written, _, _ = _stage_store_keys(stages.metas[sid]["meta"])
-        for key in written:
+        written, _, params = _stage_store_keys(stages.metas[sid]["meta"])
+        for key in written + params:
             rel = _mirror_path(folder, key, stage=sid)
             if rel is not None:
-                owned_outputs.add(rel)
+                owned_files.add(rel)
     out: dict[str, dict[str, tuple[Path, Path]]] = {}
     for sid in owned:
-        _, read, params = _stage_store_keys(stages.metas[sid]["meta"])
+        if only is not None and sid != only:
+            continue
+        _, _, params = _stage_store_keys(stages.metas[sid]["meta"])
         md = Path(stages.metas[sid]["path"]).relative_to(stages.root)
         entries = {str(md): (folder / md, primary / md)}
-        for key in read:
+        for key in _resolved_reads(folder, primary, stages.metas[sid]):
             rel = _mirror_path(folder, key, stage=sid)
             if rel is None:
                 absolute = Path(os.path.expandvars(key))
                 entries[str(absolute)] = (absolute, absolute)
-            elif rel not in owned_outputs:
+            elif rel not in owned_files:
                 entries[str(rel)] = (folder / rel, primary / rel)
         for key in params:
             rel = _mirror_path(folder, key, stage=sid)
             if rel is None:
                 continue
-            read_from = primary / rel if changes.get(sid) else folder / rel
+            made_from_primary = changes.get(sid) or _same_yaml(folder / rel, primary / rel)
+            read_from = primary / rel if made_from_primary else folder / rel
             entries[str(rel)] = (read_from, primary / rel)
         out[sid] = entries
     return out
@@ -800,10 +981,49 @@ def _variant_context(folder: str | Path) -> tuple[Path, dict[str, Any], StudySta
 def stage_input_hashes(folder: str | Path, stage_id: str) -> dict[str, str | None]:
     """Hashes of the shared inputs *stage_id* reads in the variant folder, as read now."""
     root, manifest, stages = _variant_context(folder)
-    entries = _shared_inputs(root, manifest, stages).get(stage_id)
+    entries = _shared_inputs(root, manifest, stages, only=stage_id).get(stage_id)
     if entries is None:
         raise VariantError(f"{stage_id} is not one of the variant's own stages")
     return {key: _content_hash(read) for key, (read, _) in entries.items()}
+
+
+def _changed_inputs(
+    folder: Path,
+    record: Mapping[str, Any],
+    hashes: Mapping[str, str | None],
+    entries: Mapping[str, tuple[Path, Path]],
+) -> list[str]:
+    """Inputs in *hashes* that differ from those *record* was made with.
+
+    A record may lack an input the stage reads: those made before inherited
+    stores were tracked do. Such an input counts as changed only when the
+    primary file was modified after the recorded run started, so that an old
+    record does not ask for a costly rerun by itself.
+    """
+    recorded = record.get("inputs") or {}
+    changed = []
+    for key, value in hashes.items():
+        if key in recorded:
+            if recorded[key] != value:
+                changed.append(key)
+        elif _modified_since_run(entries[key][1], folder, str(record.get("run_id") or "")):
+            changed.append(key)
+    return sorted(changed) + sorted(k for k in recorded if k not in hashes)
+
+
+def _modified_since_run(path: Path, folder: Path, run_id: str) -> bool:
+    """Whether *path* changed after the run started; true when that is not known."""
+    from referia.assess.run_record import run_summary_path
+
+    if not path.exists():
+        return False
+    try:
+        summary = yaml.safe_load(run_summary_path(folder, run_id).read_text(encoding="utf-8"))
+        started = datetime.fromisoformat(str(summary["started_at"]).replace("Z", "+00:00"))
+        modified = path.stat().st_mtime
+        return modified > started.timestamp()
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
+        return True
 
 
 def _write_manifest(root: Path, manifest: Mapping[str, Any]) -> None:
@@ -820,28 +1040,37 @@ def record_stage_inputs(
     hashes: Mapping[str, str | None],
     *,
     refreshed: bool,
+    recomputed: bool = True,
 ) -> bool:
     """Record that *stage_id* ran on inputs with *hashes*; return whether it was recorded.
 
-    A stage whose inputs changed since its last record (or whose upstream
-    stage reran) only becomes current when every row was recomputed, i.e.
+    A stage whose inputs or settings changed since its last record (or whose
+    upstream stage reran) only becomes current when every row was recomputed, i.e.
     when *refreshed*; otherwise its filled rows still hold the old results
     and the record is left as it is. Recording a stage marks its owned
-    descendants as needing a rerun.
+    descendants as needing a rerun, unless every row was already filled
+    (*recomputed* is false) and its output is therefore what they read before.
     """
     root, manifest, stages = _variant_context(folder)
     records = dict(manifest.get(STAGE_INPUTS_KEY) or {})
-    previous = records.get(stage_id)
-    if previous is not None and not refreshed and (
-        previous.get("stale") or previous.get("inputs") != dict(hashes)
-    ):
+    needs = list(manifest.get(NEEDS_REFRESH_KEY) or [])
+    if stage_id in needs and not refreshed:
         return False
+    previous = records.get(stage_id)
+    if previous is not None and not refreshed:
+        entries = _shared_inputs(root, manifest, stages, only=stage_id)[stage_id]
+        if previous.get("stale") or _changed_inputs(root, previous, hashes, entries):
+            return False
     records[stage_id] = {"run_id": run_id, "inputs": dict(hashes)}
     owned = set(manifest["owned_stages"])
+    output_changed = recomputed or previous is None
     for sid in stages.descendants(stage_id) & owned:
-        if sid in records:
+        if output_changed and sid in records:
             records[sid] = {**records[sid], "stale": f"{stage_id} reran in {run_id}"}
     manifest[STAGE_INPUTS_KEY] = records
+    manifest[NEEDS_REFRESH_KEY] = [sid for sid in needs if sid != stage_id]
+    if not manifest[NEEDS_REFRESH_KEY]:
+        del manifest[NEEDS_REFRESH_KEY]
     _write_manifest(root, manifest)
     return True
 
@@ -851,7 +1080,8 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
 
     Returns ``status`` (one of :data:`VARIANT_FRESHNESS`), ``changed`` (shared
     inputs whose primary content differs from what the run read, plus
-    ``"<stage>: not run"`` and ``"<stage>: <upstream> reran"`` entries),
+    ``"<stage>: not run"``, ``"<stage>: <upstream> reran"`` and
+    ``"<stage>: has results from earlier settings; ..."`` entries),
     ``stale_stages`` and ``rerun_from`` (the earliest stale owned stage).
     """
     root, manifest, stages = _variant_context(folder)
@@ -862,27 +1092,34 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
     # Rebuilding the folder drops it; until then the variant is out of date.
     retired = [s for s in owned if s in marked]
     owned = [s for s in owned if s not in marked]
+    refresh_notes = {
+        sid: f"{sid}: has results from earlier settings; rerun with --refresh"
+        for sid in owned if sid in (manifest.get(NEEDS_REFRESH_KEY) or [])
+    }
     if not any(sid in records for sid in owned):
-        return {"status": "not_run", "changed": [], "stale_stages": list(owned),
+        return {"status": "not_run", "changed": list(refresh_notes.values()),
+                "stale_stages": list(owned),
                 "rerun_from": owned[0] if owned else None}
     inputs = _shared_inputs(root, manifest, stages)
+    hashed: dict[Path, str | None] = {}  # several stages read the same file
     changed: list[str] = []
     stale: list[str] = []
     for sid in owned:
         record = records.get(sid)
         if record is None:
-            changed.append(f"{sid}: not run")
+            changed.append(refresh_notes.get(sid, f"{sid}: not run"))
             stale.append(sid)
             continue
         if record.get("stale"):
             changed.append(f"{sid}: {record['stale']}")
             stale.append(sid)
-        recorded = record.get("inputs") or {}
-        moved = sorted(
-            key for key, (_, now) in inputs.get(sid, {}).items()
-            if recorded.get(key) != _content_hash(now)
-        )
-        moved += sorted(k for k in recorded if k not in inputs.get(sid, {}))
+        entries = inputs.get(sid, {})
+        now = {}
+        for key, (_, path) in entries.items():
+            if path not in hashed:
+                hashed[path] = _content_hash(path)
+            now[key] = hashed[path]
+        moved = _changed_inputs(root, record, now, entries)
         for key in moved:
             if key not in changed:
                 changed.append(key)
@@ -898,9 +1135,13 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
     }
 
 
-def variant_status(study_root: str | Path, name: str) -> str:
+def variant_status(
+    study_root: str | Path, name: str, *, variants_file: str | Path = DEFAULT_VARIANTS_FILE
+) -> str:
     """``"current"``, ``"out_of_date"`` or ``"not_run"`` for the variant *name*."""
     folder = variant_folder(study_root, name)
     if not (folder / VARIANT_FILENAME).is_file():
         return "not_run"
-    return variant_freshness(folder)["status"]
+    entry = next(e for e in variant_statuses(study_root, variants_file=variants_file)
+                 if e["name"] == name)
+    return entry["status"]

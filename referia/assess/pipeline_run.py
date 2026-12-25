@@ -796,7 +796,12 @@ def execute_run(
                 break
             if inputs_read is not None:
                 sres.current = not sres.n_fail and record_stage_inputs(
-                    plan.root, stage.id, lock.run_id, inputs_read, refreshed=bool(plan.refresh)
+                    plan.root,
+                    stage.id,
+                    lock.run_id,
+                    inputs_read,
+                    refreshed=bool(plan.refresh),
+                    recomputed=sres.n_ok > 0,
                 )
         else:
             if result.n_fail:
