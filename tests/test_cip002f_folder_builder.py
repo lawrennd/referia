@@ -162,8 +162,11 @@ def test_earlier_stage_change_owns_more(study):
     assert (folder / "_data/corpus/turns.csv").is_symlink()
     assert not (folder / "_data/corpus/phrases.csv").exists()
     assert not (folder / "_data/corpus/codebook.csv").exists()
-    # Unchanged parameters of an owned stage stay links.
-    assert (folder / "_data/03_cluster/parameters.yml").is_symlink()
+    # Save writes an owned stage's parameters store, so the variant has its own
+    # file even where it changes no value.
+    params = folder / "_data/03_cluster/parameters.yml"
+    assert params.is_file() and not params.is_symlink()
+    assert params.read_bytes() == (study / "_data/03_cluster/parameters.yml").read_bytes()
     assert yaml.safe_load((folder / "_data/02_extract/parameters.yml").read_text()) == {
         "prompt_variant": "B",
         "temperature": 0,

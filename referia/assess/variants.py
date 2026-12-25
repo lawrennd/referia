@@ -13,8 +13,8 @@ run.
 
 :func:`build_variant_folder` lays out ``_variants/<name>/`` for one variant:
 links (or copies) of the shared configs and stores, a real ``parameters.yml``
-for each stage whose values change, and nothing for the stores the variant
-will write itself.
+for each stage the variant owns, and nothing for the stores the variant will
+write itself.
 """
 
 from __future__ import annotations
@@ -406,10 +406,11 @@ def build_variant_folder(
     """Create or refresh ``_variants/<variant.name>/`` and return its path.
 
     Stage configs, shared stores (those written before the variant's first
-    changed stage, plus inputs no stage writes) and unchanged parameter files
-    are links to the primary study, or copies when ``mode="copy"``. Each
-    owned stage with changes gets a real ``parameters.yml`` holding the
-    variant's values. Stores written by owned stages are left absent until
+    changed stage, plus inputs no stage writes) and the parameter files of
+    stages the variant does not own are links to the primary study, or copies
+    when ``mode="copy"``. Each owned stage gets a real ``parameters.yml`` in
+    either mode, because Save writes that file with the stage's output: the
+    primary's values, with the variant's changes applied. Stores written by owned stages are left absent until
     the variant runs; any that already exist are never touched.
 
     Refused unless ``_variants/`` is git-ignored, since variant folders hold
@@ -478,9 +479,14 @@ def build_variant_folder(
     folder = root / VARIANTS_DIRNAME / variant.name
     folder.mkdir(parents=True, exist_ok=True)
     real_params = set(changed.values())
+    owned_params = {
+        _mirror_path(root, key, stage=sid)
+        for sid in owned
+        for key in _stage_store_keys(stages.metas[sid]["meta"])[2]
+    }
     for rel in shared_paths:
         if rel not in real_params:
-            _place_shared(root / rel, folder / rel, mode)
+            _place_shared(root / rel, folder / rel, "copy" if rel in owned_params else mode)
     for sid, rel in changed.items():
         target = folder / rel
         if target.is_symlink():
@@ -747,15 +753,25 @@ def _content_hash(path: Path) -> str | None:
     return None
 
 
+def _same_yaml(a: Path, b: Path) -> bool:
+    """Whether two YAML files hold the same values, however they are formatted."""
+    if not (a.is_file() and b.is_file()):
+        return False
+    return yaml.safe_load(a.read_text(encoding="utf-8")) == yaml.safe_load(
+        b.read_text(encoding="utf-8")
+    )
+
+
 def _shared_inputs(
     folder: Path, manifest: Mapping[str, Any], stages: StudyStages
 ) -> dict[str, dict[str, tuple[Path, Path]]]:
     """``{stage: {key: (path read by the run, primary path now)}}`` for each owned stage.
 
     The shared inputs of an owned stage are its config, the stores it reads
-    that no owned stage writes, and its parameters file. For a stage whose
-    parameters the variant changes, the primary parameters file is what
-    the variant's own file was made from, so that is hashed instead.
+    that no owned stage writes, and its parameters file. The variant's own
+    parameters file is made from the primary's, and Save may reformat it, so
+    the primary's is hashed instead unless the variant's was edited to hold
+    other values.
     """
     primary = Path(manifest["primary_root"])
     owned = [s for s in manifest["owned_stages"] if s in stages.metas]
@@ -783,7 +799,8 @@ def _shared_inputs(
             rel = _mirror_path(folder, key, stage=sid)
             if rel is None:
                 continue
-            read_from = primary / rel if changes.get(sid) else folder / rel
+            made_from_primary = changes.get(sid) or _same_yaml(folder / rel, primary / rel)
+            read_from = primary / rel if made_from_primary else folder / rel
             entries[str(rel)] = (read_from, primary / rel)
         out[sid] = entries
     return out

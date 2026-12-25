@@ -2,7 +2,7 @@
 author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002F"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 status: "In Progress"
 compressed: false
 related_requirements: ["0010"]
@@ -73,13 +73,15 @@ Names are chosen by the analyst and used as folder names. Unknown stages or para
 _variants/k60/
   *.md                          links to the stage configs
   _data/03_cluster/parameters.yml    real file, n_vq: 60
-  _data/<other>/parameters.yml       links
+  _data/04_grain/parameters.yml      real file, same values as the primary (owned stage)
+  _data/02_extract/parameters.yml    link (stage the variant does not own)
   _data/corpus/phrases.parquet       link to the primary run
   _data/corpus/codebook.parquet      real file, owned by k60
   _data/corpus/...                   real files for later stages
 ```
 
 - The **first changed stage** is the earliest stage with a changed parameter. Its outputs, and those of every later stage, are real files.
+- Each of those stages also has its own `parameters.yml`, even where the variant changes no value, because Save writes that file along with the output. It is made again from the primary's file on each build. (Amended 2026-12-25; it was a link, so Save refused every owned stage after the first.)
 - Earlier stores are links, so all variants with the same prompt share one set of extracts and embeddings.
 - Stage configs are the same files as in the primary run. No page needs to know about variants.
 

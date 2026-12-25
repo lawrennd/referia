@@ -1,7 +1,7 @@
 ---
 id: "2026-12-25_cip002f-owned-parameters-linked"
 title: "Variant runs stop at their second stage: Save refuses the linked parameters.yml"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-25"
 last_updated: "2026-12-25"
@@ -41,11 +41,11 @@ The existing tests missed this because their variant owns one stage with a
 
 ## Acceptance Criteria
 
-- [ ] A link-mode variant that owns two stages with `parameters` stores completes.
-- [ ] Every owned stage has a real `parameters.yml`; stages the variant does not own keep links.
-- [ ] A change to the primary's `parameters.yml` reaches the variant when its folder is rebuilt, and marks it out of date.
-- [ ] Rerunning a variant does not mark it out of date only because Save reformatted its `parameters.yml`.
-- [ ] Primary files are byte-identical after the run.
+- [x] A link-mode variant that owns two stages with `parameters` stores completes.
+- [x] Every owned stage has a real `parameters.yml`; stages the variant does not own keep links.
+- [x] A change to the primary's `parameters.yml` reaches the variant when its folder is rebuilt, and marks it out of date.
+- [x] Rerunning a variant does not mark it out of date only because Save reformatted its `parameters.yml`.
+- [x] Primary files are byte-identical after the run.
 
 ## Implementation Notes
 
@@ -65,3 +65,10 @@ guard instead would let a variant write to the primary's parameters.
 
 Task created. Found by running a synthetic five-branch copy of
 dods-pub-dialogue, and reproduced on a three-stage study.
+
+Fixed. `build_variant_folder` copies `parameters.yml` for every owned stage in
+both modes, and refreshes the copy from the primary on each build. Freshness
+compares the primary file unless the variant's copy was edited to hold other
+values. Tests are in `tests/test_cip002f_two_owned_stages.py`; the assertion in
+`test_earlier_stage_change_owns_more` changed because the layout did. CIP-002F
+"Folder contents" is updated.
