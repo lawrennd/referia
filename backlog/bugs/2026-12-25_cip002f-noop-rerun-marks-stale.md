@@ -1,7 +1,7 @@
 ---
 id: "2026-12-25_cip002f-noop-rerun-marks-stale"
 title: "Rerunning a finished variant marks it out of date"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-25"
 last_updated: "2026-12-25"
@@ -32,8 +32,8 @@ recomputes every row. For a prompt variant that is a new paid extraction.
 
 ## Acceptance Criteria
 
-- [ ] Rerunning a `current` variant with nothing to compute leaves it `current`.
-- [ ] A stage that recomputes at least one row still marks its owned descendants as needing a rerun.
+- [x] Rerunning a `current` variant with nothing to compute leaves it `current`.
+- [x] A stage that recomputes at least one row still marks its owned descendants as needing a rerun.
 
 ## Related
 
@@ -45,3 +45,6 @@ recomputes every row. For a prompt variant that is a new paid extraction.
 ### 2026-12-25
 
 Task created. Found while testing 2026-12-25_cip002f-freshness-misses-inherited-stores.
+
+Fixed. `record_stage_inputs` takes `recomputed`, and the runner passes whether
+any row was computed. Tests are in `tests/test_cip002f_two_owned_stages.py`.

@@ -109,3 +109,20 @@ def test_editing_the_variants_own_copy_marks_it_out_of_date(study):
     )
     _run(folder)
     assert variant_freshness(folder)["changed"] == ["_data/03_next/parameters.yml"]
+
+
+def test_a_rerun_with_nothing_to_compute_stays_current(study):
+    folder = _build(study)
+    _run(folder)
+    result = _run(folder)
+    assert [(s.n_ok, s.current) for s in result.stages] == [(0, True), (0, True)]
+    assert variant_freshness(folder)["status"] == "current"
+
+
+def test_recomputing_one_stage_marks_the_next_as_needing_a_rerun(study):
+    folder = _build(study)
+    _run(folder)
+    _run(folder, only="02_more", refresh=True)
+    fresh = variant_freshness(folder)
+    assert fresh["status"] == "out_of_date"
+    assert fresh["stale_stages"] == ["03_next"]

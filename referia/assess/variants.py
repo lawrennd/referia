@@ -930,6 +930,7 @@ def record_stage_inputs(
     hashes: Mapping[str, str | None],
     *,
     refreshed: bool,
+    recomputed: bool = True,
 ) -> bool:
     """Record that *stage_id* ran on inputs with *hashes*; return whether it was recorded.
 
@@ -937,7 +938,8 @@ def record_stage_inputs(
     stage reran) only becomes current when every row was recomputed, i.e.
     when *refreshed*; otherwise its filled rows still hold the old results
     and the record is left as it is. Recording a stage marks its owned
-    descendants as needing a rerun.
+    descendants as needing a rerun, unless every row was already filled
+    (*recomputed* is false) and its output is therefore what they read before.
     """
     root, manifest, stages = _variant_context(folder)
     records = dict(manifest.get(STAGE_INPUTS_KEY) or {})
@@ -948,8 +950,9 @@ def record_stage_inputs(
             return False
     records[stage_id] = {"run_id": run_id, "inputs": dict(hashes)}
     owned = set(manifest["owned_stages"])
+    output_changed = recomputed or previous is None
     for sid in stages.descendants(stage_id) & owned:
-        if sid in records:
+        if output_changed and sid in records:
             records[sid] = {**records[sid], "stale": f"{stage_id} reran in {run_id}"}
     manifest[STAGE_INPUTS_KEY] = records
     _write_manifest(root, manifest)
