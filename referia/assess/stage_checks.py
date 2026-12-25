@@ -28,7 +28,7 @@ from typing import Any, Mapping, Sequence
 
 import yaml
 
-from referia.assess.run_record import RUN_SUMMARY_FILENAME, RUNS_DIRNAME
+from referia.assess.run_record import iter_run_summaries, run_started_key
 
 __all__ = [
     "CHECK_MEASURES",
@@ -327,30 +327,6 @@ def evaluate_check(
     return result
 
 
-def _iter_run_summaries(study_root: str | Path):
-    runs = Path(study_root) / RUNS_DIRNAME
-    if not runs.is_dir():
-        return
-    for path in runs.glob(f"*/{RUN_SUMMARY_FILENAME}"):
-        try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-            written = path.stat().st_mtime_ns
-        except (OSError, yaml.YAMLError):
-            continue
-        if isinstance(data, dict):
-            yield {**data, "_written_ns": written}
-
-
-def _started(data: Mapping[str, Any]) -> tuple[str, int, str]:
-    # started_at is to the second; when the summary was last written orders
-    # runs that started in the same second.
-    return (
-        str(data.get("started_at") or ""),
-        int(data.get("_written_ns") or 0),
-        str(data.get("run_id") or ""),
-    )
-
-
 def _stage_check_entry(data: Mapping[str, Any], stage_id: str, name: str) -> dict | None:
     for stage in data.get("stages") or []:
         if not isinstance(stage, Mapping) or stage.get("id") != stage_id:
@@ -371,7 +347,7 @@ def latest_accepted_value(
 ) -> Any:
     """The check's value in the most recent accepted run of the same variant, or ``None``."""
     best: tuple[tuple[str, int, str], Any] | None = None
-    for data in _iter_run_summaries(study_root):
+    for data in iter_run_summaries(study_root):
         if data.get("accepted") is not True or data.get("variant") != variant:
             continue
         if exclude_run is not None and data.get("run_id") == exclude_run:
@@ -379,7 +355,7 @@ def latest_accepted_value(
         entry = _stage_check_entry(data, stage_id, name)
         if entry is None or entry.get("value") is None:
             continue
-        key = _started(data)
+        key = run_started_key(data)
         if best is None or key > best[0]:
             best = (key, entry["value"])
     return None if best is None else best[1]
@@ -388,14 +364,14 @@ def latest_accepted_value(
 def latest_stage_checks(study_root: str | Path, stage_id: str) -> dict[str, Any] | None:
     """Check results for *stage_id* from the most recent run that checked it."""
     best: tuple[tuple[str, int, str], dict[str, Any]] | None = None
-    for data in _iter_run_summaries(study_root):
+    for data in iter_run_summaries(study_root):
         for stage in data.get("stages") or []:
             if not isinstance(stage, Mapping) or stage.get("id") != stage_id:
                 continue
             checks = stage.get("checks")
             if not isinstance(checks, list) or not checks:
                 continue
-            key = _started(data)
+            key = run_started_key(data)
             if best is None or key > best[0]:
                 best = (key, {
                     "run_id": data.get("run_id"),

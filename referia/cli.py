@@ -286,6 +286,64 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_false",
         help="Do not copy the run stages' existing stores to _snapshots/ first.",
     )
+    which = run.add_mutually_exclusive_group()
+    which.add_argument(
+        "--variant",
+        default=None,
+        metavar="NAME",
+        help=(
+            "Build or refresh _variants/NAME/ (also on --dry-run) and run it; "
+            "--from defaults to the variant's first changed stage (CIP-002F)."
+        ),
+    )
+    which.add_argument(
+        "--all-variants",
+        dest="all_variants",
+        action="store_true",
+        help=(
+            "Run every declared variant in turn, stopping at the first failure "
+            "unless --allow-partial."
+        ),
+    )
+    run.add_argument(
+        "--variants-file",
+        dest="variants_file",
+        default="_data/10_multiverse/variants.yml",
+        metavar="PATH",
+        help="Variant declarations, relative to --root (default: %(default)s).",
+    )
+
+    variants = subparsers.add_parser(
+        "variants",
+        help="List and remove a study's variant folders",
+        description=(
+            "Variant folders under _variants/ rerun the stages a parameter "
+            "change affects while linking to the primary run's stores (CIP-002F)."
+        ),
+    )
+    variants.add_argument("--root", default=".", metavar="DIR",
+                          help="Primary study root (default: .).")
+    variants.add_argument(
+        "--variants-file",
+        dest="variants_file",
+        default="_data/10_multiverse/variants.yml",
+        metavar="PATH",
+        help="Variant declarations, relative to --root (default: %(default)s).",
+    )
+    variants.add_argument("--format", choices=["text", "json"], default="text",
+                          help="Output format for list.")
+    var_sub = variants.add_subparsers(dest="variants_command", metavar="ACTION")
+    var_sub.add_parser(
+        "list",
+        help="Show each variant's first changed stage, mode, last run and state",
+    )
+    var_clean = var_sub.add_parser(
+        "clean",
+        help="Remove a variant folder (links are removed, not their targets)",
+    )
+    var_clean.add_argument("name", metavar="NAME", help="Variant to remove.")
+    var_clean.add_argument("--yes", action="store_true",
+                           help="Do not ask for confirmation.")
 
     snap = subparsers.add_parser(
         "snapshot",
@@ -379,6 +437,8 @@ def main(argv=None):
         _migrate(args)
     elif args.command == "run":
         _run(args)
+    elif args.command == "variants":
+        _variants(args)
     elif args.command == "snapshot":
         _snapshot(args, parser)
     elif args.command == "provenance":
@@ -626,6 +686,7 @@ def _format_run_plan(plan) -> str:
 def _run_plan_json(plan) -> dict:
     return {
         "root": str(plan.root),
+        "variant": (plan.variant or {}).get("name"),
         "n_external_rows": plan.n_external_rows,
         "uncounted_external_stages": plan.uncounted_external_stages,
         "missing_ancestors": plan.missing_ancestors,
@@ -676,14 +737,48 @@ def _format_check_lines(checks) -> list[str]:
     return lines
 
 
+def _run_result_json(result) -> dict:
+    return {
+        "run_id": result.run_id,
+        "state": result.state,
+        "error": result.error,
+        "accepted": result.accepted,
+        "snapshot": result.snapshot,
+        "stages": [
+            {"id": s.id, "n_ok": s.n_ok, "n_fail": s.n_fail,
+             "executed": s.executed, "failures": s.failures, "saved": s.saved,
+             "checks": s.checks}
+            for s in result.stages
+        ],
+    }
+
+
+def _print_run_result(result) -> None:
+    for s in result.stages:
+        for field, rows in s.failures.items():
+            print(f"  failed in {s.id}/{field}: {', '.join(rows)}")
+    print(f"Run {result.run_id}: {result.state}" + (f" ({result.error})" if result.error else ""))
+    if any(s.checks for s in result.stages):
+        print("Accepted." if result.accepted else
+              'Not accepted: pass --accept "NAME: reason" for each failed check you accept.')
+
+
+def _external_what(n_rows: int, uncounted: list[str]) -> str:
+    what = f"{n_rows} row(s)"
+    if uncounted:
+        what += " plus uncounted rows in " + ", ".join(uncounted)
+    return what
+
+
 def _run(args):
-    """Implement ``referia run`` subcommand (CIP-002D)."""
+    """Implement ``referia run`` subcommand (CIP-002D; variants CIP-002F)."""
     import json
 
     from referia.assess.pipeline_run import PipelineRunError, execute_run, plan_run
     from referia.assess.runner import RunAlreadyActiveError
     from referia.assess.snapshots import SnapshotError
     from referia.assess.stage_checks import parse_accept
+    from referia.assess.variants import VariantError, prepare_variants
 
     if args.candidate_paths and args.compute_profile != "development":
         print("error: --candidate-path requires --compute-profile development.", file=sys.stderr)
@@ -694,20 +789,44 @@ def _run(args):
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)
 
-    try:
-        plan = plan_run(
-            args.root,
-            to=args.to,
-            from_stage=args.from_stage,
-            only=args.only,
-            refresh=args.refresh,
-            compute_profile=args.compute_profile,
-            candidate_paths=args.candidate_paths,
-        )
-    except PipelineRunError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+    variant = getattr(args, "variant", None)
+    all_variants = getattr(args, "all_variants", False)
+    multi = all_variants
+    if all_variants and args.run_id:
+        print("error: --run-id cannot be used with --all-variants.", file=sys.stderr)
         sys.exit(2)
-    unknown_accept = sorted(set(accept) - plan.check_names)
+    if variant or all_variants:
+        try:
+            roots = prepare_variants(
+                args.root,
+                None if all_variants else [variant],
+                variants_file=args.variants_file,
+            )
+        except VariantError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        names = [r.name for r in roots]
+    else:
+        roots, names = [args.root], [None]
+
+    plans = []
+    for root, name in zip(roots, names):
+        try:
+            plans.append(plan_run(
+                root,
+                to=args.to,
+                from_stage=args.from_stage,
+                only=args.only,
+                refresh=args.refresh,
+                compute_profile=args.compute_profile,
+                candidate_paths=args.candidate_paths,
+            ))
+        except PipelineRunError as exc:
+            prefix = f"variant {name}: " if name else ""
+            print(f"error: {prefix}{exc}", file=sys.stderr)
+            sys.exit(2)
+    check_names = set().union(*(p.check_names for p in plans))
+    unknown_accept = sorted(set(accept) - check_names)
     if unknown_accept:
         print(
             f"error: --accept names no check in this run: {', '.join(unknown_accept)}",
@@ -715,21 +834,45 @@ def _run(args):
         )
         sys.exit(2)
 
+    n_external = sum(p.n_external_rows for p in plans)
+    uncounted = [
+        (f"{name}/{s}" if multi else s)
+        for p, name in zip(plans, names) for s in p.uncounted_external_stages
+    ]
+    missing = any(p.missing_ancestors for p in plans)
+
+    def _plan_text(plan, name):
+        text = _format_run_plan(plan)
+        return f"Variant {name}\n{text}" if multi else text
+
     if args.dry_run:
         if args.format == "json":
-            print(json.dumps(_run_plan_json(plan), indent=2))
+            if multi:
+                out = {
+                    "variants": [
+                        {"name": name, **_run_plan_json(p)} for p, name in zip(plans, names)
+                    ],
+                    "n_external_rows": n_external,
+                    "uncounted_external_stages": uncounted,
+                }
+            else:
+                out = _run_plan_json(plans[0])
+            print(json.dumps(out, indent=2))
         else:
-            print(_format_run_plan(plan))
-        sys.exit(1 if plan.missing_ancestors else 0)
+            print("\n".join(_plan_text(p, n) for p, n in zip(plans, names)))
+            if multi:
+                print(f"Total rows calling an external service: {n_external}"
+                      + (f" plus uncounted rows in {', '.join(uncounted)}" if uncounted else ""))
+        sys.exit(1 if missing else 0)
 
     if args.format == "text":
-        print(_format_run_plan(plan))
-    if plan.missing_ancestors:
+        print("\n".join(_plan_text(p, n) for p, n in zip(plans, names)))
+    if missing:
         sys.exit(2)
-    if plan.needs_confirmation and not args.yes:
-        what = f"{plan.n_external_rows} row(s)"
-        if plan.uncounted_external_stages:
-            what += " plus uncounted rows in " + ", ".join(plan.uncounted_external_stages)
+    if any(p.needs_confirmation for p in plans) and not args.yes:
+        what = _external_what(n_external, uncounted)
+        if multi:
+            what += f" across {len(plans)} variants"
         if not sys.stdin.isatty():
             print(
                 f"error: {what} would call an external service; pass --yes to confirm.",
@@ -763,21 +906,37 @@ def _run(args):
         previous_sigterm = signal.signal(signal.SIGTERM, _stop_on_sigterm)
     except ValueError:  # not the main thread
         previous_sigterm = None
+    results = []
     try:
-        result = execute_run(
-            plan,
-            allow_partial=args.allow_partial,
-            entry_point=args.entry_point,
-            run_id=args.run_id,
-            compute_profile=args.compute_profile,
-            candidate_paths=args.candidate_paths,
-            on_event=_report,
-            accept=accept,
-            snapshot=getattr(args, "snapshot", True),
-        )
-    except (PipelineRunError, RunAlreadyActiveError, SnapshotError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        sys.exit(2)
+        for plan, name in zip(plans, names):
+            if multi and args.format == "text":
+                print(f"Variant {name}")
+            try:
+                result = execute_run(
+                    plan,
+                    allow_partial=args.allow_partial,
+                    entry_point=args.entry_point,
+                    run_id=args.run_id,
+                    compute_profile=args.compute_profile,
+                    candidate_paths=args.candidate_paths,
+                    on_event=_report,
+                    accept={k: v for k, v in accept.items() if k in plan.check_names},
+                    snapshot=getattr(args, "snapshot", True),
+                )
+            except (PipelineRunError, RunAlreadyActiveError, SnapshotError) as exc:
+                prefix = f"variant {name}: " if name else ""
+                print(f"error: {prefix}{exc}", file=sys.stderr)
+                if not multi or not args.allow_partial:
+                    sys.exit(2)
+                results.append((name, None))
+                continue
+            results.append((name, result))
+            if args.format == "text":
+                _print_run_result(result)
+            if multi and not result.ok and not args.allow_partial:
+                if args.format == "text":
+                    print(f"Stopped after variant {name}; pass --allow-partial to run the rest.")
+                break
     except KeyboardInterrupt:
         print("Run stopped.", file=sys.stderr)
         sys.exit(130)
@@ -786,32 +945,75 @@ def _run(args):
             signal.signal(signal.SIGTERM, previous_sigterm)
 
     if args.format == "json":
-        print(json.dumps(
-            {
-                "run_id": result.run_id,
-                "state": result.state,
-                "error": result.error,
-                "accepted": result.accepted,
-                "snapshot": result.snapshot,
-                "stages": [
-                    {"id": s.id, "n_ok": s.n_ok, "n_fail": s.n_fail,
-                     "executed": s.executed, "failures": s.failures, "saved": s.saved,
-                     "checks": s.checks}
-                    for s in result.stages
-                ],
-            },
-            indent=2,
-            default=str,
-        ))
-    else:
-        for s in result.stages:
-            for field, rows in s.failures.items():
-                print(f"  failed in {s.id}/{field}: {', '.join(rows)}")
-        print(f"Run {result.run_id}: {result.state}" + (f" ({result.error})" if result.error else ""))
-        if any(s.checks for s in result.stages):
-            print("Accepted." if result.accepted else
-                  'Not accepted: pass --accept "NAME: reason" for each failed check you accept.')
-    sys.exit(0 if result.ok else 1)
+        if multi:
+            out = {"variants": [
+                {"name": name, **(_run_result_json(r) if r is not None else {"state": "error"})}
+                for name, r in results
+            ]}
+        else:
+            out = _run_result_json(results[0][1])
+        print(json.dumps(out, indent=2, default=str))
+    ok = len(results) == len(plans) and all(r is not None and r.ok for _, r in results)
+    sys.exit(0 if ok else 1)
+
+
+def _variants(args):
+    """Implement ``referia variants`` subcommand (CIP-002F)."""
+    import json
+
+    from referia.assess.variants import (
+        VariantError,
+        remove_variant_folder,
+        variant_folder,
+        variant_statuses,
+    )
+
+    if args.variants_command == "list":
+        try:
+            entries = variant_statuses(args.root, variants_file=args.variants_file)
+        except VariantError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        if args.format == "json":
+            print(json.dumps(entries, indent=2, default=str))
+            return
+        if not entries:
+            print("No variants declared.")
+            return
+        for e in entries:
+            last = e["last_run"]
+            when = f"{last['run_id']} ({last['started_at']})" if last else "-"
+            note = "" if e["declared"] else "  [no longer declared]"
+            print(
+                f"{e['name']}  from {e['first_changed_stage'] or '-'}  "
+                f"mode {e['mode'] or '-'}  last run {when}  {e['state']}{note}"
+            )
+        return
+
+    if args.variants_command == "clean":
+        try:
+            folder = variant_folder(args.root, args.name)
+        except VariantError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        if not args.yes:
+            if not sys.stdin.isatty():
+                print(f"error: pass --yes to remove {folder}.", file=sys.stderr)
+                sys.exit(2)
+            answer = input(f"Remove {folder}? Links are removed, not their targets. [y/N] ")
+            if answer.strip().lower() not in ("y", "yes"):
+                print("Cancelled.")
+                sys.exit(1)
+        try:
+            removed = remove_variant_folder(args.root, args.name)
+        except VariantError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        print(f"Removed {removed}")
+        return
+
+    print("error: choose a variants command: list, clean", file=sys.stderr)
+    sys.exit(2)
 
 
 def _format_snapshot_diff(diff) -> str:
