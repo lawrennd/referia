@@ -56,6 +56,7 @@ __all__ = [
     "SnapshotResult",
     "create_snapshot",
     "diff_snapshot",
+    "git_ignores",
     "list_snapshots",
     "prune_snapshots",
     "read_snapshot",
@@ -163,9 +164,12 @@ def snapshot_stage_files(
     return {"files": unique, "missing": sorted(set(store_missing + extra_missing) - seen)}
 
 
-def _check_git_ignored(root: Path) -> None:
-    """Refuse when *root* is in a git work tree that does not ignore ``_snapshots/``."""
-    probe = f"{SNAPSHOTS_DIRNAME}/{SNAPSHOT_FILENAME}"
+def git_ignores(root: Path, relpath: str) -> bool | None:
+    """Whether git ignores *relpath* under *root*.
+
+    ``None`` means git cannot say: it is missing, or *root* is not inside a
+    git work tree. Callers treat that as nothing to refuse.
+    """
     try:
         inside = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
@@ -174,15 +178,21 @@ def _check_git_ignored(root: Path) -> None:
             timeout=10,
         )
     except (OSError, subprocess.SubprocessError):
-        return
+        return None
     if inside.returncode != 0 or inside.stdout.strip() != "true":
-        return
+        return None
     ignored = subprocess.run(
-        ["git", "-C", str(root), "check-ignore", "-q", probe],
+        ["git", "-C", str(root), "check-ignore", "-q", relpath],
         capture_output=True,
         timeout=10,
     )
-    if ignored.returncode != 0:
+    return ignored.returncode == 0
+
+
+def _check_git_ignored(root: Path) -> None:
+    """Refuse when *root* is in a git work tree that does not ignore ``_snapshots/``."""
+    probe = f"{SNAPSHOTS_DIRNAME}/{SNAPSHOT_FILENAME}"
+    if git_ignores(root, probe) is False:
         raise SnapshotError(
             f"{SNAPSHOTS_DIRNAME}/ is not ignored by git in {root}; snapshots hold "
             f"study text, so add '{SNAPSHOTS_DIRNAME}/' to .gitignore "

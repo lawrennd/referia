@@ -10,12 +10,18 @@ This module reads and checks that file and works out, for each variant, the
 first stage whose parameters it changes. That stage and its descendants are
 the stages the variant owns; everything earlier is shared with the primary
 run.
+
+:func:`build_variant_folder` lays out ``_variants/<name>/`` for one variant:
+links (or copies) of the shared configs and stores, a real ``parameters.yml``
+for each stage whose values change, and nothing for the stores the variant
+will write itself.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import shutil
 from dataclasses import dataclass, field as dc_field
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -23,16 +29,24 @@ from typing import Any, Mapping, Sequence
 import yaml
 
 from referia.assess.compute.pipeline import (
+    READ_STORE_ROLES,
+    WRITE_STORE_ROLES,
+    _iter_role_stores,
     _load_referia_stage_metas,
     _store_path_key,
     discover_pipeline_edges,
 )
+from referia.assess.row_records import stage_records_path
+from referia.assess.snapshots import git_ignores
 
 __all__ = [
     "DEFAULT_VARIANTS_FILE",
     "StudyStages",
     "Variant",
+    "VARIANTS_DIRNAME",
+    "VARIANT_FILENAME",
     "VariantError",
+    "build_variant_folder",
     "check_variants",
     "first_changed_stage",
     "load_study_stages",
@@ -42,6 +56,8 @@ __all__ = [
 ]
 
 DEFAULT_VARIANTS_FILE = "_data/10_multiverse/variants.yml"
+VARIANTS_DIRNAME = "_variants"
+VARIANT_FILENAME = "variant.yml"
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -215,3 +231,184 @@ def owned_stages(stages: StudyStages, variant: Variant) -> list[str]:
         return []
     owned = stages.descendants(first) | {first}
     return [s for s in stages.order if s in owned]
+
+
+# ---------------------------------------------------------------------------
+# Variant folders
+# ---------------------------------------------------------------------------
+
+
+def _mirror_path(root: Path, key: str, *, stage: str) -> Path | None:
+    """Study-relative path for a store key, or ``None`` when it is absolute.
+
+    An absolute path reads the same from the variant folder, so it needs no
+    mirroring. A relative path that climbs out of the study would land
+    somewhere else from inside ``_variants/<name>/``, so it is refused.
+    """
+    expanded = Path(os.path.expandvars(key))
+    if expanded.is_absolute():
+        return None
+    rel = Path(os.path.normpath(expanded))
+    if rel.parts and rel.parts[0] == "..":
+        raise VariantError(
+            f"{stage}: store path {key!r} leaves the study root, "
+            "so a variant folder cannot hold its own copy"
+        )
+    return rel
+
+
+def _stage_store_keys(
+    meta: Mapping[str, Any],
+) -> tuple[list[str], list[str], list[str]]:
+    """``(written, read, parameters)`` store path keys declared by a stage."""
+    written = [k for _, k in _iter_role_stores(meta, WRITE_STORE_ROLES)]
+    read = [k for _, k in _iter_role_stores(meta, READ_STORE_ROLES)]
+    params = _store_path_key(meta.get("parameters"))
+    return written, read, [params] if params else []
+
+
+def _place_shared(source: Path, target: Path, mode: str) -> None:
+    """Link or copy *source* to *target*; a real existing *target* is kept."""
+    if not source.exists():
+        return
+    if target.is_symlink():
+        target.unlink()
+    elif target.exists():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if mode == "link":
+        target.symlink_to(os.path.relpath(source, target.parent))
+    elif source.is_dir():
+        shutil.copytree(source, target)
+    else:
+        shutil.copy2(source, target)
+
+
+def _variant_parameters(stage: Mapping[str, Any], changes: Mapping[str, Any]) -> Any:
+    """The stage's parameters file content with *changes* applied."""
+    path = _parameters_path(stage)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if isinstance(data, Mapping) or data is None:
+        merged = dict(data or {})
+        merged.update(changes)
+        return merged
+    block = (stage.get("meta") or {}).get("parameters") or {}
+    index, select = block.get("index"), block.get("select")
+    records = [dict(r) if isinstance(r, Mapping) else r for r in data]
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        if index is None or select is None or record.get(index) == select:
+            record.update(changes)
+            break
+    return records
+
+
+def build_variant_folder(
+    study_root: str | Path,
+    variant: Variant,
+    stages: StudyStages,
+    *,
+    mode: str = "link",
+) -> Path:
+    """Create or refresh ``_variants/<variant.name>/`` and return its path.
+
+    Stage configs, shared stores (those written before the variant's first
+    changed stage, plus inputs no stage writes) and unchanged parameter files
+    are links to the primary study, or copies when ``mode="copy"``. Each
+    owned stage with changes gets a real ``parameters.yml`` holding the
+    variant's values. Stores written by owned stages are left absent until
+    the variant runs; any that already exist are never touched.
+
+    Refused unless ``_variants/`` is git-ignored, since variant folders hold
+    study text.
+    """
+    if mode not in ("link", "copy"):
+        raise VariantError(f"mode must be 'link' or 'copy', not {mode!r}")
+    check_variants(stages, [variant])
+    root = Path(study_root).expanduser().resolve()
+    if root != stages.root:
+        raise VariantError(f"stages were read from {stages.root}, not {root}")
+    owned = owned_stages(stages, variant)
+    if not owned:
+        raise VariantError(
+            f"variant {variant.name!r} changes no parameter value, so it has no "
+            "stages of its own to run"
+        )
+    probe = f"{VARIANTS_DIRNAME}/{variant.name}/{VARIANT_FILENAME}"
+    if git_ignores(root, probe) is False:
+        raise VariantError(
+            f"{VARIANTS_DIRNAME}/ is not ignored by git in {root}; variant folders "
+            f"hold study text, so add '{VARIANTS_DIRNAME}/' to .gitignore"
+        )
+
+    # Work out every path before touching the disk, so a refusal leaves
+    # nothing half built.
+    owned_set = set(owned)
+    owned_outputs: set[Path] = set()
+    shared: list[Path] = []
+    for sid in stages.order:
+        written, read, params = _stage_store_keys(stages.metas[sid]["meta"])
+        for key in written:
+            rel = _mirror_path(root, key, stage=sid)
+            if sid in owned_set:
+                if rel is None:
+                    raise VariantError(
+                        f"{sid}: output {key!r} is an absolute path, so the variant "
+                        "would overwrite the primary run's file"
+                    )
+                owned_outputs.add(rel)
+            elif rel is not None:
+                shared.append(rel)
+        for key in read + params:
+            rel = _mirror_path(root, key, stage=sid)
+            if rel is not None:
+                shared.append(rel)
+        if sid not in owned_set:
+            shared.append(stage_records_path(root, sid).relative_to(root))
+    for sid in stages.order:
+        shared.append(Path(stages.metas[sid]["path"]).relative_to(root))
+    changed: dict[str, Path] = {}
+    for sid in owned:
+        if not variant.set.get(sid):
+            continue
+        rel = _mirror_path(
+            root, _store_path_key(stages.metas[sid]["meta"]["parameters"]) or "", stage=sid
+        )
+        if rel is None:
+            raise VariantError(
+                f"{sid}: parameters file is an absolute path, so the variant "
+                "cannot hold its own values"
+            )
+        changed[sid] = rel
+    shared_paths = [p for p in dict.fromkeys(shared) if p not in owned_outputs]
+
+    folder = root / VARIANTS_DIRNAME / variant.name
+    folder.mkdir(parents=True, exist_ok=True)
+    real_params = set(changed.values())
+    for rel in shared_paths:
+        if rel not in real_params:
+            _place_shared(root / rel, folder / rel, mode)
+    for sid, rel in changed.items():
+        target = folder / rel
+        if target.is_symlink():
+            target.unlink()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        content = _variant_parameters(stages.metas[sid], variant.set[sid])
+        target.write_text(yaml.safe_dump(content, sort_keys=False), encoding="utf-8")
+
+    (folder / VARIANT_FILENAME).write_text(
+        yaml.safe_dump(
+            {
+                "name": variant.name,
+                "mode": mode,
+                "primary_root": str(root),
+                "first_changed_stage": first_changed_stage(stages, variant),
+                "owned_stages": owned,
+                "set": variant.set,
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    return folder
