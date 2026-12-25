@@ -85,6 +85,8 @@ def iter_configs(search_base: Path):
             below = path.relative_to(search_base).parts[:-1]
             if "_variants" in below:  # CIP-002F: linked copies of the study's configs
                 continue
+            if "_snapshots" in below or "_runs" in below:  # CIP-0030: copies and run records
+                continue
             found.append(path)
 
     def sort_key(path: Path):
