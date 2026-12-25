@@ -1,7 +1,7 @@
 ---
 id: "2026-12-25_cip002f-freshness-misses-inherited-stores"
 title: "Variants stay current when a store they read through inherit changes"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-25"
 last_updated: "2026-12-25"
@@ -37,11 +37,11 @@ extractions.
 
 ## Acceptance Criteria
 
-- [ ] A stage records every shared store and parameters file it reads, including those reached through one or more `inherit` links.
-- [ ] Changing an inherited shared store marks the variant `out_of_date`, naming the file and the earliest affected stage.
-- [ ] Stores and parameters owned by the variant are not listed as shared inputs.
-- [ ] Records written before this change are not called stale just because they lack the new entries. An unrecorded input counts as changed only if the primary file was modified after the recorded run started.
-- [ ] A config that cannot be read raises an error naming the stage.
+- [x] A stage records every shared store and parameters file it reads, including those reached through one or more `inherit` links.
+- [x] Changing an inherited shared store marks the variant `out_of_date`, naming the file and the earliest affected stage.
+- [x] Stores and parameters owned by the variant are not listed as shared inputs.
+- [x] Records written before this change are not called stale just because they lack the new entries. An unrecorded input counts as changed only if the primary file was modified after the recorded run started.
+- [x] A config that cannot be read raises an error naming the stage.
 
 ## Implementation Notes
 
@@ -65,3 +65,9 @@ one on a variant study is the gather, which is primary-only.
 ### 2026-12-25
 
 Task created.
+
+Fixed. `_shared_inputs` takes the stores from the resolved interface
+(`_resolved_reads`). `_changed_inputs` holds the comparison for both recording
+and reporting, with the rule for older records: the run start comes from the
+run's `run.yml`, and an input counts as changed when that file is missing.
+Tests are in `tests/test_cip002f_inherited_inputs.py`.

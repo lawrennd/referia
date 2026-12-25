@@ -99,7 +99,7 @@ The save functions themselves should also refuse to write through a link that le
 
 ### Keeping variants current
 
-A variant records the hashes of its shared inputs. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
+A variant records the hashes of its shared inputs. These are the config, stores and parameters each owned stage reads, including those it reaches through `inherit`, less anything the variant owns. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
 
 ### Run records and snapshots
 

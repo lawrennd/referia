@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 from dataclasses import dataclass, field as dc_field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -762,13 +763,64 @@ def _same_yaml(a: Path, b: Path) -> bool:
     )
 
 
+def _resolved_reads(folder: Path, primary: Path, stage: Mapping[str, Any]) -> list[str]:
+    """Store paths the stage reads once ``inherit`` is resolved.
+
+    A stage that inherits its input declares no store of its own, so its
+    frontmatter alone does not say what it reads. The resolved interface does,
+    with ``along`` and ``ignore`` applied, and opening it loads no store. The
+    folder's configs may be links into *primary*, so both are allowed roots.
+    """
+    from referia.config.interface import Interface
+
+    path = Path(stage["path"])
+    try:
+        interface = Interface.from_file(
+            user_file=path.name,
+            directory=str(path.parent),
+            allowed_roots=[str(folder), str(primary)],
+        )
+    except Exception as exc:
+        raise VariantError(f"{stage['id']}: cannot read the stage config: {exc}") from exc
+
+    keys: list[str] = []
+
+    def collect(block: Any) -> None:
+        if isinstance(block, Mapping):
+            key = _store_path_key(block)
+            if key:
+                keys.append(key)
+            collect(block.get("specifications"))
+        elif isinstance(block, list):
+            for item in block:
+                collect(item)
+
+    for role in sorted(READ_STORE_ROLES):
+        if role in interface:
+            collect(interface[role])
+    # Stores reached through ``inherit`` carry the folder's own path.
+    out = []
+    for key in keys:
+        full = Path(os.path.normpath(os.path.expandvars(key)))
+        if full.is_absolute() and full.is_relative_to(folder):
+            key = str(full.relative_to(folder))
+        out.append(key)
+    return list(dict.fromkeys(out))
+
+
 def _shared_inputs(
-    folder: Path, manifest: Mapping[str, Any], stages: StudyStages
+    folder: Path,
+    manifest: Mapping[str, Any],
+    stages: StudyStages,
+    *,
+    only: str | None = None,
 ) -> dict[str, dict[str, tuple[Path, Path]]]:
     """``{stage: {key: (path read by the run, primary path now)}}`` for each owned stage.
 
-    The shared inputs of an owned stage are its config, the stores it reads
-    that no owned stage writes, and its parameters file. The variant's own
+    With *only*, just that stage. The shared inputs of an owned stage are its
+    config, the stores it reads (through ``inherit`` too) that no owned stage
+    writes, and its parameters file. Parameters inherited from another owned
+    stage are that stage's to track. The variant's own
     parameters file is made from the primary's, and Save may reformat it, so
     the primary's is hashed instead unless the variant's was edited to hold
     other values.
@@ -776,24 +828,26 @@ def _shared_inputs(
     primary = Path(manifest["primary_root"])
     owned = [s for s in manifest["owned_stages"] if s in stages.metas]
     changes = manifest.get("set") or {}
-    owned_outputs: set[Path] = set()
+    owned_files: set[Path] = set()
     for sid in owned:
-        written, _, _ = _stage_store_keys(stages.metas[sid]["meta"])
-        for key in written:
+        written, _, params = _stage_store_keys(stages.metas[sid]["meta"])
+        for key in written + params:
             rel = _mirror_path(folder, key, stage=sid)
             if rel is not None:
-                owned_outputs.add(rel)
+                owned_files.add(rel)
     out: dict[str, dict[str, tuple[Path, Path]]] = {}
     for sid in owned:
-        _, read, params = _stage_store_keys(stages.metas[sid]["meta"])
+        if only is not None and sid != only:
+            continue
+        _, _, params = _stage_store_keys(stages.metas[sid]["meta"])
         md = Path(stages.metas[sid]["path"]).relative_to(stages.root)
         entries = {str(md): (folder / md, primary / md)}
-        for key in read:
+        for key in _resolved_reads(folder, primary, stages.metas[sid]):
             rel = _mirror_path(folder, key, stage=sid)
             if rel is None:
                 absolute = Path(os.path.expandvars(key))
                 entries[str(absolute)] = (absolute, absolute)
-            elif rel not in owned_outputs:
+            elif rel not in owned_files:
                 entries[str(rel)] = (folder / rel, primary / rel)
         for key in params:
             rel = _mirror_path(folder, key, stage=sid)
@@ -817,10 +871,49 @@ def _variant_context(folder: str | Path) -> tuple[Path, dict[str, Any], StudySta
 def stage_input_hashes(folder: str | Path, stage_id: str) -> dict[str, str | None]:
     """Hashes of the shared inputs *stage_id* reads in the variant folder, as read now."""
     root, manifest, stages = _variant_context(folder)
-    entries = _shared_inputs(root, manifest, stages).get(stage_id)
+    entries = _shared_inputs(root, manifest, stages, only=stage_id).get(stage_id)
     if entries is None:
         raise VariantError(f"{stage_id} is not one of the variant's own stages")
     return {key: _content_hash(read) for key, (read, _) in entries.items()}
+
+
+def _changed_inputs(
+    folder: Path,
+    record: Mapping[str, Any],
+    hashes: Mapping[str, str | None],
+    entries: Mapping[str, tuple[Path, Path]],
+) -> list[str]:
+    """Inputs in *hashes* that differ from those *record* was made with.
+
+    A record may lack an input the stage reads: those made before inherited
+    stores were tracked do. Such an input counts as changed only when the
+    primary file was modified after the recorded run started, so that an old
+    record does not ask for a costly rerun by itself.
+    """
+    recorded = record.get("inputs") or {}
+    changed = []
+    for key, value in hashes.items():
+        if key in recorded:
+            if recorded[key] != value:
+                changed.append(key)
+        elif _modified_since_run(entries[key][1], folder, str(record.get("run_id") or "")):
+            changed.append(key)
+    return sorted(changed) + sorted(k for k in recorded if k not in hashes)
+
+
+def _modified_since_run(path: Path, folder: Path, run_id: str) -> bool:
+    """Whether *path* changed after the run started; true when that is not known."""
+    from referia.assess.run_record import run_summary_path
+
+    if not path.exists():
+        return False
+    try:
+        summary = yaml.safe_load(run_summary_path(folder, run_id).read_text(encoding="utf-8"))
+        started = datetime.fromisoformat(str(summary["started_at"]).replace("Z", "+00:00"))
+        modified = path.stat().st_mtime
+        return modified > started.timestamp()
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
+        return True
 
 
 def _write_manifest(root: Path, manifest: Mapping[str, Any]) -> None:
@@ -849,10 +942,10 @@ def record_stage_inputs(
     root, manifest, stages = _variant_context(folder)
     records = dict(manifest.get(STAGE_INPUTS_KEY) or {})
     previous = records.get(stage_id)
-    if previous is not None and not refreshed and (
-        previous.get("stale") or previous.get("inputs") != dict(hashes)
-    ):
-        return False
+    if previous is not None and not refreshed:
+        entries = _shared_inputs(root, manifest, stages, only=stage_id)[stage_id]
+        if previous.get("stale") or _changed_inputs(root, previous, hashes, entries):
+            return False
     records[stage_id] = {"run_id": run_id, "inputs": dict(hashes)}
     owned = set(manifest["owned_stages"])
     for sid in stages.descendants(stage_id) & owned:
@@ -883,6 +976,7 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
         return {"status": "not_run", "changed": [], "stale_stages": list(owned),
                 "rerun_from": owned[0] if owned else None}
     inputs = _shared_inputs(root, manifest, stages)
+    hashed: dict[Path, str | None] = {}  # several stages read the same file
     changed: list[str] = []
     stale: list[str] = []
     for sid in owned:
@@ -894,12 +988,13 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
         if record.get("stale"):
             changed.append(f"{sid}: {record['stale']}")
             stale.append(sid)
-        recorded = record.get("inputs") or {}
-        moved = sorted(
-            key for key, (_, now) in inputs.get(sid, {}).items()
-            if recorded.get(key) != _content_hash(now)
-        )
-        moved += sorted(k for k in recorded if k not in inputs.get(sid, {}))
+        entries = inputs.get(sid, {})
+        now = {}
+        for key, (_, path) in entries.items():
+            if path not in hashed:
+                hashed[path] = _content_hash(path)
+            now[key] = hashed[path]
+        moved = _changed_inputs(root, record, now, entries)
         for key in moved:
             if key not in changed:
                 changed.append(key)
