@@ -38,6 +38,8 @@ RUN_RUNTIME_DIRNAME = ".referia-run"
 RUN_LOCK_FILENAME = "lock.json"
 RUN_MARKER_FILENAME = "marker.json"
 RUN_STATUS_FILENAME = "status.json"
+RUN_STOP_FILENAME = "stop.json"
+STOP_MODES = ("after_batch", "now")
 
 _ARG_UNSET = object()
 
@@ -682,6 +684,7 @@ class PopulateBatchResult:
     has_more: bool = False
     missing_compute_spec: bool = False
     records: list[Any] = dc_field(default_factory=list)
+    stopped: bool = False
 
 
 def _with_forced_refresh(compute_spec: Any) -> Any:
@@ -904,12 +907,16 @@ def run_populate_all_rows(
     on_batch: Callable[[PopulateBatchResult], None] | None = None,
     on_row_error: Callable[[Exception, str, Any], None] | None = None,
     on_flush_error: Callable[[Exception, str | None], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> PopulateBatchResult:
     """Run every eligible row of *btn_spec* across ``reviewer.index_list()``.
 
     Ignores UI session filters, executes in ``args.batch`` chunks flushing
     after each batch, and attempts any failing row at most once. A button with
     ``args.grain: corpus`` runs on the first row only.
+
+    *should_stop* is asked after each batch that leaves rows to do; when it
+    returns ``True`` the loop ends early and the result has ``stopped=True``.
     """
     all_rows = list(reviewer.index_list())
     if _populate_corpus_grain(btn_spec):
@@ -938,6 +945,7 @@ def run_populate_all_rows(
     seen: set[str] = set()
     attempted_failed: set[Any] = set()
     saved_ok = True
+    stopped = False
 
     while True:
         step = run_populate_step_batch(
@@ -970,6 +978,9 @@ def run_populate_all_rows(
         # Check if all non-failed rows are now accounted for.
         if step.n_skipped + step.n_ok + len(attempted_failed) >= len(all_rows):
             break
+        if should_stop is not None and should_stop():
+            stopped = True
+            break
 
     return PopulateBatchResult(
         field=str(field),
@@ -986,8 +997,9 @@ def run_populate_all_rows(
         failures=all_failures,
         overwrite_seen=seen,
         saved_ok=saved_ok,
-        has_more=False,
+        has_more=stopped,
         records=all_records,
+        stopped=stopped,
     )
 
 
@@ -1128,6 +1140,114 @@ def read_run_status(study_root: str | Path) -> dict[str, Any] | None:
         return data if isinstance(data, dict) else None
     except (OSError, json.JSONDecodeError):
         return None
+
+
+# ---------------------------------------------------------------------------
+# Stopping a run (CIP-0031)
+# ---------------------------------------------------------------------------
+
+
+class RunNotActiveError(LookupError):
+    """Raised when a stop is asked for but no matching run holds the lock."""
+
+
+def _stop_summary(stop: Mapping[str, Any]) -> dict[str, Any]:
+    return {"mode": stop.get("mode"), "requested_at": stop.get("requested_at")}
+
+
+def read_stop_request(study_root: str | Path, run_id: str) -> dict[str, Any] | None:
+    """Return the pending stop request for *run_id*, or ``None``.
+
+    A request written for another run is ignored.
+    """
+    path = _runtime_dir(study_root) / RUN_STOP_FILENAME
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict) or str(data.get("run_id")) != str(run_id):
+        return None
+    return data
+
+
+def clear_stop_request(study_root: str | Path) -> None:
+    """Remove ``.referia-run/stop.json`` if present."""
+    _unlink_quietly(_runtime_dir(study_root) / RUN_STOP_FILENAME)
+
+
+def request_run_stop(
+    study_root: str | Path,
+    *,
+    run_id: str | None = None,
+    mode: str = "after_batch",
+    source: str = "cli",
+) -> dict[str, Any]:
+    """Ask the active run to stop; returns the request written to ``stop.json``.
+
+    With no *run_id* the active lock's run is asked. Raises
+    :class:`RunNotActiveError` when no run holds the lock or *run_id* does not
+    match it. A pending ``now`` request is never downgraded to ``after_batch``.
+    """
+    if mode not in STOP_MODES:
+        raise ValueError(f"stop mode must be one of {STOP_MODES}, not {mode!r}")
+    active = read_active_run_lock(study_root)
+    if active is None:
+        raise RunNotActiveError(f"No run is active under {study_root}")
+    active_id = str(active.get("run_id"))
+    if run_id is not None and str(run_id) != active_id:
+        raise RunNotActiveError(f"Run {run_id!r} is not the active run ({active_id!r})")
+    pending = read_stop_request(study_root, active_id)
+    if pending is not None and pending.get("mode") == "now":
+        return pending
+    request = {
+        "run_id": active_id,
+        "mode": mode,
+        "requested_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": str(source),
+        "pid": active.get("pid"),
+    }
+    _atomic_write_json(_runtime_dir(study_root) / RUN_STOP_FILENAME, request)
+    status = read_run_status(study_root)
+    if status is not None and str(status.get("run_id")) == active_id:
+        _atomic_write_json(
+            _runtime_dir(study_root) / RUN_STATUS_FILENAME,
+            {**status, "stop_requested": _stop_summary(request)},
+        )
+    return request
+
+
+def stop_run_now(
+    study_root: str | Path,
+    *,
+    run_id: str | None = None,
+    process: Any = None,
+    source: str = "cli",
+) -> bool:
+    """Record a ``now`` stop and send SIGTERM to the run; ``False`` if none matches.
+
+    *process* (a :class:`subprocess.Popen`) is terminated directly; otherwise
+    the PID comes from the active lock. Never sends SIGKILL.
+    """
+    try:
+        request = request_run_stop(study_root, run_id=run_id, mode="now", source=source)
+    except RunNotActiveError:
+        request = None
+    if process is not None:
+        if process.poll() is not None:
+            return False
+        process.terminate()
+        return True
+    if request is None or not pid_is_alive(request.get("pid")):
+        return False
+    import signal
+
+    try:
+        os.kill(int(request["pid"]), signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True
 
 
 def _stage_identifiers_for_config(
@@ -1283,6 +1403,9 @@ class RunLockHandle:
         }
         if error:
             status_payload["error"] = str(error)
+        stop = read_stop_request(self.study_root, self.run_id)
+        if stop is not None:
+            status_payload["stop_requested"] = _stop_summary(stop)
         _atomic_write_json(status_path, status_payload)
 
     def release(self, *, state: str = "completed", error: str | None = None) -> None:
@@ -1298,6 +1421,7 @@ class RunLockHandle:
             event="run_finished",
             stage=None,
         )
+        clear_stop_request(self.study_root)
         self._write_status(state=state, error=error)
         try:
             if self.lock_path.is_file():
@@ -1366,6 +1490,7 @@ def acquire_run_lock(
                 os.write(fd, json.dumps(payload, indent=2, sort_keys=True).encode("utf-8"))
             finally:
                 os.close(fd)
+            clear_stop_request(root_res)
             handle = RunLockHandle(root_res, lock_path, payload)
             handle._write_status(state="running")
             return handle

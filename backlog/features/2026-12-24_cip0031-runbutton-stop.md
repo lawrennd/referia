@@ -2,10 +2,10 @@
 id: "2026-12-24_cip0031-runbutton-stop"
 title: "RunButton: Stop after batch and Stop now buttons"
 category: "features"
-status: "Ready"
+status: "In Progress"
 priority: "Medium"
 created: "2026-12-24"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -30,11 +30,11 @@ batch…" and only the Stop now button.
 
 ## Acceptance Criteria
 
-- [ ] Both modes return the status panel, so polling continues until the run ends.
-- [ ] An unknown `run_id` is refused (`_known_run_id`).
-- [ ] The route uses the stored `Popen` handle from `_processes(request)` when it has one.
-- [ ] The pending message appears after a stop after batch.
-- [ ] Root variants with `config_path` exist, like the plan, start and status routes.
+- [x] Both modes return the status panel, so polling continues until the run ends.
+- [x] An unknown `run_id` is refused (`_known_run_id`).
+- [x] The route uses the stored `Popen` handle from `_processes(request)` when it has one.
+- [x] The pending message appears after a stop after batch.
+- [x] Root variants with `config_path` exist, like the plan, start and status routes.
 - [ ] The RunButton docs describe both stops.
 
 ## Related
@@ -46,3 +46,7 @@ batch…" and only the Stop now button.
 ### 2026-12-24
 
 Task created with Ready status when CIP-0031 was accepted.
+
+### 2026-12-25
+
+In Progress. Routes, buttons, pending message and root variants done and tested. Outstanding: RunButton docs (no page exists yet; deferred to CIP compression).

@@ -2841,7 +2841,12 @@ class WebReviewer:
                     continue
                 workers = min(concurrency, len(pooled))
                 with ThreadPoolExecutor(max_workers=workers) as pool:
-                    outcomes = list(pool.map(compute.call, pooled))
+                    try:
+                        outcomes = list(pool.map(compute.call, pooled))
+                    except KeyboardInterrupt:
+                        # A stop (SIGTERM is raised as KeyboardInterrupt) must not run queued calls.
+                        pool.shutdown(wait=False, cancel_futures=True)
+                        raise
                 for plan, outcome in zip(pooled, outcomes):
                     try:
                         compute.apply(self._data, plan, outcome)

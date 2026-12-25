@@ -2,10 +2,10 @@
 id: "2026-12-24_cip0031-stop-request-file"
 title: "Stop request file and helpers in runner.py"
 category: "features"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-24"
-last_updated: "2026-12-24"
+last_updated: "2026-12-25"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies: []
@@ -29,11 +29,11 @@ New functions in `referia/assess/runner.py`:
 
 ## Acceptance Criteria
 
-- [ ] `request_run_stop` with no `run_id` uses the active lock's; it raises when no run is active or the `run_id` does not match.
-- [ ] `read_stop_request` returns `None` for a request naming another `run_id`.
-- [ ] The run clears `stop.json` when it takes the lock and when it releases it.
-- [ ] `status.json` carries `stop_requested: {mode, requested_at}` while a request is pending.
-- [ ] Unit tests cover request, read, clear, a mismatched `run_id` and no active run.
+- [x] `request_run_stop` with no `run_id` uses the active lock's; it raises when no run is active or the `run_id` does not match.
+- [x] `read_stop_request` returns `None` for a request naming another `run_id`.
+- [x] The run clears `stop.json` when it takes the lock and when it releases it.
+- [x] `status.json` carries `stop_requested: {mode, requested_at}` while a request is pending.
+- [x] Unit tests cover request, read, clear, a mismatched `run_id` and no active run.
 
 ## Implementation Notes
 
@@ -50,3 +50,7 @@ file.
 ### 2026-12-24
 
 Task created with Ready status when CIP-0031 was accepted.
+
+### 2026-12-25
+
+Completed. All criteria met; tests in `tests/test_cip0031_stop_run.py`. `stop.json` is written atomically like the lock.

@@ -323,6 +323,23 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Variant declarations, relative to --root (default: %(default)s).",
     )
 
+    stop = subparsers.add_parser(
+        "stop",
+        help="Ask the active referia run to stop",
+        description=(
+            "Ask the run holding the study-root lock to stop after its current "
+            "batch (the rows done so far are saved), or with --now to stop at "
+            "once (the current batch is lost) (CIP-0031).  Does not wait for "
+            "the run to end."
+        ),
+    )
+    stop.add_argument("--root", default=".", metavar="DIR",
+                      help="Study root of the run (default: .).")
+    stop.add_argument("--run-id", default=None, metavar="ID",
+                      help="Only stop the run with this id.")
+    stop.add_argument("--now", action="store_true",
+                      help="Stop at once (SIGTERM); the current batch is lost.")
+
     variants = subparsers.add_parser(
         "variants",
         help="List and remove a study's variant folders",
@@ -447,6 +464,8 @@ def main(argv=None):
         _migrate(args)
     elif args.command == "run":
         _run(args)
+    elif args.command == "stop":
+        _stop(args)
     elif args.command == "variants":
         _variants(args)
     elif args.command == "snapshot":
@@ -958,6 +977,8 @@ def _run(args):
             print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed", flush=True)
         elif event == "stage_saved":
             print(f"  saved {info['stage']}", flush=True)
+        elif event == "stage_stopped":
+            print(f"  stopped in {info['stage']}; rows done so far are saved", flush=True)
         elif event == "snapshot_taken" and info["snapshot"]:
             print(f"Snapshot {info['snapshot']}", flush=True)
         elif event == "checks_finished":
@@ -1005,6 +1026,8 @@ def _run(args):
                     status = fresh["status"].replace("_", " ")
                     print(f"Variant {name} is {status}"
                           + (f": {', '.join(fresh['changed'])}" if fresh["changed"] else ""))
+            if result.state == "stopped":
+                break
             if multi and not result.ok and not args.allow_partial:
                 if args.format == "text":
                     print(f"Stopped after variant {name}; pass --allow-partial to run the rest.")
@@ -1026,8 +1049,33 @@ def _run(args):
         else:
             out = {**_run_result_json(results[0][1]), **_freshness_json(names[0])}
         print(json.dumps(out, indent=2, default=str))
+    if any(r is not None and r.state == "stopped" for _, r in results):
+        print("Run stopped after batch.", file=sys.stderr)
+        sys.exit(130)
     ok = len(results) == len(plans) and all(r is not None and r.ok for _, r in results)
     sys.exit(0 if ok else 1)
+
+
+def _stop(args):
+    """Implement ``referia stop`` (CIP-0031): ask the active run to stop."""
+    from referia.assess.runner import RunNotActiveError, request_run_stop, stop_run_now
+
+    if args.now:
+        if not stop_run_now(args.root, run_id=args.run_id, source="cli"):
+            print(f"error: no matching run is active under {args.root}.", file=sys.stderr)
+            sys.exit(2)
+        print("Asked the run to stop now; the current batch is lost.")
+        sys.exit(0)
+    try:
+        request = request_run_stop(args.root, run_id=args.run_id, source="cli")
+    except RunNotActiveError as exc:
+        print(f"error: {exc}.", file=sys.stderr)
+        sys.exit(2)
+    if request.get("mode") == "now":
+        print(f"Run {request['run_id']} is already stopping now.")
+    else:
+        print(f"Asked run {request['run_id']} to stop after its current batch.")
+    sys.exit(0)
 
 
 def _variants(args):

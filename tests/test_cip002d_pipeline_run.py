@@ -242,7 +242,7 @@ def fake_run(tmp_path, monkeypatch):
         reviewers[name] = _FakeReviewer("_a" if name == "s1" else "_b")
         return reviewers[name]
 
-    def _run_all(reviewer, field, spec, *, force_refresh=False, on_batch=None):
+    def _run_all(reviewer, field, spec, *, force_refresh=False, on_batch=None, should_stop=None):
         fail = 1 if field == "_a" else 0
         out = PopulateBatchResult(field=field, label=field, target="t", n_total=2,
                                   n_ok=2 - fail, n_fail=fail)
