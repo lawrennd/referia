@@ -1,7 +1,7 @@
 ---
 id: "2026-12-25_cip002f-changed-settings-marked-current"
 title: "Editing a variant's settings leaves its old results marked current"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-25"
 last_updated: "2026-12-25"
@@ -34,12 +34,12 @@ to `not_run` although its results have not changed.
 
 ## Acceptance Criteria
 
-- [ ] Before a rebuild, a variant whose declared values differ from its folder is `out_of_date`, and the reason names the stage.
-- [ ] After a rebuild, a run without `--refresh` does not make an affected stage `current`; a run with `--refresh` does.
-- [ ] Stages before the earliest changed setting keep their records.
-- [ ] Marking a finished stage `primary_only` keeps the records of the other stages.
-- [ ] A variant that has never run becomes `current` on its first run without `--refresh`.
-- [ ] A stage that becomes owned does not start from the primary's linked or copied output.
+- [x] Before a rebuild, a variant whose declared values differ from its folder is `out_of_date`, and the reason names the stage.
+- [x] After a rebuild, a run without `--refresh` does not make an affected stage `current`; a run with `--refresh` does.
+- [x] Stages before the earliest changed setting keep their records.
+- [x] Marking a finished stage `primary_only` keeps the records of the other stages.
+- [x] A variant that has never run becomes `current` on its first run without `--refresh`.
+- [x] A stage that becomes owned does not start from the primary's linked or copied output.
 
 ## Implementation Notes
 
@@ -57,3 +57,10 @@ stages that need a refresh in `variant.yml`.
 ### 2026-12-25
 
 Task created.
+
+Fixed. `variant_statuses` compares each folder with its declaration
+(`_against_declaration`), and `build_variant_folder` carries over only the
+records that still apply (`_carry_over`). `variant_status` now also reads the
+declaration. A rebuilt variant with no current stage stays `not_run`, as before,
+with the reason in `changed`. Tests are in
+`tests/test_cip002f_changed_settings.py`.

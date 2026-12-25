@@ -899,9 +899,10 @@ def _run(args):
 
     def _freshness_text(name):
         fresh = freshness.get(name)
-        if not fresh or fresh["status"] != "out_of_date":
+        if not fresh or not fresh["changed"]:
             return ""
-        line = f"Out of date: {', '.join(fresh['changed'])}"
+        label = "Out of date" if fresh["status"] == "out_of_date" else "Not run with these settings"
+        line = f"{label}: {', '.join(fresh['changed'])}"
         if not args.refresh:
             line += "\n  pass --refresh to recompute rows already filled"
         return line + "\n"

@@ -101,6 +101,8 @@ The save functions themselves should also refuse to write through a link that le
 
 A variant records the hashes of its shared inputs. These are the config, stores and parameters each owned stage reads, including those it reaches through `inherit`, less anything the variant owns. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
 
+The same applies when a variant's own settings change. Until the folder is rebuilt, the variant is out of date with `variants.yml`. After a rebuild, the stages that hold rows from the old settings are listed under `needs_refresh` in `variant.yml` and become current only when run with `--refresh`. Stages before the earliest changed setting keep their records. (Added 2026-12-25.)
+
 ### Run records and snapshots
 
 With CIP-0030, each variant folder has its own `_runs/` and `_snapshots/`, beside its own `_data/`. A variant's `run.yml` names the primary run whose stores it shares, and its snapshots copy only the stores it owns. Checks with `max_change` compare a variant with its own earlier accepted runs, never with the primary run.
@@ -172,6 +174,8 @@ Studies without a variants file are unaffected. Primary store paths do not chang
 - [x] Page discovery exclusion and serving (`_variants` skipped by page scans, hub and `check`; `referia serve --project-root`; a variant's config links may lead to its primary study)
 - [x] Commands (`referia run --variant/--all-variants`, `referia variants list|clean`)
 - [x] Out-of-date reporting
+- [x] Own `parameters.yml` for each owned stage (bug, 2026-12-25)
+- [x] Out-of-date reporting covers inherited stores and changed settings, and ignores reruns that compute nothing (bugs, 2026-12-25)
 
 ## References
 
