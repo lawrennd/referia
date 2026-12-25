@@ -2095,6 +2095,22 @@ async def get_document(request: Request, path: str):
 # ===========================================================================
 
 
+def _variant_link_roots(root: Path) -> list[Path]:
+    """The primary study a variant folder's config links may lead to (CIP-002F).
+
+    Empty for any folder that is not a variant, so the jail is unchanged there.
+    """
+    from referia.assess.variants import VariantError, read_variant_manifest
+
+    try:
+        manifest = read_variant_manifest(root)
+    except (VariantError, OSError, ValueError):
+        return []
+    if manifest is None:
+        return []
+    return [Path(manifest["primary_root"]).expanduser().resolve()]
+
+
 def _resolve_config_path(root: str, url_path: str) -> tuple[Path, str]:
     """Map a URL path to ``(config_file, user_file)`` under *root*.
 
@@ -2114,7 +2130,9 @@ def _resolve_config_path(root: str, url_path: str) -> tuple[Path, str]:
 
     try:
         if clean and is_explicit_config_path(clean):
-            candidate = safe_path_under_root(root_p, clean)
+            candidate = safe_path_under_root(
+                root_p, clean, link_roots=_variant_link_roots(root_p)
+            )
             user_file = candidate.name
         elif clean:
             config_dir = safe_path_under_root(root_p, clean)
@@ -2200,13 +2218,23 @@ def _build_reviewer(app_state, config_file: Path, user_file: str):
         root = getattr(app_state, "root", None)
         if root:
             extra_roots.append(str(root))
+        # CIP-002F: a variant folder is served with the study's folder named as
+        # the project root, so candidate code resolves there.  Last, so it is
+        # also the stop for site constants, as in the runner.
+        project_root = getattr(app_state, "project_root", None)
+        if project_root:
+            extra_roots.append(str(project_root))
         return WebReviewer(
             user_file,
             str(config_file.parent),
             allowed_roots=extra_roots or None,
             compute_profile=getattr(app_state, "compute_profile", None),
             candidate_paths=getattr(app_state, "candidate_paths", None),
-            project_root=str(root) if root else str(config_file.parent),
+            project_root=(
+                str(project_root)
+                if project_root
+                else str(root) if root else str(config_file.parent)
+            ),
         )
     except Exception as exc:
         log.exception("Failed to load config %s", config_file)

@@ -68,6 +68,18 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     serve.add_argument(
+        "--project-root",
+        dest="project_root",
+        default=None,
+        metavar="DIR",
+        help=(
+            "Folder that holds the study's candidate code when it is not the "
+            "served folder (CIP-002F).  Use it to serve a variant: "
+            "--root _variants/k60 --project-root .  Candidate paths must "
+            "still resolve inside this folder."
+        ),
+    )
+    serve.add_argument(
         "--host",
         default="127.0.0.1",
         help="Network interface to bind (default: 127.0.0.1)",
@@ -415,6 +427,7 @@ def _serve(args):
                 urls=getattr(args, "urls", None),
                 compute_profile=compute_profile,
                 candidate_paths=candidate_paths,
+                project_root=getattr(args, "project_root", None),
             )
         except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -430,6 +443,8 @@ def _serve(args):
         print(f"  Root:   {args.root}")
         url_mode = getattr(app.state, "url_mode", "path")
         print(f"  URLs:   {url_mode}")
+        if getattr(args, "project_root", None):
+            print(f"  Project root: {args.project_root}")
         if compute_profile:
             print(f"  Compute profile: {compute_profile}")
         if candidate_paths:
@@ -447,8 +462,9 @@ def _serve(args):
                 directory=directory,
                 compute_profile=compute_profile,
                 candidate_paths=candidate_paths,
+                project_root=getattr(args, "project_root", None),
             )
-        except ValueError as exc:
+        except (NotADirectoryError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             sys.exit(1)
         print(f"Starting referia review interface at http://{args.host}:{args.port}")

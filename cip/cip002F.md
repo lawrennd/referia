@@ -167,7 +167,7 @@ Studies without a variants file are unaffected. Primary store paths do not chang
 - [x] Variant file and checks
 - [x] Folder builder
 - [x] Write protection (runner checks and saving functions refuse links leaving the variant folder)
-- [ ] Page discovery exclusion
+- [x] Page discovery exclusion and serving (`_variants` skipped by page scans, hub and `check`; `referia serve --project-root`; a variant's config links may lead to its primary study)
 - [ ] Commands
 - [ ] Out-of-date reporting
 
