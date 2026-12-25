@@ -61,6 +61,37 @@ def run_summary_path(study_root: str | Path, run_id: str) -> Path:
     return Path(study_root).expanduser().resolve() / RUNS_DIRNAME / safe / RUN_SUMMARY_FILENAME
 
 
+def iter_run_summaries(study_root: str | Path):
+    """Yield each readable ``run.yml`` under *study_root*, with ``_written_ns`` added."""
+    runs = Path(study_root) / RUNS_DIRNAME
+    if not runs.is_dir():
+        return
+    for path in runs.glob(f"*/{RUN_SUMMARY_FILENAME}"):
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            written = path.stat().st_mtime_ns
+        except (OSError, yaml.YAMLError):
+            continue
+        if isinstance(data, dict):
+            yield {**data, "_written_ns": written}
+
+
+def run_started_key(data: Mapping[str, Any]) -> tuple[str, int, str]:
+    """Sort key ordering run summaries by when they started."""
+    # started_at is to the second; when the summary was last written orders
+    # runs that started in the same second.
+    return (
+        str(data.get("started_at") or ""),
+        int(data.get("_written_ns") or 0),
+        str(data.get("run_id") or ""),
+    )
+
+
+def latest_run_summary(study_root: str | Path) -> dict[str, Any] | None:
+    """The summary of the most recently started run under *study_root*, or ``None``."""
+    return max(iter_run_summaries(study_root), key=run_started_key, default=None)
+
+
 def _git(cwd: Path, *args: str) -> str | None:
     try:
         proc = subprocess.run(

@@ -55,8 +55,12 @@ __all__ = [
     "load_study_stages",
     "load_variants",
     "owned_stages",
+    "prepare_variants",
     "read_variant_manifest",
+    "remove_variant_folder",
     "stage_parameter_values",
+    "variant_folder",
+    "variant_statuses",
 ]
 
 DEFAULT_VARIANTS_FILE = "_data/10_multiverse/variants.yml"
@@ -491,3 +495,140 @@ def assert_writable_store(path: str | Path, study_root: str | Path) -> None:
             "the store is shared with the primary run",
             target,
         ) from None
+
+
+# ---------------------------------------------------------------------------
+# Commands: prepare, list and remove variant folders
+# ---------------------------------------------------------------------------
+
+
+def variant_folder(study_root: str | Path, name: str) -> Path:
+    """``<study_root>/_variants/<name>``; *name* must be a safe folder name."""
+    if not _SAFE_NAME.match(str(name)):
+        raise VariantError(f"{name!r} is not a variant name")
+    return Path(study_root).expanduser().resolve() / VARIANTS_DIRNAME / str(name)
+
+
+def _refuse_variant_study(root: Path) -> None:
+    if read_variant_manifest(root) is not None:
+        raise VariantError(
+            f"{root} is a variant folder; give the primary study as --root"
+        )
+
+
+def prepare_variants(
+    study_root: str | Path,
+    names: Sequence[str] | None = None,
+    *,
+    variants_file: str | Path = DEFAULT_VARIANTS_FILE,
+) -> list[Path]:
+    """Build or refresh the folders of the named variants (all when *names* is ``None``).
+
+    Every variant is checked before any folder is touched. A folder that
+    already exists keeps the mode (link or copy) it was built with.
+    """
+    root = Path(study_root).expanduser().resolve()
+    _refuse_variant_study(root)
+    declared = load_variants(root, variants_file)
+    if not declared:
+        raise VariantError(f"no variants declared in {root / variants_file}")
+    stages = load_study_stages(root)
+    check_variants(stages, declared)
+    by_name = {v.name: v for v in declared}
+    wanted = list(by_name) if names is None else list(names)
+    unknown = [n for n in wanted if n not in by_name]
+    if unknown:
+        raise VariantError(
+            f"unknown variant(s) {', '.join(unknown)}; declared: {', '.join(by_name)}"
+        )
+    for name in wanted:
+        if not owned_stages(stages, by_name[name]):
+            raise VariantError(
+                f"variant {name!r} changes no parameter value, so it has no "
+                "stages of its own to run"
+            )
+    folders = []
+    for name in wanted:
+        existing = read_variant_manifest(variant_folder(root, name))
+        mode = (existing or {}).get("mode") or "link"
+        folders.append(build_variant_folder(root, by_name[name], stages, mode=mode))
+    return folders
+
+
+def variant_statuses(
+    study_root: str | Path, *, variants_file: str | Path = DEFAULT_VARIANTS_FILE
+) -> list[dict[str, Any]]:
+    """One entry per declared variant, then any folder no longer declared.
+
+    Each entry has ``name``, ``first_changed_stage``, ``mode`` (``None`` until
+    built), ``declared``, ``built``, ``last_run`` and ``state``.
+    """
+    from referia.assess.run_record import latest_run_summary
+
+    root = Path(study_root).expanduser().resolve()
+    _refuse_variant_study(root)
+    declared = load_variants(root, variants_file)
+    stages = load_study_stages(root) if declared else None
+    names = [v.name for v in declared]
+    base = root / VARIANTS_DIRNAME
+    if base.is_dir():
+        names += sorted(
+            p.name for p in base.iterdir()
+            if p.name not in names and (p / VARIANT_FILENAME).is_file()
+        )
+    by_name = {v.name: v for v in declared}
+    entries = []
+    for name in names:
+        folder = base / name
+        manifest = read_variant_manifest(folder) if (folder / VARIANT_FILENAME).is_file() else None
+        variant = by_name.get(name)
+        if variant is not None and stages is not None:
+            first = first_changed_stage(stages, variant)
+        else:
+            first = (manifest or {}).get("first_changed_stage")
+        last = latest_run_summary(folder) if manifest is not None else None
+        if manifest is None:
+            state = "not built"
+        elif last is None:
+            state = "not run"
+        else:
+            state = str(last.get("state"))
+        entries.append({
+            "name": name,
+            "first_changed_stage": first,
+            "mode": (manifest or {}).get("mode"),
+            "declared": variant is not None,
+            "built": manifest is not None,
+            "last_run": None if last is None else {
+                "run_id": last.get("run_id"),
+                "started_at": last.get("started_at"),
+                "finished_at": last.get("finished_at"),
+            },
+            "state": state,
+        })
+    return entries
+
+
+def remove_variant_folder(study_root: str | Path, name: str) -> Path:
+    """Delete ``_variants/<name>/`` without following any link inside it.
+
+    Links are removed, never their targets, so the primary study is left
+    untouched. Refused when the folder is itself a link, has no
+    ``variant.yml``, or a run holds its lock.
+    """
+    from referia.assess.runner import read_active_run_lock
+
+    root = Path(study_root).expanduser().resolve()
+    _refuse_variant_study(root)
+    folder = variant_folder(root, name)
+    if folder.is_symlink():
+        raise VariantError(f"{folder} is a link; remove it by hand")
+    if not (folder / VARIANT_FILENAME).is_file():
+        raise VariantError(f"{folder} is not a variant folder (no {VARIANT_FILENAME})")
+    lock = read_active_run_lock(folder)
+    if lock is not None:
+        raise VariantError(
+            f"run {lock.get('run_id')!r} is active in {folder}; stop it before removing"
+        )
+    shutil.rmtree(folder)
+    return folder
