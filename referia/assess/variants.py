@@ -45,9 +45,12 @@ __all__ = [
     "Variant",
     "VARIANTS_DIRNAME",
     "VARIANT_FILENAME",
+    "SharedStoreError",
     "VariantError",
+    "assert_writable_store",
     "build_variant_folder",
     "check_variants",
+    "find_variant_root",
     "first_changed_stage",
     "load_study_stages",
     "load_variants",
@@ -65,6 +68,17 @@ _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 class VariantError(ValueError):
     """Raised when the variants file or a variant in it is invalid."""
+
+
+class SharedStoreError(VariantError):
+    """Raised when a variant would write to a store it shares with the primary run.
+
+    ``path`` is the store that was refused.
+    """
+
+    def __init__(self, message: str, path: Path) -> None:
+        super().__init__(message)
+        self.path = Path(path)
 
 
 @dataclass
@@ -427,3 +441,53 @@ def read_variant_manifest(root: str | Path) -> dict[str, Any] | None:
     if missing:
         raise VariantError(f"{path} has no {', '.join(missing)}")
     return dict(data)
+
+
+def find_variant_root(path: str | Path) -> Path | None:
+    """The variant folder containing *path* (a file or folder), or ``None``.
+
+    Walks up from *path* looking for ``variant.yml``, so a page in a
+    sub-folder of a variant still finds its variant. A primary study has no
+    manifest and gives ``None``.
+    """
+    here = Path(os.path.abspath(Path(path).expanduser()))
+    for folder in (here, *here.parents):
+        if (folder / VARIANT_FILENAME).is_file():
+            return folder
+    return None
+
+
+def assert_writable_store(path: str | Path, study_root: str | Path) -> None:
+    """Raise :class:`SharedStoreError` unless *path* is safe to write from a variant.
+
+    *study_root* is the variant folder. A store is refused when it is a link,
+    or lies under a link, or resolves outside the variant folder: writing to
+    it would change the primary run's file. A store that does not exist yet
+    is fine when its location is inside the folder. Referia's save paths and
+    the runner both call this, so the rule has one home.
+    """
+    root = Path(os.path.abspath(Path(study_root).expanduser()))
+    real_root = root.resolve()
+    target = Path(os.path.abspath(Path(path).expanduser() if Path(path).is_absolute() else root / path))
+    try:
+        parts = target.relative_to(root).parts
+    except ValueError:
+        parts = ()
+    here = root
+    for part in parts:
+        here = here / part
+        if here.is_symlink():
+            raise SharedStoreError(
+                f"{here} is a link to {here.resolve()}; the store is shared with the "
+                "primary run and must not be written from a variant",
+                target,
+            )
+    resolved = target.resolve()
+    try:
+        resolved.relative_to(real_root)
+    except ValueError:
+        raise SharedStoreError(
+            f"{target} resolves to {resolved}, outside the variant folder {real_root}; "
+            "the store is shared with the primary run",
+            target,
+        ) from None

@@ -36,7 +36,11 @@ from referia.assess.runner import (
 from referia.assess.row_records import stage_records_path, write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
 from referia.assess.snapshots import snapshot_before_run
-from referia.assess.variants import read_variant_manifest
+from referia.assess.variants import (
+    SharedStoreError,
+    assert_writable_store,
+    read_variant_manifest,
+)
 from referia.assess.stage_checks import (
     CheckSpecError,
     StageCheck,
@@ -458,20 +462,11 @@ def _stage_write_targets(root: Path, stage_id: str, stage_path: str | Path, meta
 
 def _check_variant_writes(root: Path, stage_id: str, stage_path: str | Path, meta: Mapping[str, Any]) -> None:
     """Refuse a variant stage whose write targets are links or resolve outside *root*."""
-    real_root = root.resolve()
     for target in _stage_write_targets(root, stage_id, stage_path, meta):
-        if target.is_symlink():
-            raise PipelineRunError(
-                f"{stage_id}: {target} is a link to {target.resolve()}; "
-                "a variant must not write through to a shared store"
-            )
         try:
-            target.resolve().relative_to(real_root)
-        except ValueError:
-            raise PipelineRunError(
-                f"{stage_id}: {target} resolves to {target.resolve()}, outside "
-                f"the variant folder {real_root}"
-            ) from None
+            assert_writable_store(target, root)
+        except SharedStoreError as exc:
+            raise PipelineRunError(f"{stage_id}: {exc}") from None
 
 
 def _linked_files(root: Path) -> dict[str, tuple[int, int]]:

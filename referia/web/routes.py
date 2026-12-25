@@ -115,6 +115,7 @@ from fastapi.responses import HTMLResponse
 
 from referia.assess.row_records import collect_row_records, write_stage_records
 from referia.assess.run_record import SOURCE_PAGE, RunRecord, new_run_id
+from referia.assess.variants import SharedStoreError
 from referia.assess.runner import (
     build_populate_compute_spec as _build_populate_compute_spec,
     clear_refresh_if as _clear_refresh_if,
@@ -1786,6 +1787,13 @@ def _save_with_run_guard(
         report = reviewer.save_flows()
         _write_page_row_records(request, reviewer)
         return HTMLResponse(_save_status_html(report))
+    except SharedStoreError as exc:
+        log.warning("Save refused: %s", exc)
+        return HTMLResponse(
+            '<span class="status-warning">&#9888; Save refused: '
+            f"{_esc(exc.path.name)} is shared with the primary run. A variant only "
+            "changes the stages it owns; open the primary study to edit this page.</span>"
+        )
     except Exception as exc:
         _log_route_error("Save", exc)
         return HTMLResponse(_user_error_html("Save"))
