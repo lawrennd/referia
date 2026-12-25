@@ -55,8 +55,10 @@ __all__ = [
     "first_changed_stage",
     "load_study_stages",
     "load_variants",
+    "is_primary_only",
     "owned_stages",
     "prepare_variants",
+    "primary_only_stages",
     "record_stage_inputs",
     "read_variant_manifest",
     "remove_variant_folder",
@@ -71,6 +73,8 @@ __all__ = [
 DEFAULT_VARIANTS_FILE = "_data/10_multiverse/variants.yml"
 VARIANTS_DIRNAME = "_variants"
 VARIANT_FILENAME = "variant.yml"
+PRIMARY_ONLY_KEY = "variants"
+PRIMARY_ONLY = "primary_only"
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -206,8 +210,43 @@ def load_variants(
     return variants
 
 
+def is_primary_only(meta: Mapping[str, Any] | None) -> bool:
+    """Whether stage frontmatter carries ``variants: primary_only``.
+
+    Any other value of the ``variants`` key is an error, so a typo cannot
+    silently leave a stage owned by variants.
+    """
+    value = (meta or {}).get(PRIMARY_ONLY_KEY)
+    if value is None:
+        return False
+    if value != PRIMARY_ONLY:
+        raise VariantError(
+            f"stage frontmatter {PRIMARY_ONLY_KEY}: {value!r} is not recognised; "
+            f"the only value is {PRIMARY_ONLY!r}"
+        )
+    return True
+
+
+def primary_only_stages(stages: StudyStages) -> set[str]:
+    """Ids of the stages marked ``variants: primary_only``."""
+    out: set[str] = set()
+    for sid, entry in stages.metas.items():
+        try:
+            if is_primary_only(entry.get("meta")):
+                out.add(sid)
+        except VariantError as exc:
+            raise VariantError(f"stage {sid!r}: {exc}") from exc
+    return out
+
+
 def check_variants(stages: StudyStages, variants: Sequence[Variant]) -> None:
-    """Raise :class:`VariantError` for bad names, unknown stages or parameters."""
+    """Raise :class:`VariantError` for bad names, unknown stages or parameters.
+
+    A ``set`` on a primary-only stage is an error, as is a primary-only stage
+    with a descendant the variant would own: the descendant would read a
+    primary store that the variant never rebuilds.
+    """
+    marked = primary_only_stages(stages)
     seen: set[str] = set()
     for v in variants:
         if not _SAFE_NAME.match(v.name):
@@ -224,6 +263,11 @@ def check_variants(stages: StudyStages, variants: Sequence[Variant]) -> None:
                     f"variant {v.name!r}: unknown stage {sid!r}; "
                     f"known stages: {', '.join(stages.order)}"
                 )
+            if sid in marked:
+                raise VariantError(
+                    f"variant {v.name!r}: stage {sid!r} is primary-only and "
+                    "cannot be changed by a variant"
+                )
             current = stage_parameter_values(stages.metas[sid])
             if current is None:
                 raise VariantError(
@@ -234,6 +278,17 @@ def check_variants(stages: StudyStages, variants: Sequence[Variant]) -> None:
                 raise VariantError(
                     f"variant {v.name!r}: unknown parameters for {sid}: {', '.join(unknown)}"
                 )
+        first = first_changed_stage(stages, v)
+        if first is not None:
+            reach = stages.descendants(first) | {first}
+            for sid in sorted(marked & reach):
+                blocked = sorted((stages.descendants(sid) & reach) - marked)
+                if blocked:
+                    raise VariantError(
+                        f"variant {v.name!r}: primary-only stage {sid!r} has "
+                        f"descendants the variant would own ({', '.join(blocked)}); "
+                        "they would read a primary store the variant never rebuilds"
+                    )
 
 
 def first_changed_stage(stages: StudyStages, variant: Variant) -> str | None:
@@ -249,11 +304,15 @@ def first_changed_stage(stages: StudyStages, variant: Variant) -> str | None:
 
 
 def owned_stages(stages: StudyStages, variant: Variant) -> list[str]:
-    """The first changed stage and its descendants, in pipeline order."""
+    """The first changed stage and its descendants, in pipeline order.
+
+    Stages marked ``variants: primary_only`` are never owned: a variant folder
+    links their stores from the primary run.
+    """
     first = first_changed_stage(stages, variant)
     if first is None:
         return []
-    owned = stages.descendants(first) | {first}
+    owned = (stages.descendants(first) | {first}) - primary_only_stages(stages)
     return [s for s in stages.order if s in owned]
 
 
@@ -797,7 +856,12 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
     """
     root, manifest, stages = _variant_context(folder)
     records = manifest.get(STAGE_INPUTS_KEY) or {}
+    marked = primary_only_stages(stages)
     owned = [s for s in manifest["owned_stages"] if s in stages.metas]
+    # A manifest built before a stage was marked primary-only still lists it.
+    # Rebuilding the folder drops it; until then the variant is out of date.
+    retired = [s for s in owned if s in marked]
+    owned = [s for s in owned if s not in marked]
     if not any(sid in records for sid in owned):
         return {"status": "not_run", "changed": [], "stale_stages": list(owned),
                 "rerun_from": owned[0] if owned else None}
@@ -824,8 +888,10 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
                 changed.append(key)
         if moved and sid not in stale:
             stale.append(sid)
+    for sid in retired:
+        changed.append(f"{sid}: now primary-only; rebuild the variant folder")
     return {
-        "status": "out_of_date" if stale else "current",
+        "status": "out_of_date" if stale or retired else "current",
         "changed": changed,
         "stale_stages": stale,
         "rerun_from": stale[0] if stale else None,

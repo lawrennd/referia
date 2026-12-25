@@ -40,6 +40,7 @@ from referia.assess.snapshots import snapshot_before_run
 from referia.assess.variants import (
     SharedStoreError,
     assert_writable_store,
+    is_primary_only,
     read_variant_manifest,
     record_stage_inputs,
     stage_input_hashes,
@@ -376,6 +377,19 @@ def plan_run(
     )
     executes = {sid: _execute_list(m["meta"]) for sid, m in metas.items()}
     variant = read_variant_manifest(root_path)
+    primary_only: set[str] = set()
+    if variant is not None:
+        try:
+            primary_only = {
+                sid for sid, m in metas.items() if is_primary_only(m["meta"])
+            }
+        except ValueError as exc:
+            raise PipelineRunError(str(exc)) from exc
+        named = sorted(primary_only & {to, from_stage, only})
+        if named:
+            raise PipelineRunError(
+                f"stage {named[0]!r} is primary-only; run it in the primary study"
+            )
     if (
         variant is not None
         and from_stage is None
@@ -396,6 +410,9 @@ def plan_run(
         only=only,
     )
     if variant is not None:
+        # A primary-only stage is linked, not owned: a range run skips it
+        # (it was refused above if the caller named it).
+        run -= primary_only
         _refuse_unowned(variant, [s for s in scope if s in run])
     open_stage = opener or _default_opener(root_path, compute_profile, candidate_paths)
 
