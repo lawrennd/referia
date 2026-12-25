@@ -41,6 +41,10 @@ _SKIP_DIR_NAMES = {
     # CIP-002F: variant folders hold links to the study's own pages, so scanning
     # them would report every permalink twice.  Serve a variant as its own root.
     "_variants",
+    # CIP-0030: a snapshot holds real copies of every stage page, and _runs holds
+    # run records, so scanning them reports each permalink twice.
+    "_snapshots",
+    "_runs",
 }
 
 _MD_SUFFIXES = {".md", ".markdown", ".mmd"}

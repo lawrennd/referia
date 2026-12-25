@@ -225,3 +225,34 @@ def test_cli_serve_reports_a_bad_project_root(tmp_path, capsys):
         main(["serve", "--root", str(tmp_path), "--project-root", str(tmp_path / "nope")])
     assert exc_info.value.code == 1
     assert "project root" in capsys.readouterr().err
+
+
+# -- CIP-0030: snapshots and run records are copies, not pages ----------------------
+
+
+def test_skip_names_match_the_snapshot_and_run_folder_names():
+    from referia.assess.run_record import RUNS_DIRNAME
+    from referia.assess.snapshots import SNAPSHOTS_DIRNAME
+
+    assert SNAPSHOTS_DIRNAME in _SKIP_DIR_NAMES
+    assert RUNS_DIRNAME in _SKIP_DIR_NAMES
+
+
+def test_permalink_scan_ignores_snapshots_and_runs(tmp_path):
+    _page(tmp_path / "01_turns.md", "/01_turns/")
+    for name in ("_snapshots/2026-12-25T000000-before-refresh", "_runs/run-1"):
+        copy = tmp_path / name
+        copy.mkdir(parents=True)
+        _page(copy / "01_turns.md", "/01_turns/")
+    assert sorted(build_permalink_tree(tmp_path)) == ["/01_turns/"]  # no duplicate error
+
+
+def test_config_scan_ignores_snapshots_and_runs(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "_referia.yml").write_text("review: []\n", encoding="utf-8")
+    for name in ("_snapshots/s1/a", "_runs/run-1/a"):
+        copy = tmp_path / name
+        copy.mkdir(parents=True)
+        (copy / "_referia.yml").write_text("review: []\n", encoding="utf-8")
+    found = [p.relative_to(tmp_path) for p in iter_configs(tmp_path)]
+    assert found == [Path("a/_referia.yml")]
