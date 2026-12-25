@@ -75,7 +75,7 @@ Each CIP can have one of the following statuses:
 - [CIP-002F](./cip002F.md): Variant folders — run a pipeline under different parameters (Proposed; depends on CIP-002D)
 - [CIP-0030](./cip0030.md): Run records, snapshots and checks between stages (Closed; REQ-0010 / REQ-0011; builds on CIP-002D, shares its record with CIP-002E)
 - [CIP-0031](./cip0031.md): Stop a pipeline run — immediately, or after the current batch (Accepted; REQ-0010 / REQ-0018; builds on CIP-002D and CIP-0030)
-- [CIP-0032](./cip0032.md): Variant status as data, and primary-only stages (Proposed; builds on CIP-002D / CIP-002F; pairs with lynguine CIP-0037)
+- [CIP-0032](./cip0032.md): Variant status as data, and primary-only stages (Accepted; builds on CIP-002D / CIP-002F; pairs with lynguine CIP-0037)
 
 ## Creating a Good CIP
 
