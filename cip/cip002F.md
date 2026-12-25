@@ -2,8 +2,8 @@
 author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002F"
-last_updated: "2026-12-24"
-status: "In Progress"
+last_updated: "2026-12-25"
+status: "Implemented"
 compressed: false
 related_requirements: ["0010"]
 related_cips: ["0022", "0023", "002D", "002E", "0030"]
@@ -26,7 +26,7 @@ title: "Variant folders: run a pipeline under different parameters"
 - [x] Proposed - Initial idea documented
 - [x] Accepted - Approved, ready to start work
 - [x] In Progress - Actively being implemented
-- [ ] Implemented - Work complete, awaiting verification
+- [x] Implemented - Work complete, awaiting verification
 - [ ] Closed - Verified and complete
 - [ ] Rejected - Will not be implemented
 - [ ] Deferred - Postponed
