@@ -849,8 +849,13 @@ def run_populate_step_batch(
                     if on_row_error is not None:
                         on_row_error(exc, str(field), idx)
                     else:
-                        log.exception(
-                            "Populate failed on field=%r index=%r", field, idx
+                        # Stored exceptions are outside any except block, so
+                        # log.exception would record NoneType: None (CIP-0034).
+                        log.error(
+                            "Populate failed on field=%r index=%r",
+                            field,
+                            idx,
+                            exc_info=exc,
                         )
 
         for idx in populated:

@@ -775,8 +775,9 @@ def _run_result_json(result) -> dict:
         "snapshot": result.snapshot,
         "stages": [
             {"id": s.id, "n_ok": s.n_ok, "n_fail": s.n_fail,
-             "executed": s.executed, "failures": s.failures, "saved": s.saved,
-             "checks": s.checks}
+             "executed": s.executed, "failures": s.failures,
+             "failure_causes": getattr(s, "failure_causes", {}),
+             "saved": s.saved, "checks": s.checks}
             for s in result.stages
         ],
     }
@@ -809,8 +810,14 @@ def _format_batch_progress(info, elapsed: float) -> str:
 
 def _print_run_result(result) -> None:
     for s in result.stages:
+        causes_by_field = getattr(s, "failure_causes", {}) or {}
         for field, rows in s.failures.items():
             print(f"  failed in {s.id}/{field}: {', '.join(rows)}")
+            for cause in causes_by_field.get(field) or []:
+                print(
+                    f"    {cause['count']} failed: {cause['error']} "
+                    f"(first: {cause['first']})"
+                )
     print(f"Run {result.run_id}: {result.state}" + (f" ({result.error})" if result.error else ""))
     if any(s.checks for s in result.stages):
         print("Accepted." if result.accepted else
