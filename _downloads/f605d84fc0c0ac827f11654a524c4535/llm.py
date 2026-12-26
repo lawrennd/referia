@@ -343,7 +343,14 @@ class LLMManager:
         # Cache setup
         self.cache_enabled = self.config.get("cache_enabled", True)
         if self.cache_enabled and DISKCACHE_AVAILABLE:
-            cache_dir = self.config.get("cache_dir", ".llm_cache")
+            # Absolutise once: diskcache keeps the path string and later
+            # threads open SQLite against it. Variant populate chdirs, so a
+            # relative path would retarget after the first cache open (CIP-0033).
+            cache_dir = os.path.abspath(
+                os.path.expanduser(
+                    os.path.expandvars(self.config.get("cache_dir", ".llm_cache"))
+                )
+            )
             self.cache = diskcache.Cache(cache_dir)
             logger.info(f"LLM cache enabled at {cache_dir}")
         else:
