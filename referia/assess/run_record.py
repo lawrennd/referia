@@ -294,9 +294,14 @@ class RunRecord:
         failed: int = 0,
         skipped: int = 0,
         add: bool = False,
+        errors: list | None = None,
         write: bool = True,
     ) -> None:
-        """Set (or with *add*, increase) the row counts for one button."""
+        """Set (or with *add*, increase) the row counts for one button.
+
+        *errors* is the grouped failure-cause list from
+        :func:`referia.assess.pipeline_run.failure_causes` (CIP-0034).
+        """
         buttons = self._stage(stage_id)["buttons"]
         button = next((b for b in buttons if b.get("field") == str(field)), None)
         if button is None:
@@ -317,6 +322,8 @@ class RunRecord:
             button["rows_run"] = int(run)
         if total is not None:
             button["rows_total"] = int(total)
+        if errors is not None:
+            button["errors"] = list(errors)
         if write:
             self.write()
 

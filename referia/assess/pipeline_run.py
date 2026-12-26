@@ -144,6 +144,7 @@ class StageResult:
     n_fail: int = 0
     executed: list[str] = dc_field(default_factory=list)
     failures: dict[str, list[str]] = dc_field(default_factory=dict)
+    failure_causes: dict[str, list[dict[str, Any]]] = dc_field(default_factory=dict)
     checks: list[dict[str, Any]] = dc_field(default_factory=list)
     saved: bool = False
     error: str | None = None
@@ -592,6 +593,16 @@ def _stop_block(stop: Mapping[str, Any]) -> dict[str, Any]:
     return {k: stop.get(k) for k in ("mode", "requested_at", "source")}
 
 
+def _row_failure_error(sres: StageResult) -> str:
+    """Headline for a stage that finished with failed rows (CIP-0034)."""
+    msg = f"{sres.n_fail} row(s) failed in {sres.id}"
+    for groups in sres.failure_causes.values():
+        if groups:
+            msg += f": {groups[0]['error']}"
+            break
+    return msg
+
+
 def _mark_stopped(result: RunResult, record: RunRecord, root: Path, run_id: str) -> None:
     result.state = "stopped"
     result.error = STOPPED_AFTER_BATCH
@@ -737,6 +748,7 @@ def execute_run(
                     raise PipelineRunError(
                         f"{stage.id}: button {field!r} has no compute"
                     )
+                causes = failure_causes(out.failures) if out.failures else []
                 record.button_counts(
                     stage.id,
                     field,
@@ -744,6 +756,7 @@ def execute_run(
                     ok=out.n_ok,
                     failed=out.n_fail,
                     skipped=out.n_skipped,
+                    errors=causes or None,
                 )
                 stage_records.extend(out.records)
                 sres.executed.append(field)
@@ -751,6 +764,7 @@ def execute_run(
                 sres.n_fail += out.n_fail
                 if out.failures:
                     sres.failures[field] = [str(i) for i in out.failures]
+                    sres.failure_causes[field] = causes
                 emit(
                     "button_finished",
                     {"stage": stage.id, "field": field, "n_ok": out.n_ok, "n_fail": out.n_fail},
@@ -788,11 +802,17 @@ def execute_run(
                 emit("checks_finished", {"stage": stage.id, "checks": list(sres.checks)})
                 if stop:
                     result.state = "failed"
-                    result.error = f"check {stop!r} failed in {stage.id}"
+                    check_error = f"check {stop!r} failed in {stage.id}"
+                    # A total populate failure is the cause; the check is the
+                    # consequence (CIP-0034). Checks still run and are recorded.
+                    if sres.n_ok == 0 and sres.n_fail:
+                        result.error = f"{_row_failure_error(sres)}; {check_error}"
+                    else:
+                        result.error = check_error
                     break
             if sres.n_fail and not allow_partial:
                 result.state = "failed"
-                result.error = f"{sres.n_fail} row(s) failed in {stage.id}"
+                result.error = _row_failure_error(sres)
                 break
             if inputs_read is not None:
                 sres.current = not sres.n_fail and record_stage_inputs(
