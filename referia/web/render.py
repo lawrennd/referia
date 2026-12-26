@@ -527,24 +527,19 @@ _LIQUID_ENV = None
 
 
 def _liquid_environment():
-    """Shared python-liquid env (LAX), matching lynguine Compute filters."""
+    """Shared python-liquid env with lynguine Compute filters.
+
+    Liquid 3's default parser raises on malformed tags, matching the
+    previous Liquid 2 ``Mode.LAX`` fail-closed behaviour for invalid
+    templates. Missing variables still render as empty.
+    """
     global _LIQUID_ENV
     if _LIQUID_ENV is None:
         import liquid as lq
-        from lynguine.util.liquid import (
-            absolute_url,
-            markdownify,
-            relative_url,
-            to_i,
-            url_escape,
-        )
+        from lynguine.util.liquid import register_liquid_filters
 
-        env = lq.Environment(tolerance=lq.Mode.LAX)
-        env.add_filter("url_escape", url_escape)
-        env.add_filter("markdownify", markdownify)
-        env.add_filter("relative_url", relative_url)
-        env.add_filter("absolute_url", absolute_url)
-        env.add_filter("to_i", to_i)
+        env = lq.Environment()
+        register_liquid_filters(env)
         _LIQUID_ENV = env
     return _LIQUID_ENV
 
@@ -562,8 +557,10 @@ def _evaluate_liquid(template: str, data: dict) -> str:
     from lynguine.util.misc import remove_nan
 
     try:
+        from lynguine.util.liquid import render_template
+
         context = remove_nan(dict(data or {}))
-        return _liquid_environment().from_string(template).render(**context)
+        return render_template(_liquid_environment(), template, context)
     except Exception as exc:
         log.error("Liquid evaluation failed: %s", exc)
         return ""
