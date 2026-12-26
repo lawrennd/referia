@@ -1,12 +1,12 @@
 ---
 id: "2026-12-25_run-row-errors-masked"
 title: "referia run hides why rows failed: batch errors are logged without a traceback and never reach the run summary"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2026-12-25"
-last_updated: "2026-12-25"
+last_updated: "2026-12-26"
 category: "bugs"
-related_cips: ["0030", "0031", "002D"]
+related_cips: ["0034", "0030", "0031", "002D"]
 owner: "Neil Lawrence"
 dependencies: []
 tags:
@@ -71,22 +71,22 @@ with the same invisible symptom.
 
 ## Acceptance Criteria
 
-- [ ] The batch branch logs each failure with its traceback, for example
+- [x] The batch branch logs each failure with its traceback, for example
       `log.error(..., exc_info=exc)`, so `lynguine.log` shows the exception.
-- [ ] `PipelineRun` records, for each failed button, the distinct exception
+- [x] `PipelineRun` records, for each failed button, the distinct exception
       messages with a count and one example row id (not one line per row), in
       `run.yml` and in the `referia run` output. Example:
       `681 rows failed: ValueError: Function 'llm_extract_variant' is not registered ... (first: <id>)`.
-- [ ] When a populate button has zero successes and at least one failure, the
+- [x] When a populate button has zero successes and at least one failure, the
       run's `error` leads with the row failure (and its cause), and stage
       checks are reported after it. The checks still run and are still
       recorded.
 - [ ] The `--dry-run` plan warns when a button's compute function is not
       registered under the selected profile, before any external call.
-- [ ] Regression tests: a batch where every row raises (a) logs the exception
+- [x] Regression tests: a batch where every row raises (a) logs the exception
       type and message, (b) puts the message in the run summary, (c) reports
       the row failure ahead of a consequential check failure.
-- [ ] The failure text carries no row content or API keys beyond the exception
+- [x] The failure text carries no row content or API keys beyond the exception
       message (exceptions from providers can echo request text; truncate to a
       sensible length).
 
@@ -117,3 +117,16 @@ with the same invisible symptom.
 ### 2026-12-25
 
 Task created with Proposed status from the CIP-0003 trial. No fix yet.
+
+### 2026-12-26
+
+The same `NoneType: None` log hid the overnight `prompt_c` cache error.
+CLI `--verbose` already prints grouped causes (`failure_causes`). CIP-0034
+covers the log, the run record, the summary, and the headline error.
+The `--dry-run` registry warning stays on this task and is out of
+CIP-0034. CoE: `2026-12-26_batch-populate-logs-nonetype`.
+
+CIP-0034 tests failed on the current code (`NoneType: None`, missing
+`run.yml` causes, check headline first, summary without causes), then
+passed after the log, record, summary, and headline fixes. The dry-run
+registry warning remains open, so this task stays In Progress.

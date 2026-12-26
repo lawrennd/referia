@@ -76,6 +76,8 @@ Each CIP can have one of the following statuses:
 - [CIP-0030](./cip0030.md): Run records, snapshots and checks between stages (Closed; REQ-0010 / REQ-0011; builds on CIP-002D, shares its record with CIP-002E)
 - [CIP-0031](./cip0031.md): Stop a pipeline run — immediately, or after the current batch (Accepted; REQ-0010 / REQ-0018; builds on CIP-002D and CIP-0030)
 - [CIP-0032](./cip0032.md): Variant status as data, and primary-only stages (Accepted; builds on CIP-002D / CIP-002F; pairs with lynguine CIP-0037)
+- [CIP-0033](./cip0033.md): Keep the LLM cache path stable across directory changes (Implemented; builds on CIP-002B / CIP-002F)
+- [CIP-0034](./cip0034.md): Surface stored populate-batch exceptions in logs and run records (Implemented; builds on CIP-002B / CIP-002D / CIP-0030)
 
 ## Creating a Good CIP
 
