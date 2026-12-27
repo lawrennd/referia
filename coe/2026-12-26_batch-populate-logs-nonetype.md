@@ -3,7 +3,7 @@ id: "2026-12-26_batch-populate-logs-nonetype"
 title: "Batch populate failures log NoneType: None and hide the stored exception"
 class: 1
 owner: "Neil D. Lawrence"
-status: "Analysed"
+status: "Closed"
 created: "2026-12-26"
 last_updated: "2026-12-27"
 incident_date: "2026-12-26"
@@ -177,5 +177,7 @@ so the overnight log hid the cache error.
 - [x] Missing/incorrect traceability artifacts identified
 - [x] Follow-up outputs listed with owners (and created)
 - [x] CoE status updated to Analysed once outputs are created
-- [ ] CoE status updated to Closed once outputs are implemented
-      CIP-0034 is Implemented. Close after owner verification.
+- [x] CoE status updated to Closed once outputs are implemented
+      Closed 2026-12-27. In an offline two-folder run with the cache fix undone,
+      every row of the second folder failed and the run result named the
+      `OperationalError`, its count and its first row.
