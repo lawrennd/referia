@@ -661,11 +661,7 @@ class LLMManager:
         wait = float(fallback)
         response = getattr(exc, "response", None)
         headers = getattr(response, "headers", None) or {}
-        raw = None
-        try:
-            raw = headers.get("retry-after") or headers.get("Retry-After")
-        except Exception:
-            raw = None
+        raw = headers.get("retry-after") or headers.get("Retry-After")
         if raw is not None:
             try:
                 wait = max(wait, float(raw))
@@ -692,15 +688,12 @@ class LLMManager:
         attempts = max(attempts, 8)
         backoff = float(getattr(self, "retry_backoff", 2) or 2)
         retryable = self._embed_retryable_errors()
-        last_error: BaseException | None = None
-        for attempt in range(attempts):
+        for attempt in range(attempts - 1):
             try:
                 return client.embeddings.create(model=model, input=texts)
             except retryable as exc:
-                last_error = exc
                 # An exhausted quota is also a 429, but waiting does not clear it.
-                exhausted = getattr(exc, "code", None) == "insufficient_quota"
-                if exhausted or attempt >= attempts - 1:
+                if getattr(exc, "code", None) == "insufficient_quota":
                     raise
                 wait = self._embed_retry_wait(exc, fallback=backoff ** attempt)
                 logger.warning(
@@ -711,9 +704,8 @@ class LLMManager:
                     exc,
                 )
                 time.sleep(wait)
-        if last_error is not None:
-            raise last_error
-        raise RuntimeError("embedding retry loop exited without a response")
+        # The last attempt raises its own error.
+        return client.embeddings.create(model=model, input=texts)
     
     def _call_with_retry(
         self, 

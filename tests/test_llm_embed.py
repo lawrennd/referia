@@ -137,8 +137,11 @@ def test_embed_rate_limit_gives_up_after_attempts(monkeypatch):
     class RateLimitError(Exception):
         pass
 
+    calls = {"n": 0}
+
     class _Embeddings:
         def create(self, model, input):
+            calls["n"] += 1
             raise RateLimitError("Please try again in 20ms.")
 
     class _OpenAI:
@@ -153,6 +156,28 @@ def test_embed_rate_limit_gives_up_after_attempts(monkeypatch):
     mgr.retry_attempts = 3
     with pytest.raises(RateLimitError):
         mgr.embed("hello", use_cache=False)
+    # A tokens-per-minute window needs more than the three configured attempts.
+    assert calls["n"] == 8
+
+
+@pytest.mark.parametrize(
+    ("headers", "message", "expected"),
+    [
+        ({"retry-after": "7"}, "rate limited", 7.0),
+        ({"Retry-After": "7"}, "rate limited", 7.0),
+        ({"retry-after": "1"}, "rate limited", 2.0),
+        ({"retry-after": "600"}, "rate limited", 60.0),
+        ({"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"}, "rate limited", 2.0),
+        ({}, "Please try again in 5.5s.", 5.5),
+        ({}, "Please try again in 20ms.", 2.0),
+        (None, "connection dropped", 2.0),
+    ],
+)
+def test_embed_retry_wait(headers, message, expected):
+    exc = Exception(message)
+    if headers is not None:
+        exc.response = types.SimpleNamespace(headers=headers)
+    assert _manager()._embed_retry_wait(exc, fallback=2.0) == expected
 
 
 def test_embed_does_not_retry_an_exhausted_quota(monkeypatch):
