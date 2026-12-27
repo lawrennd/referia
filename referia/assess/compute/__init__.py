@@ -128,10 +128,13 @@ class ReferiaComputePlan(ComputePlan):
 
     ``record_fn`` is the registered function, so its signature gives the
     defaults the call used; ``data_args`` names the arguments read from data.
+    ``record_version`` is the version on the function's registry entry, or
+    ``None`` when the entry carries none.
     """
 
     record_fn: object = None
     data_args: tuple = ()
+    record_version: str | None = None
 
 
 class Compute(LynguineCompute):
@@ -897,14 +900,14 @@ class Compute(LynguineCompute):
             llm_replies=tuple(replies),
         )
 
-    def _registered_function(self, name):
-        cache = self.__dict__.setdefault("_record_fn_cache", {})
+    def _registered_entry(self, name):
+        """The registry entry for *name*, or an empty dict when there is none."""
+        cache = self.__dict__.setdefault("_record_entry_cache", {})
         if name not in cache:
-            entry = next(
+            cache[name] = next(
                 (f for f in self._compute_functions_list() if f.get("name") == name),
-                None,
+                {},
             )
-            cache[name] = entry.get("function") if entry else None
         return cache[name]
 
     def plan(self, data, compute):
@@ -920,10 +923,13 @@ class Compute(LynguineCompute):
             if isinstance(compute.get(key), dict)
             for name in compute[key]
         )
+        entry = self._registered_entry(plan.function_name)
+        version = entry.get("version")
         return ReferiaComputePlan(
             **{f.name: getattr(plan, f.name) for f in dataclass_fields(ComputePlan)},
-            record_fn=self._registered_function(plan.function_name),
+            record_fn=entry.get("function"),
             data_args=data_args,
+            record_version=None if version is None else str(version),
         )
 
     def apply(self, data, plan, outcome):

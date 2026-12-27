@@ -234,14 +234,19 @@ def reply_source(replies: Sequence[Any]) -> tuple[str, str]:
 
 
 def function_version(name: str) -> str:
-    """Implementation version from vongole's registry, or ``unknown``."""
+    """Declared ``Spec.version`` from vongole's registry, or ``unknown``.
+
+    ``Implementation.version`` is not used: it stays at its default when a
+    component's spec is bumped. Study candidates are not in this registry;
+    their version comes from the plan (``record_version``).
+    """
     try:
         from vongole.registry import get_registry
 
         entry = get_registry().get(str(name))
         if entry is None:
             return UNKNOWN
-        return str(entry.primary().version)
+        return str(entry.spec.version)
     except Exception:
         return UNKNOWN
 
@@ -254,7 +259,9 @@ def record_from_plan(plan: Any, outcome: Any) -> RowRecord:
     """Build the record for one applied compute *plan* and its *outcome*.
 
     *plan* may carry ``record_fn`` (the registered function, whose signature
-    gives the defaults) and ``data_args`` (argument names read from the data).
+    gives the defaults), ``data_args`` (argument names read from the data) and
+    ``record_version`` (the version on the function's registry entry). Without
+    the last, the version is looked up in vongole's registry.
     """
     fn = getattr(plan, "record_fn", None) or plan.callable_fn
     data_args = tuple(getattr(plan, "data_args", ()) or ())
@@ -264,7 +271,7 @@ def record_from_plan(plan: Any, outcome: Any) -> RowRecord:
     return RowRecord(
         index=str(plan.index),
         function=str(plan.function_name),
-        version=function_version(plan.function_name),
+        version=getattr(plan, "record_version", None) or function_version(plan.function_name),
         fields=", ".join(str(c) for c in columns),
         settings=json.dumps(record_settings(arguments, data_args), sort_keys=True, default=str),
         prompt_hash=prompt_hash(arguments),
