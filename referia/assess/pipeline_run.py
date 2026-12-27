@@ -53,6 +53,7 @@ from referia.assess.stage_checks import (
     latest_accepted_value,
     parse_checks,
 )
+from referia.config.candidates import resolve_candidate_paths
 
 log = logging.getLogger(__name__)
 
@@ -268,7 +269,8 @@ def open_stage_reviewer(
     In a variant folder the stage configs and shared stores are links into
     the primary study, so the primary root is also allowed for reading and
     holds the candidate code. Stores still resolve against the variant
-    folder, where the stage is opened.
+    folder, where the stage is opened. Under the development profile the
+    candidate code defaults to ``_compute`` there.
     """
     from referia.assess.web_review import WebReviewer
 
@@ -285,7 +287,9 @@ def open_stage_reviewer(
         str(path.parent),
         allowed_roots=allowed,
         compute_profile=compute_profile,
-        candidate_paths=list(candidate_paths) if candidate_paths else None,
+        candidate_paths=resolve_candidate_paths(
+            compute_profile, candidate_paths, project_root
+        ),
         project_root=project_root,
     )
 

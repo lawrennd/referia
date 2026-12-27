@@ -51,6 +51,8 @@ weaken `restricted` governance globally.
 1. **Operator CLI opt-in (`referia serve`)**:
    - `--compute-profile {restricted,unrestricted,development}` (default `None` → `restricted`).
    - `--candidate-path PATH` (repeatable; requires `--compute-profile development`).
+     Under `development`, defaults to `_compute` in the project root when that
+     folder exists; an explicit path replaces the default.
    - `create_app` validates confinement of `candidate_paths` inside the serve root
      (or single-config directory) at startup via `vongole.candidates.load_candidate_paths`.
 2. **Non-escalation from page YAML**:

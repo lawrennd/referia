@@ -116,8 +116,9 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Compute profile override (CIP-002A / vongole CIP-000A).  "
-            "Default: restricted.  Use 'development' alongside "
-            "--candidate-path to iterate on staged @candidate functions."
+            "Default: restricted.  Use 'development' to iterate on staged "
+            "@candidate functions, loaded from _compute/ in the project root "
+            "unless --candidate-path is given."
         ),
     )
     serve.add_argument(
@@ -129,7 +130,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Directory or .py file inside the serve root containing "
             "@vongole.candidates.candidate functions (repeatable; requires "
-            "--compute-profile development)."
+            "--compute-profile development).  Replaces the default, _compute/ "
+            "in the project root when that folder exists."
         ),
     )
 
@@ -306,7 +308,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         metavar="PATH",
-        help="Candidate function path (repeatable; requires --compute-profile development).",
+        help=(
+            "Candidate function path (repeatable; requires --compute-profile "
+            "development).  Replaces the default, _compute/ in the study root "
+            "when that folder exists."
+        ),
     )
     run.add_argument(
         "--no-snapshot",
@@ -586,8 +592,8 @@ def _serve(args):
             print(f"  Project root: {args.project_root}")
         if compute_profile:
             print(f"  Compute profile: {compute_profile}")
-        if candidate_paths:
-            print(f"  Candidate paths: {', '.join(candidate_paths)}")
+        if app.state.candidate_paths:
+            print(f"  Candidate paths: {', '.join(app.state.candidate_paths)}")
         if url_mode == "permalink":
             n = len(getattr(app.state, "permalink_tree", None) or {})
             print(f"  Permalink tree: {n} page(s)")
@@ -611,8 +617,8 @@ def _serve(args):
         print(f"  Directory: {directory}")
         if compute_profile:
             print(f"  Compute profile: {compute_profile}")
-        if candidate_paths:
-            print(f"  Candidate paths: {', '.join(candidate_paths)}")
+        if app.state.candidate_paths:
+            print(f"  Candidate paths: {', '.join(app.state.candidate_paths)}")
 
     if open_to_network:
         warning = (

@@ -115,7 +115,7 @@ def _plan(request: Request, root: Path, settings: dict, *, count_rows: bool) -> 
         refresh=settings["refresh"],
         count_rows=count_rows,
         compute_profile=getattr(state, "compute_profile", None),
-        candidate_paths=getattr(state, "candidate_paths", None),
+        candidate_paths=getattr(state, "explicit_candidate_paths", None),
     )
 
 
@@ -212,7 +212,7 @@ def _run_command(request: Request, root: Path, settings: dict, run_id: str) -> l
     profile = getattr(state, "compute_profile", None)
     if profile:
         cmd += ["--compute-profile", str(profile)]
-    for path in getattr(state, "candidate_paths", None) or []:
+    for path in getattr(state, "explicit_candidate_paths", None) or []:
         cmd += ["--candidate-path", str(path)]
     return cmd
 

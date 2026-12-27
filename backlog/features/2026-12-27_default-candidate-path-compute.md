@@ -1,7 +1,7 @@
 ---
 id: "2026-12-27_default-candidate-path-compute"
 title: "Look in _compute by default under the development compute profile"
-status: "Proposed"
+status: "Completed"
 priority: "Low"
 category: "features"
 created: "2026-12-27"
@@ -34,15 +34,15 @@ because it exists.
 
 ## Acceptance Criteria
 
-- [ ] `referia serve --compute-profile development` loads `_compute/` when it exists, in both `--root` and `--directory` modes.
-- [ ] `referia run --compute-profile development` does the same, including for runs started from the web page.
-- [ ] `_compute` is looked up under the project root, not the current directory: `--project-root` if given, the primary study for `run --variant`, otherwise the served or run folder.
-- [ ] An explicit `--candidate-path` replaces the default rather than adding to it.
-- [ ] If there is no `_compute` folder, startup succeeds with no candidates, as now. An explicit path that is missing is still an error.
-- [ ] `_compute` is not loaded under `restricted`, `unrestricted` or no profile.
-- [ ] The default gets the same confinement check: a `_compute` that links outside the project root is refused.
-- [ ] `serve` prints the candidate path in use when it comes from the default.
-- [ ] The `--compute-profile` and `--candidate-path` help text describes the default.
+- [x] `referia serve --compute-profile development` loads `_compute/` when it exists, in both `--root` and `--directory` modes.
+- [x] `referia run --compute-profile development` does the same, including for runs started from the web page.
+- [x] `_compute` is looked up under the project root, not the current directory: `--project-root` if given, the primary study for `run --variant`, otherwise the served or run folder.
+- [x] An explicit `--candidate-path` replaces the default rather than adding to it.
+- [x] If there is no `_compute` folder, startup succeeds with no candidates, as now. An explicit path that is missing is still an error.
+- [x] `_compute` is not loaded under `restricted`, `unrestricted` or no profile.
+- [x] The default gets the same confinement check: a `_compute` that links outside the project root is refused.
+- [x] `serve` prints the candidate path in use when it comes from the default.
+- [x] The `--compute-profile` and `--candidate-path` help text describes the default.
 
 ## Implementation Notes
 
@@ -71,3 +71,11 @@ because it exists.
 ### 2026-12-27
 
 Task created with Proposed status.
+
+### 2026-12-27
+
+Implemented. `resolve_candidate_paths` in `referia/config/candidates.py` picks
+the paths for `create_app` and `open_stage_reviewer`. The web Run button forwards
+only explicit paths: its run can target a subfolder of the served root, so it
+works out the default from its own root. Tests:
+`tests/test_cip002a_default_candidate_path.py`.
