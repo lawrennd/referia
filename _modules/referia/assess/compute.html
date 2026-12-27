@@ -993,10 +993,13 @@
 
 <span class="sd">    ``record_fn`` is the registered function, so its signature gives the</span>
 <span class="sd">    defaults the call used; ``data_args`` names the arguments read from data.</span>
+<span class="sd">    ``record_version`` is the version on the function's registry entry, or</span>
+<span class="sd">    ``None`` when the entry carries none.</span>
 <span class="sd">    """</span>
 
     <span class="n">record_fn</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">data_args</span><span class="p">:</span> <span class="nb">tuple</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">record_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
 
 <div class="viewcode-block" id="Compute">
@@ -1779,14 +1782,14 @@
         <span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_registered_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
-        <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"_record_fn_cache"</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_registered_entry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The registry entry for *name*, or an empty dict when there is none."""</span>
+        <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"_record_entry_cache"</span><span class="p">,</span> <span class="p">{})</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
-            <span class="n">entry</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="n">cache</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
                 <span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span><span class="p">),</span>
-                <span class="kc">None</span><span class="p">,</span>
+                <span class="p">{},</span>
             <span class="p">)</span>
-            <span class="n">cache</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"function"</span><span class="p">)</span> <span class="k">if</span> <span class="n">entry</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
 
 <div class="viewcode-block" id="Compute.plan">
@@ -1804,10 +1807,13 @@
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">compute</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">compute</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
         <span class="p">)</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_registered_entry</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">function_name</span><span class="p">)</span>
+        <span class="n">version</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ReferiaComputePlan</span><span class="p">(</span>
             <span class="o">**</span><span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">dataclass_fields</span><span class="p">(</span><span class="n">ComputePlan</span><span class="p">)},</span>
-            <span class="n">record_fn</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_registered_function</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">function_name</span><span class="p">),</span>
+            <span class="n">record_fn</span><span class="o">=</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"function"</span><span class="p">),</span>
             <span class="n">data_args</span><span class="o">=</span><span class="n">data_args</span><span class="p">,</span>
+            <span class="n">record_version</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">version</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">version</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
