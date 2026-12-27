@@ -233,7 +233,14 @@ def listing_row_fields(reviewer) -> set[str] | None:
                 wanted.add(str(field))
             args = spec.get("args") or {}
             if isinstance(args, dict):
-                for key in ("target", "refresh_if", "skip_empty", "requires"):
+                for key in (
+                    "target",
+                    "refresh_if",
+                    "skip_empty",
+                    "requires",
+                    "options_field",
+                    "options_labels_field",
+                ):
                     raw = args.get(key)
                     if raw not in (None, False, ""):
                         wanted.add(str(raw))
