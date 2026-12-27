@@ -8,6 +8,7 @@ import re
 import numpy as np
 import pandas as pd
 import json
+from typing import TYPE_CHECKING
 
 import markdown
 import warnings
@@ -37,8 +38,10 @@ from ..util.widgets import (
     PlotlyFigureViewer, StaticImageViewer,
 )
 
-from ..config import interface
 from . import data
+
+if TYPE_CHECKING:
+    import lynguine.config.interface
 
 cntxt = Context(name="referia")
 log = log.Logger(
@@ -1004,9 +1007,6 @@ class Reviewer(DisplaySystem):
         This function copys the name of the most recent screen capture to a column.
         """
         raise NotImplementedError("Copying screen capture not yet implemented.")
-        filename = self._system.get_screen_capture(filename)
-        self.set_column(column_name)
-        self.set_value(filename)
 
     def run(self):
         """

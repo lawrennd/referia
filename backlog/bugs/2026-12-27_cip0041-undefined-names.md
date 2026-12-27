@@ -1,7 +1,7 @@
 ---
 id: "2026-12-27_cip0041-undefined-names"
 title: "CIP-0041: Fix the undefined names that Ruff reports"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-27"
 last_updated: "2026-12-27"
@@ -38,10 +38,10 @@ The rest are in unreachable code, quoted annotations and unused test fixtures.
 
 ## Acceptance Criteria
 
-- [ ] `ruff check --select F821` passes on `referia` and `tests`
-- [ ] Each function in the table has a test that fails before the fix
-- [ ] Each element of an expanded loop keeps its own `element` value
-- [ ] The full test suite passes
+- [x] `ruff check --select F821` passes on `referia` and `tests`
+- [x] Each function in the table has a test that fails before the fix
+- [x] Each element of an expanded loop keeps its own `element` value
+- [x] The full test suite passes
 
 ## Implementation Notes
 
@@ -61,3 +61,9 @@ The rest are in unreachable code, quoted annotations and unused test fixtures.
 ### 2026-12-27
 
 Task created.
+
+### 2026-12-27 (implementation)
+
+All 22 fixed. `tests/test_cip0041_undefined_names.py` has eight tests, which all failed
+before the fixes. A separate loop-widget fault is recorded in
+`2026-12-27_loop-widget-refresh-fails`.

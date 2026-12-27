@@ -1691,7 +1691,7 @@ def MyFileChooser(**args):
         del args["directory"]
 
     if "path" in args:
-        directory = os.path.join(path, directory)
+        directory = os.path.join(args.pop("path"), directory)
         
     if "glob" not in args:
         globname = "*"

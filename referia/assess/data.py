@@ -605,8 +605,8 @@ class CustomDataFrame(data.CustomDataFrame):
     def _load_series(self):
         """Load in the series data to data frames."""
         if "selector" not in self.interface["series"]:
-            log.error(errmsg)
             errmsg = f"A series entry must have a \"selector\" column."
+            log.error(errmsg)
             raise ValueError(errmsg)
         self._writeseries = self._finalize_df(*access.io.series(self.interface["series"], self.index))
         selector = self.interface["series"]["selector"]
@@ -1290,7 +1290,7 @@ class CustomDataFrame(data.CustomDataFrame):
             elif df.index.name == source:
                 sourcetext = index
             else:
-                raise KeyError(f"Could not find the source field, \"{err}\", listed in _referia.yml under name: \"{name}\" in the DataFrame.")
+                raise KeyError(f"Could not find the source field, \"{source}\", listed in _referia.yml under name: \"{name}\" in the DataFrame.")
             match = re.match(
                 regexp,
                 sourcetext,

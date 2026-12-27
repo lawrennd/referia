@@ -9,6 +9,8 @@ from shutil import copy2, move
 import tempfile
 import random
 import string
+import subprocess
+from typing import TYPE_CHECKING
 
 import zipfile
 
@@ -23,6 +25,9 @@ from .util.misc import notempty, renderable, tallyable
 from .util.files import to_valid_file
 
 from .config.interface import Interface
+
+if TYPE_CHECKING:
+    import lynguine.assess.data
 
 cntxt = Context(name="referia")
         
