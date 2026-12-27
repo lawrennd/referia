@@ -45,7 +45,7 @@ from __future__ import annotations
 import logging
 import math
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from datetime import date, timedelta
 from typing import Any
@@ -1023,7 +1023,7 @@ class WebReviewer:
         return bool(self._display_config().get("filter_defaults"))
 
     @contextmanager
-    def _review_hooks_suspended(self) -> Iterator[None]:
+    def _review_hooks_suspended(self) -> Generator[None, None, None]:
         """Disable ``type: precompute`` / ``postcompute`` hooks for a scan.
 
         Filter evaluation moves the index across every row; firing review
@@ -2649,7 +2649,7 @@ class WebReviewer:
         try:
             os.chdir(self._directory)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            kwargs = {}
+            kwargs: dict[str, Any] = {}
             if max_pages is not None:
                 kwargs["max_pages"] = int(max_pages)
             if pages is not None:
@@ -2964,7 +2964,7 @@ class WebReviewer:
         import os
         from pathlib import Path
 
-        from lynguine import access
+        from lynguine.access import io as access_io
 
         if not isinstance(document, dict) or "type" not in document:
             raise ValueError("document must be a dict with a type key")
@@ -2990,10 +2990,10 @@ class WebReviewer:
                 document, **args
             )
             writers = {
-                "docx": access.io.write_docx_file,
-                "markdown": access.io.write_markdown_file,
-                "letter": access.io.write_letter_file,
-                "formlink": access.io.write_formlink,
+                "docx": access_io.write_docx_file,
+                "markdown": access_io.write_markdown_file,
+                "letter": access_io.write_letter_file,
+                "formlink": access_io.write_formlink,
             }
             writer = writers.get(doctype)
             if writer is None:

@@ -435,7 +435,8 @@ def nodes(chain, index=None):
         data[key] = data.Data(directory=directory)
         if index is None and data[key].index is not None:
             index = data[key].index[0]
-        reviewer[key] = Reviewer(index, data[key], directory=directory, viewer_inherit=False)
+        # 2026-12-27_legacy-calls-with-wrong-arguments
+        reviewer[key] = Reviewer(index, data[key], directory=directory, viewer_inherit=False)  # ty: ignore[unknown-argument]
         if oldkey is not None:
             reviewer[oldkey].add_downstream_display(reviewer[key])
         reviewer[key].run()

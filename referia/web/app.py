@@ -134,7 +134,8 @@ def create_app(
 
     # reviewer_cache stores (mtime, WebReviewer) pairs keyed by resolved config path.
     # Used in root-server mode; populated lazily on first request for each path.
-    app.state.reviewer_cache: dict[str, tuple[float, Any]] = {}
+    reviewer_cache: dict[str, tuple[float, Any]] = {}
+    app.state.reviewer_cache = reviewer_cache
 
     if root is not None:
         # ── Root-server mode ──────────────────────────────────────────────────
@@ -167,7 +168,8 @@ def create_app(
         app.state.directory = resolved_root
         # load_errors accumulates {path, type, time} dicts for the /errors page.
         # Exception text stays in the server log (CIP-000E).
-        app.state.load_errors: list[dict] = []
+        load_errors: list[dict] = []
+        app.state.load_errors = load_errors
 
         # Write WARNING+ messages from all referia/lynguine loggers to a
         # single file at the root so errors are easy to find.
@@ -191,7 +193,7 @@ def create_app(
                 exc,
             )
 
-        @app.on_event("startup")
+        @app.on_event("startup")  # ty: ignore[deprecated]  # lifespan is separate work
         async def _startup_root() -> None:
             log.info(
                 "Referia root-server mode active.  "
@@ -223,7 +225,7 @@ def create_app(
         app.state.directory = resolved_dir
         app.state.reviewer = None   # populated by _startup below
 
-        @app.on_event("startup")
+        @app.on_event("startup")  # ty: ignore[deprecated]  # lifespan is separate work
         async def _startup() -> None:
             """Instantiate WebReviewer once at startup so all routes share state."""
             try:

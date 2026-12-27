@@ -35,7 +35,7 @@ Two pieces of code in the package have no working callers:
 ## Implementation Notes
 
 Check notebooks and other repositories for uses first. Removing `template.py` also
-removes 24 of the mypy errors counted in CIP-0041.
+removes 22 of the ty findings counted in CIP-0041.
 
 ## Related
 
