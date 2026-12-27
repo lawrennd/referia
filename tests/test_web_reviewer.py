@@ -1954,6 +1954,29 @@ class TestDisplayLayout:
         assert "title" in fields
         assert "config_url" in fields
 
+    def test_listing_row_fields_includes_dropdown_option_columns(self):
+        """A per-row dropdown is empty unless its options column is on the row."""
+        from referia.assess.web_review import listing_row_fields
+
+        class _Rev:
+            def get_review_specs(self):
+                return [
+                    {
+                        "type": "Dropdown",
+                        "field": "decision",
+                        "args": {
+                            "options_field": "decision_options",
+                            "options_labels_field": "decision_labels",
+                        },
+                    }
+                ]
+
+            def get_display_detail_field(self):
+                return None
+
+        fields = listing_row_fields(_Rev())
+        assert {"decision", "decision_options", "decision_labels"} <= fields
+
     def test_listing_row_fields_includes_document_visible_if(self):
         """Create email buttons gate on documents.visible_if (e.g. markedFlag)."""
         from referia.assess.web_review import listing_row_fields
