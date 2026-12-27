@@ -519,11 +519,18 @@ def _one_stage_plan(root: Path) -> RunPlan:
     )
 
 
-def _fake_populate(*_a, **_k):
+def _step(*records, saved_ok=True, target="out"):
     return SimpleNamespace(
         missing_compute_spec=False, n_total=1, n_ok=1, n_fail=0, n_skipped=0,
-        failures=[], records=[_record("r1")], stopped=False,
+        failures={}, records=list(records), stopped=False, saved_ok=saved_ok, target=target,
     )
+
+
+def _fake_populate(*_a, on_batch, **_k):
+    """One batch whose flush failed, so its record waits for the stage to save."""
+    step = _step(_record("r1"), saved_ok=False)
+    on_batch(step)
+    return step
 
 
 @pytest.mark.parametrize("fail_save", [False, True])
@@ -538,6 +545,95 @@ def test_records_written_only_after_stage_saves(tmp_path, monkeypatch, fail_save
         execute_run(_one_stage_plan(tmp_path), opener=lambda _p: reviewer, run_id="r-s")
         df = read_stage_records(tmp_path, "s1")
         assert list(df["index"]) == ["r1"] and list(df["run_id"]) == ["r-s"]
+
+
+def _batched_study(root: Path, monkeypatch) -> Path:
+    """``_make_study`` populating one row per batch."""
+    from referia.assess import runner
+
+    monkeypatch.setattr(runner, "populate_batch_size", lambda _spec: 1)
+    return _make_study(root)
+
+
+def _die_after_first_batch(event, _info):
+    if event == "batch_finished":
+        raise KeyboardInterrupt
+
+
+def test_run_that_dies_mid_stage_keeps_records_of_saved_rows(tmp_path, monkeypatch):
+    root = _batched_study(tmp_path / "study", monkeypatch)
+    with pytest.raises(KeyboardInterrupt):
+        execute_run(plan_run(root), run_id="r-dead", on_event=_die_after_first_batch)
+    saved = pd.read_csv(root / "a.csv").dropna(subset=["copied"])
+    df = read_stage_records(root, "01_copy")
+    assert list(saved["id"]) == ["r1"]
+    assert list(df["index"]) == ["r1"] and list(df["run_id"]) == ["r-dead"]
+
+
+def test_refresh_that_dies_mid_stage_does_not_leave_old_records_on_new_values(
+    tmp_path, monkeypatch
+):
+    root = _batched_study(tmp_path / "study", monkeypatch)
+    execute_run(plan_run(root), run_id="r-1")
+    with pytest.raises(KeyboardInterrupt):
+        execute_run(plan_run(root, refresh=True), run_id="r-2", on_event=_die_after_first_batch)
+    df = read_stage_records(root, "01_copy").set_index("index")
+    assert df.loc["r1", "run_id"] == "r-2"
+    assert df.loc["r2", "run_id"] == "r-1"
+
+
+def _run_steps(tmp_path, monkeypatch, reviewer, steps, after_batch):
+    """Run one stage whose populate yields *steps*; call *after_batch* after each."""
+    def populate(*_a, on_batch, **_k):
+        for step in steps:
+            on_batch(step)
+            after_batch(read_stage_records(tmp_path, "s1"))
+        return steps[-1]
+
+    monkeypatch.setattr(pr, "run_populate_all_rows", populate)
+    execute_run(_one_stage_plan(tmp_path), opener=lambda _p: reviewer, run_id="r-s")
+    return read_stage_records(tmp_path, "s1")
+
+
+def test_record_waits_when_the_batch_saved_only_cache_fields(tmp_path, monkeypatch):
+    """A compute writing a cache and an output field is not saved by a cache flush."""
+    reviewer = _SaveReviewer()
+    reviewer.save_cache_flows = lambda: None
+    reviewer._data = SimpleNamespace(
+        get_column_type=lambda col: "cache" if col.startswith("c_") else "output",
+        types={"cache": ["cache"]},
+        interface={"cache": {}, "output": {}},
+    )
+    seen = []
+    step = _step(
+        _record("r1", fields="c_a"),
+        _record("r1", fields="c_a, _, c_b"),
+        _record("r1", fields="c_a, out"),
+        target="c_a",
+    )
+    final = _run_steps(tmp_path, monkeypatch, reviewer, [step], seen.append)
+    assert sorted(seen[0]["fields"]) == ["c_a", "c_a, _, c_b"]
+    assert sorted(final["fields"]) == ["c_a", "c_a, _, c_b", "c_a, out"]
+
+
+def test_record_that_could_not_be_written_is_retried_with_the_next_batch(
+    tmp_path, monkeypatch
+):
+    calls = []
+
+    def flaky(*args):
+        calls.append([r.index for r in args[2]])
+        return None if len(calls) == 1 else write_stage_records(*args)
+
+    monkeypatch.setattr(pr, "write_stage_records", flaky)
+    seen = []
+    _run_steps(
+        tmp_path, monkeypatch, _SaveReviewer(),
+        [_step(_record("r1")), _step(_record("r2"))], seen.append,
+    )
+    assert seen[0] is None
+    assert sorted(seen[1]["index"]) == ["r1", "r2"]
+    assert calls == [["r1"], ["r1", "r2"], []]
 
 
 def test_page_stage_id_matches_pipeline_stage_id(tmp_path):

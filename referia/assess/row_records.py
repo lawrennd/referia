@@ -6,7 +6,8 @@ defaults were applied), a hash of the prompt template, when it finished, and
 whether an LLM reply was new or came from the cache.
 
 Records are collected while a populate batch applies its outcomes, and written
-only after the stage (or page batch) has saved. A stage file keeps the latest
+only once the values they describe are saved: after each batch's flush, or with
+the stage for values that flush did not cover. A stage file keeps the latest
 record for each pair of index and compute; earlier values belong to snapshots.
 
 Long text is stored as a hash. Phrases, source text and API keys are never

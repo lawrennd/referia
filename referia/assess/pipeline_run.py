@@ -32,6 +32,7 @@ from referia.assess.runner import (
     acquire_run_lock,
     plan_populate_button,
     read_stop_request,
+    records_saved_by_flush,
     run_populate_all_rows,
 )
 from referia.assess.row_records import stage_records_path, write_stage_records
@@ -611,6 +612,26 @@ def _mark_stopped(result: RunResult, record: RunRecord, root: Path, run_id: str)
         record.data["stop"] = _stop_block(stop)
 
 
+def _write_saved_records(
+    root: Path,
+    stage_id: str,
+    reviewer: Any,
+    target: str | None,
+    pending: list[Any],
+    run_id: str,
+) -> None:
+    """Write the *pending* records a batch flush has made true, and drop them from it.
+
+    Called after each batch, so that a run that dies mid-stage leaves a record
+    for the rows it saved. Records that could not be written stay pending for
+    the next batch or the stage's own save.
+    """
+    ready = records_saved_by_flush(reviewer, target, pending)
+    if ready and write_stage_records(root, stage_id, ready, run_id) is not None:
+        written = {id(r) for r in ready}
+        pending[:] = [r for r in pending if id(r) not in written]
+
+
 def execute_run(
     plan: RunPlan,
     *,
@@ -703,7 +724,7 @@ def execute_run(
             )
             reviewer = open_stage(stage.path)
             record.stage_parameters(stage.id, reviewer)
-            stage_records: list = []
+            pending_records: list = []  # rows whose record is not written yet
             stopped = False
             for spec in reviewer.resolve_execute_specs():
                 if _stop_requested(plan.root, lock.run_id):
@@ -716,6 +737,13 @@ def execute_run(
                 done = {"ok": 0, "fail": 0}
 
                 def _progress(step, _stage=stage.id, _field=field, _planned=planned):
+                    # ``reviewer`` is not bound as a default: that would keep
+                    # this stage's table alive while the next one opens.
+                    pending_records.extend(step.records)
+                    if step.saved_ok:
+                        _write_saved_records(
+                            plan.root, _stage, reviewer, step.target, pending_records, lock.run_id
+                        )
                     done["ok"] += step.n_ok
                     done["fail"] += step.n_fail
                     lock.mark_progress(
@@ -758,7 +786,6 @@ def execute_run(
                     skipped=out.n_skipped,
                     errors=causes or None,
                 )
-                stage_records.extend(out.records)
                 sres.executed.append(field)
                 sres.n_ok += out.n_ok
                 sres.n_fail += out.n_fail
@@ -778,7 +805,7 @@ def execute_run(
                 _check_variant_writes(plan.root, stage.id, stage.path, stage_metas.get(stage.id, {}))
             reviewer.save_flows()
             sres.saved = True
-            write_stage_records(plan.root, stage.id, stage_records, lock.run_id)
+            write_stage_records(plan.root, stage.id, pending_records, lock.run_id)
             if stopped:
                 # The stage keeps its rows but is not finished: no checks, not current.
                 record.stage_saved(stage.id, write=False)

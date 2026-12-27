@@ -447,6 +447,33 @@ def is_persisted_cache_target(reviewer: Any, target: str | None) -> bool:
     return hasattr(iface, "__contains__") and col_type in iface
 
 
+def _flushes_cache_only(reviewer: Any, target: str | None) -> bool:
+    """Whether a batch flush for *target* saves the cache stores and nothing else."""
+    return is_persisted_cache_target(reviewer, target) and callable(
+        getattr(reviewer, "save_cache_flows", None)
+    )
+
+
+def records_saved_by_flush(
+    reviewer: Any, target: str | None, records: Sequence[Any]
+) -> list[Any]:
+    """The *records* whose every field a batch flush for *target* has put on disk.
+
+    A flush for a cache target saves only the cache stores, so a compute that
+    also writes an output field is not fully saved until the stage is.
+    """
+    if not _flushes_cache_only(reviewer, target):
+        return list(records)
+    return [
+        r
+        for r in records
+        if all(
+            f == "_" or is_persisted_cache_target(reviewer, f)
+            for f in r.fields.split(", ")
+        )
+    ]
+
+
 def flush_after_populate_batch(
     reviewer: Any,
     target: str | None = None,
@@ -455,10 +482,8 @@ def flush_after_populate_batch(
 ) -> bool:
     """Flush modified stores to disk after a populate batch (CIP-001D)."""
     flush = None
-    if is_persisted_cache_target(reviewer, target):
-        cand = getattr(reviewer, "save_cache_flows", None)
-        if callable(cand):
-            flush = cand
+    if _flushes_cache_only(reviewer, target):
+        flush = reviewer.save_cache_flows
     if flush is None:
         flush = getattr(reviewer, "save_flows", None)
     if not callable(flush):
@@ -683,6 +708,8 @@ class PopulateBatchResult:
     saved_ok: bool = True
     has_more: bool = False
     missing_compute_spec: bool = False
+    # Records of the applied rows. When ``saved_ok`` is false their values are
+    # not on disk yet, so do not write them until a later save succeeds.
     records: list[Any] = dc_field(default_factory=list)
     stopped: bool = False
 
@@ -899,7 +926,7 @@ def run_populate_step_batch(
         overwrite_seen=seen,
         saved_ok=saved_ok,
         has_more=has_more,
-        records=records if saved_ok else [],
+        records=records,
     )
 
 
