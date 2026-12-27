@@ -31,7 +31,7 @@ def _record(index: str = "a") -> RowRecord:
     )
 
 
-def _served(study: Path, stage_file: Path, root: Path) -> tuple[TestClient, object]:
+def _served(study: Path, stage_file: Path, root: Path) -> tuple[TestClient, object]:  # noqa: F811
     """A test client whose single reviewer is the one opened on *stage_file* in *root*."""
     app = create_app("02_more.md", str(study))
     client = TestClient(app)
@@ -73,7 +73,7 @@ def test_helper_refuses_links_and_paths_outside(tmp_path):
         assert_writable_store("../primary/a.csv", folder)
 
 
-def test_find_variant_root(study):
+def test_find_variant_root(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     (folder / "pages" / "deep").mkdir(parents=True)
     assert find_variant_root(folder) == folder
@@ -84,7 +84,7 @@ def test_find_variant_root(study):
 # -- reviewer saves ---------------------------------------------------------------
 
 
-def test_saving_an_upstream_page_is_refused_and_writes_nothing(study):
+def test_saving_an_upstream_page_is_refused_and_writes_nothing(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     before = _primary_hashes(study)
     reviewer = open_stage_reviewer(folder / "01_copy.md", folder)
@@ -96,7 +96,7 @@ def test_saving_an_upstream_page_is_refused_and_writes_nothing(study):
     assert (folder / "a.csv").is_symlink()
 
 
-def test_saving_an_owned_stage_succeeds(study):
+def test_saving_an_owned_stage_succeeds(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     assert execute_run(plan_run(folder), snapshot=False).state == "completed"
     before = _primary_hashes(study)
@@ -106,7 +106,7 @@ def test_saving_an_owned_stage_succeeds(study):
     assert _primary_hashes(study) == before
 
 
-def test_saving_in_the_primary_study_is_unaffected(study):
+def test_saving_in_the_primary_study_is_unaffected(study):  # noqa: F811
     reviewer = open_stage_reviewer(study / "02_more.md", study)
     reviewer.save_flows()
     reviewer = open_stage_reviewer(study / "01_copy.md", study)
@@ -116,7 +116,7 @@ def test_saving_in_the_primary_study_is_unaffected(study):
 # -- the web route ---------------------------------------------------------------
 
 
-def test_web_save_of_an_upstream_page_explains_the_refusal(study):
+def test_web_save_of_an_upstream_page_explains_the_refusal(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     before = _primary_hashes(study)
     client, app = _served(study, folder / "01_copy.md", folder)
@@ -132,7 +132,7 @@ def test_web_save_of_an_upstream_page_explains_the_refusal(study):
     assert _primary_hashes(study) == before
 
 
-def test_web_save_of_an_owned_stage_succeeds(study):
+def test_web_save_of_an_owned_stage_succeeds(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     assert execute_run(plan_run(folder), snapshot=False).state == "completed"
     client, app = _served(study, folder / "02_more.md", folder)
@@ -146,7 +146,7 @@ def test_web_save_of_an_owned_stage_succeeds(study):
 # -- row records ---------------------------------------------------------------
 
 
-def test_row_records_are_not_written_through_a_link(study):
+def test_row_records_are_not_written_through_a_link(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     linked = stage_records_path(folder, "01_copy")
     assert linked.is_symlink()

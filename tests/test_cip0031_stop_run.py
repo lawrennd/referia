@@ -240,7 +240,7 @@ def test_status_written_while_stop_pending_shows_it(tmp_path):
         lock.release()
 
 
-def test_interrupt_cancels_queued_pooled_calls(compute, mocker, tmp_path):
+def test_interrupt_cancels_queued_pooled_calls(compute, mocker, tmp_path):  # noqa: F811
     from test_populate_batch import ROWS, SHOUT, _entry, _registry, _reviewer, _Store
 
     calls = []
@@ -355,7 +355,7 @@ def _write_status(root, **status):
     path.write_text(json.dumps(status))
 
 
-def test_status_panel_offers_both_stops(tmp_path, spawned):
+def test_status_panel_offers_both_stops(tmp_path, spawned):  # noqa: F811
     root = _web_study(tmp_path)
     app = create_app(user_file="01_copy.md", directory=str(root))
     with TestClient(app) as client:
@@ -381,7 +381,7 @@ def test_status_panel_offers_both_stops(tmp_path, spawned):
         assert "run-stopped" in html and "every 2s" not in html and "Stop now" not in html
 
 
-def test_stop_route(tmp_path, spawned):
+def test_stop_route(tmp_path, spawned):  # noqa: F811
     root = _web_study(tmp_path)
     app = create_app(user_file="01_copy.md", directory=str(root))
     with TestClient(app) as client:
@@ -409,7 +409,7 @@ def test_stop_route(tmp_path, spawned):
             lock.release(state="stopped")
 
 
-def test_root_mode_stop_route(tmp_path, spawned):
+def test_root_mode_stop_route(tmp_path, spawned):  # noqa: F811
     study = _make_study(tmp_path / "study")
     hub = study / "hub"
     hub.mkdir()

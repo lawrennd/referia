@@ -18,7 +18,7 @@ from referia.config.interface import (
     expand_composite_review
 )
 
-def test_extract_widget_with_different_widget_types(mocker):
+def test_extract_widget_records_default_for_real_widget(mocker):
     mock_reviewer = mocker.Mock()
     mock_widgets = mocker.Mock()
     mock_reviewer._column_names_dict = {}

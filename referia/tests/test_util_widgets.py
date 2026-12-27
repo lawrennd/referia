@@ -96,7 +96,7 @@ def test_stateful_widget_initialization_with_viewer_options(mocker):
     for key in viewer_options:
         assert widget._viewer[key] == viewer_options[key]
 
-def test_stateful_widget_set_get_value(mocker):
+def test_stateful_widget_converts_value_on_set(mocker):
     test_value = "test value"
     mock_conversion = mocker.Mock(return_value=test_value)
 

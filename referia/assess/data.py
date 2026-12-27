@@ -16,7 +16,6 @@ from lynguine.log import Logger
 from lynguine.config.context import Context
 from lynguine import access
 from lynguine.assess import data
-from ..assess import compute # move to lynguine.assess??
 from lynguine.util.misc import to_camel_case, remove_nan, is_valid_var
 
 from ..config.interface import Interface

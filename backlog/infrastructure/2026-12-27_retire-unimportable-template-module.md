@@ -1,6 +1,6 @@
 ---
 id: "2026-12-27_retire-unimportable-template-module"
-title: "Remove or repair referia/template.py and System.extract_file"
+title: "Remove or repair referia/template.py and Sys.extract_file"
 status: "Proposed"
 priority: "Low"
 created: "2026-12-27"
@@ -24,7 +24,7 @@ Two pieces of code in the package have no working callers:
 
 - `referia/template.py` cannot be imported. It needs `referia.log`, which does not
   exist. Its first comment says it was meant to take over work done in `assess`.
-- `System.extract_file` is not called in the repository. Its docstring promises a
+- `Sys.extract_file` is not called in the repository. Its docstring promises a
   string, but it returns a `CompletedProcess`. It also uses `filename` when the view
   has no `source`.
 

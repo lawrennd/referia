@@ -15,7 +15,6 @@ from string import punctuation
 from heapq import nlargest
 
 from ..exceptions import ComputeError
-from ..assess import data
 
 nlp = spacy.load("en_core_web_sm")
 

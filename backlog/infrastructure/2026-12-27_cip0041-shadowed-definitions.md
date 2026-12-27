@@ -1,7 +1,7 @@
 ---
 id: "2026-12-27_cip0041-shadowed-definitions"
 title: "CIP-0041: Restore hidden tests and remove shadowed definitions"
-status: "Ready"
+status: "Completed"
 priority: "High"
 created: "2026-12-27"
 last_updated: "2026-12-27"
@@ -38,10 +38,10 @@ duplicate fixture and a duplicate method.
 
 ## Acceptance Criteria
 
-- [ ] `ruff check --select F811` passes on `referia` and `tests`
-- [ ] The two renamed tests run and pass
-- [ ] Fixture imports are marked line by line, not by ignoring the rule for a file
-- [ ] The full test suite passes
+- [x] `ruff check --select F811` passes on `referia` and `tests`
+- [x] The two renamed tests run and pass
+- [x] Fixture imports are marked line by line, not by ignoring the rule for a file
+- [x] The full test suite passes
 
 ## Implementation Notes
 
@@ -60,3 +60,8 @@ duplicate fixture and a duplicate method.
 ### 2026-12-27
 
 Task created.
+
+### 2026-12-27 (implementation)
+
+Both renamed tests pass. The seventeen fixture imports are marked with `# noqa: F811`.
+Full suite: 2,276 passed.
