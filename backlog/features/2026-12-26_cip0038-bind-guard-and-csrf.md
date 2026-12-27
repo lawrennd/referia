@@ -24,13 +24,13 @@ and require a matching `Origin` and a token on state-changing requests.
 
 Bind guard (step 1):
 
-- [ ] A non-loopback `--host` without authentication exits with an explanation
-- [ ] The check covers values that bind every interface without looking like it: an
+- [x] A non-loopback `--host` without authentication exits with an explanation
+- [x] The check covers values that bind every interface without looking like it: an
       empty string and `0`, as well as `0.0.0.0` and `::`
-- [ ] A host name is accepted only if every address it resolves to is loopback
-- [ ] The check runs before any config is loaded
-- [ ] An explicit override starts the server and logs a warning
-- [ ] Loopback use needs no new options
+- [x] A host name is accepted only if every address it resolves to is loopback
+- [x] The check runs before any config is loaded
+- [x] An explicit override starts the server and logs a warning
+- [x] Loopback use needs no new options
 
 Cross-site posts (step 2):
 
@@ -57,3 +57,12 @@ Task created with Proposed status.
 Started step 1. The criteria are grouped by step, and the host values that need
 covering are listed. Step 2 still waits for `2026-12-26_cip0039-session-store`, so
 this task stays open after step 1.
+
+### 2026-12-27 (step 1 implementation)
+
+The guard is in `referia/cli.py`, with 18 tests in `tests/test_cip0038_bind_guard.py`.
+Also checked with a running server: `0.0.0.0` and `0` are refused, the default starts,
+and `--insecure-no-auth` starts and writes the warning to `referia-server.log`.
+
+The guard covers `referia serve` only. Code that passes `create_app` to a server
+itself is not checked.

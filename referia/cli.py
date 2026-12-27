@@ -11,9 +11,14 @@ Usage::
 """
 
 import argparse
+import ipaddress
+import logging
 import signal
+import socket
 import sys
 import time
+
+log = logging.getLogger(__name__)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -83,7 +88,20 @@ def _build_parser() -> argparse.ArgumentParser:
     serve.add_argument(
         "--host",
         default="127.0.0.1",
-        help="Network interface to bind (default: 127.0.0.1)",
+        help=(
+            "Network interface to bind (default: 127.0.0.1).  An address that "
+            "other machines can reach also needs --insecure-no-auth."
+        ),
+    )
+    serve.add_argument(
+        "--insecure-no-auth",
+        dest="insecure_no_auth",
+        action="store_true",
+        help=(
+            "Allow --host to be reachable from other machines although referia "
+            "has no authentication (CIP-0038).  Anyone who can connect can read "
+            "and change the reviews."
+        ),
     )
     serve.add_argument(
         "--port",
@@ -477,6 +495,24 @@ def main(argv=None):
         sys.exit(1)
 
 
+def _is_loopback_host(host: str) -> bool:
+    """Whether binding to *host* is reachable from this machine only.
+
+    The name is resolved in the way the server will resolve it, because some
+    values that bind every interface do not look like it (``""`` and ``"0"``).
+    Every address must be loopback.  A name that does not resolve is refused.
+    """
+    if not host:
+        return False
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        return bool(infos) and all(
+            ipaddress.ip_address(info[4][0]).is_loopback for info in infos
+        )
+    except (OSError, ValueError):
+        return False
+
+
 def _serve(args):
     try:
         import uvicorn
@@ -503,6 +539,20 @@ def _serve(args):
     if candidate_paths and compute_profile != "development":
         print(
             "error: --candidate-path requires --compute-profile development.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    open_to_network = not _is_loopback_host(args.host)
+    if open_to_network and not getattr(args, "insecure_no_auth", False):
+        print(
+            f"error: --host {args.host!r} is not a loopback address, and referia "
+            "has no authentication.\n"
+            "  Anyone who can reach this machine could read and change the reviews.\n"
+            "  Use --host 127.0.0.1 (the default) to serve this machine only.\n"
+            "  To let others in, keep that and put an authenticating reverse proxy "
+            "in front.\n"
+            "  Use --insecure-no-auth to serve openly anyway.",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -563,6 +613,15 @@ def _serve(args):
             print(f"  Compute profile: {compute_profile}")
         if candidate_paths:
             print(f"  Candidate paths: {', '.join(candidate_paths)}")
+
+    if open_to_network:
+        warning = (
+            f"Serving on {args.host!r} without authentication: anyone who can reach "
+            "this machine can read and change the reviews."
+        )
+        print(f"warning: {warning}", file=sys.stderr)
+        # Logged after create_app, which opens the server log.
+        log.warning(warning)
 
     print("Press Ctrl+C to stop.")
     uvicorn.run(app, host=args.host, port=args.port)

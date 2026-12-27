@@ -51,8 +51,11 @@ Options:
 |---|---|---|
 | `--config FILE` | `_referia.yml` | Config filename inside `--directory`. |
 | `--directory DIR` | `.` (cwd) | Directory containing the config and data files. |
-| `--host HOST` | `127.0.0.1` | Network interface to bind. |
+| `--host HOST` | `127.0.0.1` | Network interface to bind. Other machines can reach it only with `--insecure-no-auth`. |
 | `--port PORT` | `8000` | TCP port to listen on. |
+| `--insecure-no-auth` | off | Allow a `--host` that other machines can reach. |
+
+The server has no authentication: anyone who can connect can read and change the reviews. It therefore refuses to start on an address that other machines can reach. To share a review, keep the default host and put an authenticating reverse proxy in front of it. `--insecure-no-auth` turns the check off and logs a warning.
 
 To serve every `_referia.yml` found under a root directory at once, use root-server mode:
 
