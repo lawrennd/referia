@@ -78,7 +78,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0032](./cip0032.md): Variant status as data, and primary-only stages (Accepted; builds on CIP-002D / CIP-002F; pairs with lynguine CIP-0037)
 - [CIP-0033](./cip0033.md): Keep the LLM cache path stable across directory changes (Implemented; builds on CIP-002B / CIP-002F)
 - [CIP-0034](./cip0034.md): Surface stored populate-batch exceptions in logs and run records (Implemented; builds on CIP-002B / CIP-002D / CIP-0030)
-- [CIP-0036](./cip0036.md): Floor Python at 3.12 and port referia Liquid embedding to Liquid 3 (Implemented; lynguine CIP-0022 cascade)
+- [CIP-0036](./cip0036.md): Floor Python at 3.12 and port referia Liquid embedding to Liquid 3 (Closed; lynguine CIP-0022 cascade)
 
 ## Creating a Good CIP
 
