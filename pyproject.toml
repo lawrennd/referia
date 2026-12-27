@@ -84,6 +84,7 @@ dev = [
     "pytest-cov>=4.0,<7",
     "pytest-mock>=3.3.1,<4",
     "deepdiff>=8.6.2,<9",
+    "ruff>=0.17.0,<0.18",
 ]
 # docutils>=0.23.1 (security fixes) requires sphinx>=9.2, which requires Python>=3.13.
 docs = [
@@ -109,3 +110,16 @@ testpaths = ["tests", "referia/tests"]
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
 ]
+
+# CIP-0041 step 1: correctness rules only. Later steps widen ``select``.
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = ["referia"]
+
+[tool.ruff.lint]
+# Syntax errors, undefined or unbound names, shadowed definitions, bare excepts.
+select = ["E9", "F811", "F821", "F822", "F823", "E722"]
+
+[tool.ruff.format]
+quote-style = "double"
