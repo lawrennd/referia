@@ -3,9 +3,9 @@ id: "2026-12-26_variant-llm-cache-relative-path"
 title: "Second variant extract fails every row: relative LLM cache path after chdir"
 class: 1
 owner: "Neil D. Lawrence"
-status: "Analysed"
+status: "Closed"
 created: "2026-12-26"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 incident_date: "2026-12-26"
 spawned_cips: ["0033"]
 spawned_backlog:
@@ -188,5 +188,9 @@ variant's directory.
 - [x] Missing/incorrect traceability artifacts identified
 - [x] Follow-up outputs listed with owners (and created)
 - [x] CoE status updated to Analysed once outputs are created
-- [ ] CoE status updated to Closed once outputs are implemented
-      CIP-0033 is Implemented. Close after owner verification.
+- [x] CoE status updated to Closed once outputs are implemented
+      Closed 2026-12-27. An offline run of two folders in one process, with
+      pooled workers and a stubbed provider, reached the provider on every row
+      of both. With the fix undone, every row of the second folder failed with
+      the original `OperationalError`. The study's own `prompt_c` rerun is not
+      recorded here.
