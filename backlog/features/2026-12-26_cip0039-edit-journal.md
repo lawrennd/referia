@@ -32,8 +32,14 @@ entries. Unsaved entries are recovered after a restart.
 - [ ] Each entry carries its actor: person or machine, and the user or launcher
 - [ ] An edit is on disk before it is acknowledged; if it cannot be written, it is refused
 - [ ] Unsaved edits return after a restart, with their session and actor
-- [ ] A server stopped during a Save reports no false conflict when it restarts
-- [ ] Compaction drops saved values and keeps unsaved entries
+- [ ] Edits whose session never returns are listed, so that they can be saved or discarded
+- [ ] A store cell changed while the server was stopped becomes a conflict
+- [ ] A save marker lists the changes saved and the user who saved them
+- [ ] A server stopped during a Save reports no false conflict when it restarts, and that marker has no user
+- [ ] A gate note can be recorded, with row, reviewer and time
+- [ ] An incomplete last line is ignored and logged; damage elsewhere is an error
+- [ ] A second server on the same study refuses to start editing
+- [ ] Compaction drops saved values, and keeps unsaved entries, gate notes and the save markers CIP-0043 needs
 - [ ] The journal is readable only by its owner and ignored by git
 - [ ] `save_flows()` without a session still saves everything
 
@@ -41,7 +47,11 @@ entries. Unsaved entries are recovered after a restart.
 
 `store_merge.py` already re-applies selected cells to a fresh load. The journal
 replaces the whole-frame diff as the source of those cells. Series stores keep
-whole-store merging.
+whole-store merging, and the page says that their unsaved edits are lost on restart.
+
+Capture changes in `set_cell`, from lynguine CIP-0040 (its backlog
+`2026-12-26_cip0040-explicit-cell-access`). Recording gate notes belongs here; deciding
+when a gate opens belongs to CIP-0043.
 
 ## Related
 
@@ -52,3 +62,7 @@ whole-store merging.
 ### 2026-12-26
 
 Task created with Proposed status.
+
+### 2026-12-27
+
+Added recovery, save marker and gate note criteria from the accepted CIP-0039.
