@@ -842,7 +842,8 @@ class Compute(LynguineCompute):
                 if not isinstance(computes, list):
                     computes = [computes]
                 for compute in computes:
-                    compute_prep = self.prep(compute)
+                    # 2026-12-27_legacy-calls-with-wrong-arguments
+                    compute_prep = self.prep(compute)  # ty: ignore[missing-argument]
                     fargs = compute_prep["args"]
                     if "field" in compute:
                         data[compute["field"]] = compute_prep["function"](data, **fargs)
@@ -856,7 +857,8 @@ class Compute(LynguineCompute):
             if not isinstance(computes, list):
                 computes = [computes]    
                 for compute in computes:
-                    compute_prep = self.prep(compute)
+                    # 2026-12-27_legacy-calls-with-wrong-arguments
+                    compute_prep = self.prep(compute)  # ty: ignore[missing-argument]
                     fargs = compute_prep["args"]
                     newfilt = compute_prep["function"](data, **fargs)
                     filt = (filt & newfilt)

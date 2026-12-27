@@ -1403,7 +1403,8 @@ class CustomDataFrame(data.CustomDataFrame):
 
             
         if index_column_name in df.columns:
-            df.set_index(df[index_column_name], inplace=True)
+            # 2026-12-27_legacy-calls-with-wrong-arguments
+            df.set_index(df[index_column_name], inplace=True)  # ty: ignore[unknown-argument]
             del df[index_column_name]
 
 

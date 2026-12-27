@@ -108,6 +108,7 @@ import logging
 import os
 import threading
 from pathlib import Path
+from collections.abc import Sequence
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -501,8 +502,9 @@ def _window_for_reviewer(
         page_size = reviewer.get_list_page_size(parsed.get("page_size"))
         paging = reviewer.get_list_paging()
     else:
-        if parsed.get("page_size") is not None:
-            page_size = int(parsed["page_size"])
+        requested = parsed.get("page_size")
+        if requested is not None:
+            page_size = int(requested)
         get_paging = getattr(reviewer, "get_list_paging", None)
         if callable(get_paging):
             raw = get_paging()
@@ -2424,7 +2426,7 @@ def _list_sub_configs(root: str, url_path: str) -> list[dict]:
     if not search_base.is_dir():
         return []
 
-    configs = []
+    configs: list[dict[str, Any]] = []
     for yml in iter_configs(search_base):
         try:
             rel_from_root = yml.parent.relative_to(root_path)
@@ -3078,7 +3080,7 @@ def _queue_page_row_records(reviewer, records: list, run_id: str | None) -> None
         pass
 
 
-def _write_page_row_records(request, reviewer, records: list = (), run_id: str | None = None) -> None:
+def _write_page_row_records(request, reviewer, records: Sequence = (), run_id: str | None = None) -> None:
     """Write queued page records plus *records* to ``_runs/records/<stage>.parquet``.
 
     Call only after the page's data has been saved to disk.
