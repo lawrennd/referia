@@ -26,6 +26,8 @@ changed since, show the current value and let the reviewer choose.
 - [ ] A stale edit writes nothing and shows the current value
 - [ ] The reviewer can keep the current value or replace it
 - [ ] A page from before a server restart can edit an unchanged cell, and is told if the cell has changed
+- [ ] A cell with no changes yet is checked by a digest of its value, which is not written to the journal
+- [ ] Replacing the current value records the current head in `replaces`
 - [ ] Consecutive edits to one field from one page do not conflict with each other
 
 ## Implementation Notes
@@ -43,3 +45,7 @@ widget refreshes must carry them.
 ### 2026-12-26
 
 Task created with Proposed status.
+
+### 2026-12-27
+
+Added criteria for cells with no changes yet and for `replaces`.
