@@ -31,6 +31,8 @@ access rules, and log each saved edit with its user.
 - [ ] `/errors` needs an operator right
 - [ ] Each saved human edit appears once in the attribution log
 - [ ] Each stored value has a last edit: person or machine, and the user or launcher
+- [ ] Values edited outside referia, and series stores, show as `unknown` or unconfirmed
+- [ ] Saving another person's abandoned edit leaves them as its editor
 - [ ] The review page and `referia provenance` show the last edit
 - [ ] Assessment values are not logged by default
 

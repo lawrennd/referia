@@ -43,7 +43,7 @@ who need to trust the stored assessments.
 - [ ] Save and Reload act only on the edits of the session that asked for them
 - [ ] A reviewer whose edit would overwrite a newer value is shown that value before anything is lost
 - [ ] A long-running compute in one session does not stop other sessions from responding
-- [ ] For any stored value, a reviewer can see who last edited it and whether that was a person or a machine
+- [ ] For any stored value, a reviewer can see who last edited it and whether that was a person or a machine, or that this is not known
 - [ ] For a value last edited by a machine, a reviewer can see who launched it
 - [ ] A review can be set up so that reviewers share one assessment, or so that each scores independently
 
@@ -51,6 +51,9 @@ who need to trust the stored assessments.
 
 Both review models are needed (decided 2026-12-27). CIP-0039 covers the shared
 model and CIP-0043 the independent one.
+
+The last editor is not known for values stored before CIP-0038, values edited outside
+referia, and, for now, values in series stores.
 
 ## References
 
