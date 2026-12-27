@@ -15,7 +15,6 @@ from string import punctuation
 from heapq import nlargest
 
 from ..exceptions import ComputeError
-from ..assess import data
 
 nlp = spacy.load("en_core_web_sm")
 
@@ -156,7 +155,7 @@ def word_cloud(text, filename, **kwargs):
     wordcloud = WordCloud(width=800, height=800,
                           background_color ='white',
                           stopwords = stopwords,
-                          min_font_size = 10).generate(comment_words)
+                          min_font_size = 10).generate(text)
     return wordcloud
     
     

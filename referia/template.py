@@ -230,12 +230,6 @@ class Render():
         """
         return self.tally_values(tally, kwargs)
 
-    def tally_to_tmpname(self, tally):
-        """Convert a view to a temporary name"""
-        if "tally" in view:
-            name = self.tally_to_tmpname(view["tally"])
-        return name
-
     def conditions(self, view):
         """
         Check if a given viewer should be displayed.

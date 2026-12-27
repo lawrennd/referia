@@ -107,7 +107,7 @@ def test_project_root_must_be_a_folder(tmp_path):
         create_app(root=str(tmp_path), project_root=str(tmp_path / "missing"))
 
 
-def test_variant_pages_are_served_from_the_variant_folder(study):
+def test_variant_pages_are_served_from_the_variant_folder(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     app = create_app(root=str(folder), project_root=str(study))
     with TestClient(app) as client:
@@ -118,7 +118,7 @@ def test_variant_pages_are_served_from_the_variant_folder(study):
     assert directories == {str(folder.resolve())}
 
 
-def test_variant_pages_need_the_project_root(study):
+def test_variant_pages_need_the_project_root(study):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     with TestClient(create_app(root=str(folder))) as client:
         response = client.get("/02_more.md")
@@ -139,7 +139,7 @@ def test_links_out_of_an_ordinary_root_are_still_rejected(tmp_path):
         assert client.get("/page.md").status_code == 400
 
 
-def test_a_variant_link_may_only_lead_to_its_primary_study(study, tmp_path):
+def test_a_variant_link_may_only_lead_to_its_primary_study(study, tmp_path):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     other = tmp_path / "other.md"
     other.write_text("---\n---\n", encoding="utf-8")
@@ -187,7 +187,7 @@ def clean_candidates():
             sys.modules.pop(name, None)
 
 
-def test_linked_candidate_code_needs_the_project_root(study, clean_candidates):
+def test_linked_candidate_code_needs_the_project_root(study, clean_candidates):  # noqa: F811
     _candidate_package(study)
     folder = _variant(study, "z", {"suffix": "z"})
     (folder / "_compute").symlink_to(Path("..") / ".." / "_compute")
@@ -207,7 +207,7 @@ def test_linked_candidate_code_needs_the_project_root(study, clean_candidates):
     assert "cip002f_echo" in clean_candidates._CANDIDATES
 
 
-def test_project_root_does_not_loosen_the_candidate_check(study, clean_candidates):
+def test_project_root_does_not_loosen_the_candidate_check(study, clean_candidates):  # noqa: F811
     folder = _variant(study, "z", {"suffix": "z"})
     outside = study.parent / "elsewhere.py"
     outside.write_text("x = 1\n", encoding="utf-8")

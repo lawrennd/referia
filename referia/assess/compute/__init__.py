@@ -820,7 +820,6 @@ class Compute(LynguineCompute):
         with open(filename, 'rb') as file:
             image = file.read()
         return image
-        super().interface = value
     
     def preprocess(self, data, interface):
         """

@@ -35,6 +35,7 @@ import pandas as pd
 import json
 
 import traceback
+from typing import TYPE_CHECKING
 
 import markdown
 import warnings
@@ -63,8 +64,10 @@ from ..util.widgets import (
     PlotlyFigureViewer, StaticImageViewer,
 )
 
-from ..config import interface
 from . import data
+
+if TYPE_CHECKING:
+    import lynguine.config.interface
 
 cntxt = Context(name="referia")
 log = log.Logger(
@@ -412,9 +415,9 @@ def expand_loop_review(details, reviewer):
         if type(sub_scores) is not list:
             sub_scores = [sub_scores]
         for sub_score in sub_scores:
-            if not "local" in sub_score:
-                sub_score["local"] = {}
-            sub_score["local"]["element"] = element
+            # Copy, so that each element keeps its own value.
+            sub_score = dict(sub_score)
+            sub_score["local"] = {**sub_score.get("local", {}), "element": element}
             sub_score["element"] = element
             return_details.append(sub_score)
     return return_details
@@ -499,7 +502,8 @@ class DynamicWidgetCluster(WidgetCluster):
         if details is None:
             details = self._details
         self.clear_children()
-        extract_loop_review(details, self._parent, self)
+        for detail in expand_loop_review(details, self._parent):
+            extract_review(detail, self._parent, self)
 
 class LoopWidgetCluster(DynamicWidgetCluster):
     """A widget cluster for loop widgets."""
@@ -1072,9 +1076,6 @@ class Reviewer(DisplaySystem):
         This function copys the name of the most recent screen capture to a column.
         """
         raise NotImplementedError("Copying screen capture not yet implemented.")
-        filename = self._system.get_screen_capture(filename)
-        self.set_column(column_name)
-        self.set_value(filename)
 
     def run(self):
         """
