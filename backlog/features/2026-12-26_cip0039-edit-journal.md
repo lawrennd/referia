@@ -5,7 +5,7 @@ category: "features"
 status: "Proposed"
 priority: "High"
 created: "2026-12-26"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -27,6 +27,7 @@ session's entries. Reload undoes one session's entries.
 - [ ] Reload leaves other sessions' unsaved edits in place
 - [ ] Timestamps and combinators are saved and undone with their edit
 - [ ] The run-marker reload in `_save_with_run_guard` keeps unsaved edits
+- [ ] Each entry carries its actor: person or machine, and the user or launcher
 - [ ] `save_flows()` without a session still saves everything
 
 ## Implementation Notes

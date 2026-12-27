@@ -4,7 +4,7 @@ title: "Several reviewers can use one web review at the same time without affect
 status: "Proposed"
 priority: "High"
 created: "2026-12-26"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 related_tenets:
   - "user-oriented-convenience"
   - "explicit-implicit-separation"
@@ -43,12 +43,14 @@ who need to trust the stored assessments.
 - [ ] Save and Reload act only on the edits of the session that asked for them
 - [ ] A reviewer whose edit would overwrite a newer value is shown that value before anything is lost
 - [ ] A long-running compute in one session does not stop other sessions from responding
-- [ ] When the server is reachable beyond one machine, each stored edit can be traced to a person
+- [ ] For any stored value, a reviewer can see who last edited it and whether that was a person or a machine
+- [ ] For a value last edited by a machine, a reviewer can see who launched it
+- [ ] A review can be set up so that reviewers share one assessment, or so that each scores independently
 
 ## Notes
 
-Whether reviewers share one assessment or each score independently is not
-settled here. See backlog task `2026-12-26_cip0039-review-model-decision`.
+Both review models are needed (decided 2026-12-27). CIP-0039 covers the shared
+model and CIP-0043 the independent one.
 
 ## References
 
@@ -59,3 +61,7 @@ settled here. See backlog task `2026-12-26_cip0039-review-model-decision`.
 
 ### 2026-12-26
 Drafted from a review of the shared state behind `WebReviewer`.
+
+### 2026-12-27
+Added both review models, and last-editor criteria that cover machine edits and apply
+to local use as well as shared servers.
