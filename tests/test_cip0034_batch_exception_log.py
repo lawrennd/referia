@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import json
 import logging
+from types import SimpleNamespace
 
-from referia.assess.pipeline_run import RunPlan, StagePlan, execute_run
+from referia.assess.pipeline_run import RunPlan, StagePlan, execute_run, plan_run
 from referia.assess.run_record import RunRecord
-from referia.assess.runner import PopulateBatchResult, run_populate_all_rows
+from referia.assess.runner import (
+    PopulateBatchResult,
+    run_populate_all_rows,
+    unregistered_compute_functions,
+)
 from referia.assess.stage_checks import StageCheck
+from referia.web import run_routes
 
-from test_cip002d_pipeline_run import _summary
+from test_cip002d_pipeline_run import _cli, _make_study, _summary
 from test_cip002d_runner_edge_cases import FakeReviewer, _btn, _df
+from test_cip002f_serve_variants import clean_candidates  # noqa: F401  (fixture)
 
 
 def test_batch_failure_log_includes_stored_exception(caplog):
@@ -172,3 +180,77 @@ def test_cli_summary_prints_failure_causes_without_verbose(tmp_path, capsys):
     _print_run_result(result)
     out = capsys.readouterr().out
     assert "2 failed: RuntimeError: unable to open database file (first: r1)" in out
+
+
+# -- dry-run warning for functions the compute profile lacks -------------------------
+
+
+def _candidate_study(root, function="stage_fn", effect="pure"):
+    """Two-stage study whose first button calls a candidate in ``_compute/``."""
+    _make_study(root, second_function=function)
+    stage = root / "01_copy.md"
+    stage.write_text(
+        stage.read_text(encoding="utf-8").replace("render_liquid", function), encoding="utf-8"
+    )
+    folder = root / "_compute"
+    folder.mkdir()
+    (folder / "fns.py").write_text(
+        "from vongole import Spec\n"
+        "from vongole.candidates import candidate\n\n"
+        f'@candidate("{function}", Spec(inputs={{"x": "str"}}, outputs="str", effect="{effect}"))\n'
+        f"def {function}(x='', template=''):\n"
+        "    return x\n",
+        encoding="utf-8",
+    )
+    return root
+
+
+def test_dry_run_warns_about_unregistered_function(tmp_path, capsys):
+    root = _candidate_study(tmp_path / "study")
+    # 02_more cannot open yet, so its button is judged from the raw config.
+    expected = {"01_copy": {"_copy": ["stage_fn"]}, "02_more": {"_more": ["stage_fn"]}}
+    assert plan_run(root).unregistered_functions == expected
+
+    code, out, _ = _cli(["--root", str(root), "--dry-run"], capsys)
+    assert code == 0
+    assert "WARNING: _copy calls stage_fn, not registered" in out
+    assert "--candidate-path" in out
+    code, out, _ = _cli(["--root", str(root), "--dry-run", "--format", "json"], capsys)
+    assert json.loads(out)["unregistered_functions"] == expected
+    assert "01_copy/_copy calls stage_fn" in run_routes._plan_html(plan_run(root), "run")
+
+
+def test_no_warning_when_function_is_registered(tmp_path, clean_candidates):  # noqa: F811
+    plain = plan_run(_make_study(tmp_path / "plain"))
+    assert plain.unregistered_functions == {}
+    root = _candidate_study(tmp_path / "study")
+    assert plan_run(root, compute_profile="development").unregistered_functions == {}
+
+
+def test_declared_external_effect_needs_confirmation(tmp_path, clean_candidates):  # noqa: F811
+    root = _candidate_study(tmp_path / "study", effect="external")
+    plan = plan_run(root, compute_profile="development")
+    assert plan.stages[0].buttons[0].has_external_effect
+    assert plan.n_external_rows == 2 and plan.needs_confirmation
+
+
+def test_unregistered_covers_function_args_and_skips_templates():
+    compute = SimpleNamespace(_compute_functions_list=lambda: [{"name": "known"}])
+    reviewer = SimpleNamespace(_data=SimpleNamespace(_compute=compute))
+    spec = [
+        {"function": "known", "function_args": {"f": "helper", "g": "known"}},
+        {"function": "{{ fn }}"},
+        {"function": "gone"},
+        {"function": "gone"},
+    ]
+    assert unregistered_compute_functions(reviewer, spec) == ["helper", "gone"]
+    assert unregistered_compute_functions(None, spec) == []
+
+
+def test_unreadable_registry_reports_nothing():
+    def broken():
+        raise RuntimeError("no registry")
+
+    compute = SimpleNamespace(_compute_functions_list=broken)
+    reviewer = SimpleNamespace(_data=SimpleNamespace(_compute=compute))
+    assert unregistered_compute_functions(reviewer, {"function": "gone"}) == []

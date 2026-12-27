@@ -766,10 +766,20 @@ def _format_run_plan(plan) -> str:
                 f"    {btn.field}: {btn.n_to_run} of {btn.n_total} row(s) to run"
                 f"{ticked}{ext}"
             )
+        for field, names in stage.unregistered.items():
+            lines.append(
+                f"    WARNING: {field} calls {', '.join(names)}, not registered under "
+                "the selected compute profile; every row would fail"
+            )
     lines.append(f"Rows calling an external service: {plan.n_external_rows}")
     if plan.uncounted_external_stages:
         lines.append(
             "Plus uncounted rows in: " + ", ".join(plan.uncounted_external_stages)
+        )
+    if plan.unregistered_functions:
+        lines.append(
+            "Unregistered compute functions in: " + ", ".join(plan.unregistered_functions)
+            + ". Check --compute-profile and --candidate-path."
         )
     missing = plan.missing_ancestors
     if missing:
@@ -784,6 +794,7 @@ def _run_plan_json(plan) -> dict:
         "n_external_rows": plan.n_external_rows,
         "uncounted_external_stages": plan.uncounted_external_stages,
         "missing_ancestors": plan.missing_ancestors,
+        "unregistered_functions": plan.unregistered_functions,
         "stages": [
             {
                 "id": s.id,

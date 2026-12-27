@@ -513,24 +513,54 @@ def _iter_compute_steps(compute_spec: Any):
                 yield from _iter_compute_steps(step)
 
 
+def _compute_registry(reviewer: Any) -> dict[str, Mapping[str, Any]] | None:
+    """Compute functions registered for *reviewer* by name, or ``None`` if unreadable."""
+    data = getattr(reviewer, "_data", None)
+    compute_obj = getattr(data, "_compute", None) if data is not None else None
+    list_fn = getattr(compute_obj, "_compute_functions_list", None)
+    if not callable(list_fn):
+        return None
+    try:
+        return {
+            str(entry["name"]): entry
+            for entry in list_fn() or []
+            if isinstance(entry, Mapping) and entry.get("name")
+        }
+    except Exception:
+        log.debug("Could not inspect compute function registry", exc_info=True)
+        return None
+
+
+def unregistered_compute_functions(reviewer: Any, compute_spec: Any) -> list[str]:
+    """Functions *compute_spec* names that the selected compute profile lacks.
+
+    Covers each step's ``function`` and its ``function_args``, which are looked
+    up the same way. Returns nothing when the registry cannot be read, and
+    ignores names that are still unexpanded templates.
+    """
+    registry = _compute_registry(reviewer)
+    if registry is None:
+        return []
+    missing: list[str] = []
+    for step in _iter_compute_steps(compute_spec):
+        function_args = step.get("function_args")
+        names = [step.get("function")]
+        if isinstance(function_args, Mapping):
+            names.extend(function_args.values())
+        for name in names:
+            fname = str(name or "").strip()
+            if fname and "{" not in fname and fname not in registry and fname not in missing:
+                missing.append(fname)
+    return missing
+
+
 def populate_compute_effects(reviewer: Any, compute_spec: Any) -> set[str]:
     """Return declared vongole/lynguine ``effect`` classes for *compute_spec*."""
     effects: set[str] = set()
     if compute_spec is None:
         return effects
 
-    registry_by_name: dict[str, Mapping[str, Any]] = {}
-    data = getattr(reviewer, "_data", None)
-    compute_obj = getattr(data, "_compute", None) if data is not None else None
-    list_fn = getattr(compute_obj, "_compute_functions_list", None)
-    if callable(list_fn):
-        try:
-            for entry in list_fn(data) or []:
-                if isinstance(entry, Mapping) and entry.get("name"):
-                    registry_by_name[str(entry["name"])] = entry
-        except Exception:
-            log.debug("Could not inspect compute function registry", exc_info=True)
-
+    registry_by_name = _compute_registry(reviewer) or {}
     for step in _iter_compute_steps(compute_spec):
         fname = str(step.get("function") or "").strip()
         if not fname:
@@ -564,6 +594,8 @@ class PopulatePlanSummary:
     has_external_effect: bool
     effects: tuple[str, ...]
     indices_to_run: list[Any] = dc_field(default_factory=list)
+    # Functions the button calls that the selected compute profile lacks.
+    unregistered: tuple[str, ...] = ()
 
 
 def plan_populate_button(
@@ -680,6 +712,7 @@ def plan_populate_button(
         has_external_effect=has_external,
         effects=effects,
         indices_to_run=to_run,
+        unregistered=tuple(unregistered_compute_functions(reviewer, compute_spec)),
     )
 
 
