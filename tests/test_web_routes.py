@@ -27,6 +27,9 @@ from fastapi.testclient import TestClient
 
 from referia.web.app import create_app
 
+# What a page showing one record sends with every post (CIP-0035).
+_PANEL = {"index": "alice", "_referia_scope": "panel"}
+
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -232,33 +235,33 @@ class TestGetIndices:
 
 class TestPostField:
     def test_returns_200(self, client):
-        response = client.post("/field/Comment", data={"Comment": "Great!"})
+        response = client.post("/field/Comment", data={"Comment": "Great!", **_PANEL})
         assert response.status_code == 200
 
     def test_calls_set_value_with_submitted_data(self, client, mock_reviewer):
-        client.post("/field/Comment", data={"Comment": "Great!"})
+        client.post("/field/Comment", data={"Comment": "Great!", **_PANEL})
         mock_reviewer.set_value.assert_called_once_with("Comment", "Great!")
 
     def test_response_contains_success_status(self, client):
-        response = client.post("/field/Comment", data={"Comment": "Well done"})
+        response = client.post("/field/Comment", data={"Comment": "Well done", **_PANEL})
         assert "Updated" in response.text or "&#10003;" in response.text
 
     def test_response_contains_oob_swaps_for_affected_widgets(self, client, mock_reviewer):
         mock_reviewer.affected_widgets.return_value = {"Comment", "Score"}
-        response = client.post("/field/Comment", data={"Comment": "x"})
+        response = client.post("/field/Comment", data={"Comment": "x", **_PANEL})
         # Dependents are OOB-swapped; the triggering field is not (focus preserve)
         assert 'id="widget-Comment"' not in response.text
         assert 'id="widget-Score"' in response.text
 
     def test_oob_swaps_omit_triggering_column(self, client, mock_reviewer):
         mock_reviewer.affected_widgets.return_value = {"Comment"}
-        response = client.post("/field/Comment", data={"Comment": "x"})
+        response = client.post("/field/Comment", data={"Comment": "x", **_PANEL})
         assert 'id="widget-Comment"' not in response.text
         assert "Updated" in response.text or "&#10003;" in response.text
 
     def test_oob_swaps_carry_hx_swap_oob_attribute(self, client, mock_reviewer):
         mock_reviewer.affected_widgets.return_value = {"Comment", "Score"}
-        response = client.post("/field/Comment", data={"Comment": "x"})
+        response = client.post("/field/Comment", data={"Comment": "x", **_PANEL})
         assert 'hx-swap-oob="true"' in response.text
         assert 'id="widget-Score"' in response.text
 
@@ -268,7 +271,7 @@ class TestPostField:
 
     def test_unknown_column_does_not_crash(self, client, mock_reviewer):
         mock_reviewer.set_value.side_effect = KeyError("no such column")
-        response = client.post("/field/Nonexistent", data={"Nonexistent": "x"})
+        response = client.post("/field/Nonexistent", data={"Nonexistent": "x", **_PANEL})
         assert response.status_code == 200
         assert "failed" in response.text.lower()
         assert "no such column" not in response.text
@@ -281,7 +284,7 @@ class TestPostField:
             {"type": "Checkbox", "field": "Flag", "description": "Flag"},
         ]
         mock_reviewer.affected_widgets.return_value = {"Flag"}
-        client.post("/field/Flag", data={"Flag": "on"})
+        client.post("/field/Flag", data={"Flag": "on", **_PANEL})
         # set_value should have been called with a bool True
         args = mock_reviewer.set_value.call_args
         assert args[0][0] == "Flag"
@@ -296,7 +299,7 @@ class TestPostField:
         ]
         mock_reviewer.affected_widgets.return_value = {"Flag"}
         # When a checkbox is unchecked, browsers omit it from the POST body
-        client.post("/field/Flag", data={})
+        client.post("/field/Flag", data=_PANEL)
         args = mock_reviewer.set_value.call_args
         assert args[0][1] is False
 
@@ -318,7 +321,7 @@ class TestPostField:
         )
         mock_reviewer.get_row_data.return_value = {"Interview": True, "Comment": "x"}
         mock_reviewer.affected_widgets.return_value = set()
-        response = client.post("/field/Interview", data={"Interview": "true"})
+        response = client.post("/field/Interview", data={"Interview": "true", **_PANEL})
         assert response.status_code == 200
         assert 'id="nav-document-actions"' in response.text
         assert 'hx-swap-oob="true"' in response.text
@@ -341,7 +344,7 @@ class TestPostField:
         )
         mock_reviewer.get_row_data.return_value = {"Interview": False}
         mock_reviewer.affected_widgets.return_value = set()
-        response = client.post("/field/Interview", data={})
+        response = client.post("/field/Interview", data=_PANEL)
         assert response.status_code == 200
         assert 'id="nav-document-actions"' in response.text
         assert 'hx-swap-oob="true"' in response.text
@@ -353,7 +356,7 @@ class TestPostField:
         mock_reviewer.get_value.return_value = "topic-1"
         response = client.post(
             "/field/Comment",
-            data={"Comment": "from-plot", "source": "viewer"},
+            data={"Comment": "from-plot", "source": "viewer", **_PANEL},
         )
         assert response.status_code == 200
         assert 'id="widget-Comment"' in response.text
@@ -373,7 +376,7 @@ class TestPostField:
             if col == "fig"
             else "t1"
         )
-        response = client.post("/field/Comment", data={"Comment": "t1"})
+        response = client.post("/field/Comment", data={"Comment": "t1", **_PANEL})
         assert response.status_code == 200
         assert 'id="plotly-spec-0"' in response.text
         assert 'hx-swap-oob="true"' in response.text
@@ -570,7 +573,7 @@ class TestViewerOobHelpers:
         mock_reviewer.get_viewer_specs.return_value = []
         response = client.post(
             "/field/Orphan",
-            data={"Orphan": "x", "source": "viewer"},
+            data={"Orphan": "x", "source": "viewer", **_PANEL},
         )
         assert response.status_code == 200
 
@@ -980,13 +983,13 @@ class TestPostPopulate:
     def test_returns_200(self, populate_client):
         # URL uses the button's own field id; compute still writes args.target.
         client, _ = populate_client
-        response = client.post("/populate/SummaryBtn")
+        response = client.post("/populate/SummaryBtn", data=_PANEL)
         assert response.status_code == 200
 
     def test_calls_run_populate_with_compute_interface(self, populate_client):
         """Route must call reviewer.run_populate with {"compute": ...}."""
         client, reviewer = populate_client
-        client.post("/populate/SummaryBtn")
+        client.post("/populate/SummaryBtn", data=_PANEL)
         reviewer.run_populate.assert_called_once()
         call_arg = reviewer.run_populate.call_args[0][0]
         assert "compute" in call_arg
@@ -994,7 +997,7 @@ class TestPostPopulate:
     def test_oob_response_targets_the_target_field_not_the_button(self, populate_client):
         """OOB swap must refresh the target Textarea, not re-render the PopulateButton."""
         client, _ = populate_client
-        response = client.post("/populate/SummaryBtn")
+        response = client.post("/populate/SummaryBtn", data=_PANEL)
         # The target widget (Summary textarea) should appear in the OOB response
         assert 'id="widget-Summary"' in response.text
         # The button container should NOT appear (it's a different widget)
@@ -1041,7 +1044,7 @@ class TestPostPopulate:
             lambda c: {"_confirm_split"} if c == "pending_proposal" else set()
         )
 
-        response = client.post("/populate/_propose_split")
+        response = client.post("/populate/_propose_split", data=_PANEL)
         assert response.status_code == 200
         assert "Confirm split" in response.text
         # Leading underscore stripped in DOM id; Confirm must be visible.
@@ -1054,7 +1057,7 @@ class TestPostPopulate:
     def test_legacy_target_url_still_resolves(self, populate_client):
         """POST /populate/{target} still finds the button when no id collision."""
         client, reviewer = populate_client
-        response = client.post("/populate/Summary")
+        response = client.post("/populate/Summary", data=_PANEL)
         assert response.status_code == 200
         reviewer.run_populate.assert_called_once()
 
@@ -1076,7 +1079,7 @@ class TestPostPopulate:
             }
         ]
         reviewer.get_review_specs.return_value = reviewer.get_widget_specs.return_value
-        response = client.post("/populate/BadBtn")
+        response = client.post("/populate/BadBtn", data=_PANEL)
         assert response.status_code == 200
 
     def test_simple_format_calls_run_populate(self, populate_client):
@@ -1095,7 +1098,7 @@ class TestPostPopulate:
         reviewer.get_review_specs.return_value = reviewer.get_widget_specs.return_value
         reviewer.get_value.return_value = "generated"
 
-        response = client.post("/populate/summary")
+        response = client.post("/populate/summary", data=_PANEL)
         assert response.status_code == 200
         reviewer.run_populate.assert_called_once()
         call_arg = reviewer.run_populate.call_args[0][0]
@@ -1135,7 +1138,7 @@ class TestPostPopulate:
         reviewer.get_review_specs.return_value = reviewer.get_widget_specs.return_value
         reviewer.get_value.return_value = 3
 
-        response = client.post("/populate/_compute_scores")
+        response = client.post("/populate/_compute_scores", data=_PANEL)
         assert response.status_code == 200
         assert "failed" not in response.text.lower()
         reviewer.run_populate.assert_called_once()
@@ -1145,7 +1148,7 @@ class TestPostPopulate:
     def test_populate_failure_omits_exception_text(self, populate_client):
         client, reviewer = populate_client
         reviewer.run_populate.side_effect = RuntimeError("internal compute boom")
-        response = client.post("/populate/Summary")
+        response = client.post("/populate/Summary", data=_PANEL)
         assert response.status_code == 200
         assert "failed" in response.text.lower()
         assert "internal compute boom" not in response.text
@@ -1223,7 +1226,7 @@ class TestPostPopulate:
             "refresh_classification": False,
         }
         reviewer.get_value.side_effect = lambda c: row.get(c, "")
-        response = client.post("/populate/_classify")
+        response = client.post("/populate/_classify", data=_PANEL)
         assert response.status_code == 200
         reviewer.run_populate.assert_not_called()
         assert "Already done" in response.text
@@ -1258,7 +1261,7 @@ class TestPostPopulate:
         }
         reviewer.get_value.side_effect = lambda c: row.get(c, "")
         reviewer.set_value.side_effect = lambda c, v: row.__setitem__(c, v)
-        response = client.post("/populate/_classify")
+        response = client.post("/populate/_classify", data=_PANEL)
         assert response.status_code == 200
         reviewer.run_populate.assert_called_once()
         assert row["refresh_classification"] is False
@@ -1286,7 +1289,7 @@ class TestPostPopulate:
             "extraction_phrases": [],
             "grounds_payload": [],
         }.get(c, "")
-        response = client.post("/populate/_classify")
+        response = client.post("/populate/_classify", data=_PANEL)
         assert response.status_code == 200
         reviewer.run_populate.assert_not_called()
         assert "No points to classify" in response.text
@@ -2297,7 +2300,7 @@ def document_client():
 class TestPostGenerateDocument:
     def test_returns_download_link(self, document_client):
         client, reviewer = document_client
-        response = client.post("/generate-document/0")
+        response = client.post("/generate-document/0", data=_PANEL)
         assert response.status_code == 200
         reviewer.generate_document.assert_called_once_with(0, summary=False)
         assert "Download" in response.text
@@ -2312,14 +2315,14 @@ class TestPostGenerateDocument:
     def test_missing_index_warns(self, document_client):
         client, reviewer = document_client
         reviewer.generate_document.side_effect = IndexError("missing")
-        response = client.post("/generate-document/9")
+        response = client.post("/generate-document/9", data=_PANEL)
         assert response.status_code == 200
         assert "No document" in response.text
 
     def test_failure_omits_exception_text(self, document_client):
         client, reviewer = document_client
         reviewer.generate_document.side_effect = RuntimeError("secret path /tmp/x")
-        response = client.post("/generate-document/0")
+        response = client.post("/generate-document/0", data=_PANEL)
         assert response.status_code == 200
         assert "failed" in response.text.lower()
         assert "secret path" not in response.text
@@ -2343,13 +2346,14 @@ class TestPostGenerateDocument:
         reviewer.set_index.assert_called_with("bob")
         reviewer.generate_document.assert_called_once_with(0, summary=False)
 
-    def test_generate_ignores_empty_form_index(self, document_client):
+    def test_generate_refuses_empty_form_index(self, document_client):
         client, reviewer = document_client
         reviewer.set_index.reset_mock()
         response = client.post("/generate-document/0", data={"index": ""})
         assert response.status_code == 200
+        assert "did not say which record" in response.text
         reviewer.set_index.assert_not_called()
-        reviewer.generate_document.assert_called_once_with(0, summary=False)
+        reviewer.generate_document.assert_not_called()
 
     def test_generate_reports_invalid_form_index(self, document_client):
         client, reviewer = document_client
@@ -2365,7 +2369,7 @@ class TestPostGenerateDocument:
 class TestPostEditPdf:
     def test_returns_download_link(self, document_client):
         client, reviewer = document_client
-        response = client.post("/edit-pdf/0")
+        response = client.post("/edit-pdf/0", data=_PANEL)
         assert response.status_code == 200
         reviewer.ensure_edit_pdf.assert_called_once_with(0)
         assert "Download" in response.text
@@ -2375,7 +2379,7 @@ class TestPostEditPdf:
     def test_failure_omits_exception_text(self, document_client):
         client, reviewer = document_client
         reviewer.ensure_edit_pdf.side_effect = RuntimeError("internal pdf boom")
-        response = client.post("/edit-pdf/0")
+        response = client.post("/edit-pdf/0", data=_PANEL)
         assert response.status_code == 200
         assert "failed" in response.text.lower()
         assert "internal pdf boom" not in response.text
@@ -2514,7 +2518,7 @@ class TestCurrentDataIncludesVisibleIfFields:
                 f"Chapter 8 notes</div>"
             )
         )
-        response = client.post("/field/ch8Present", data={"ch8Present": "true"})
+        response = client.post("/field/ch8Present", data={"ch8Present": "true", **_PANEL})
         assert response.status_code == 200
         assert 'id="viewer-markdown-0"' in response.text
         assert 'hx-swap-oob="true"' in response.text
@@ -2899,7 +2903,7 @@ class TestCurrentDataIncludesVisibleIfFields:
         )
         mock_reviewer.get_row_data.return_value = {"noted": True}
         mock_reviewer.affected_widgets.return_value = set()
-        response = client.post("/field/noted", data={"noted": "true"})
+        response = client.post("/field/noted", data={"noted": "true", "index": "alice"})
         assert response.status_code == 200
         assert "Export scores" in response.text
         assert "Email feedback" not in response.text
@@ -3123,7 +3127,7 @@ class TestListingChromeHelpers:
         reviewer.get_widget_specs.return_value = [
             {"type": "PopulateButton", "field": "SummaryBtn", "args": {}},
         ]
-        response = client.post("/populate/SummaryBtn")
+        response = client.post("/populate/SummaryBtn", data=_PANEL)
         assert response.status_code == 200
         assert "no compute spec" in response.text.lower()
         reviewer.run_populate.assert_not_called()
@@ -3195,7 +3199,7 @@ class TestListingChromeHelpers:
         reviewer.get_display_layout.return_value = "inline_list"
         reviewer.get_display_detail_fields.side_effect = RuntimeError("no detail")
         reviewer.get_index.side_effect = RuntimeError("no index")
-        response = client.post("/populate/SummaryBtn")
+        response = client.post("/populate/SummaryBtn", data=_PANEL)
         assert response.status_code == 200
         assert response.headers.get("HX-Retarget") == "#status-bar"
         assert 'id="widget-Summary-' not in response.text

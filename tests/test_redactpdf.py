@@ -11,6 +11,9 @@ from fastapi.testclient import TestClient
 
 from test_web_reviewer import _build_reviewer
 
+# What a page showing one record sends with every post (CIP-0035).
+_PANEL = {"index": "alice", "_referia_scope": "panel"}
+
 
 def _redact_setup(tmp_path, *, extra_view=None, col_vals=None, index_vals=None):
     config_dir = tmp_path / "review"
@@ -440,7 +443,7 @@ def test_post_redact_pdf_route():
     with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
         app = create_app(user_file="_referia.yml", directory="/tmp")
         with TestClient(app) as client:
-            response = client.post("/redact-pdf/0")
+            response = client.post("/redact-pdf/0", data=_PANEL)
     assert response.status_code == 200
     reviewer.ensure_redact_pdf.assert_called_once_with(0)
     assert "Download" in response.text
@@ -512,7 +515,7 @@ def test_root_redact_pdf_route(tmp_path):
     with patch("referia.assess.web_review.WebReviewer", return_value=rev):
         app = create_app(root=str(tmp_path))
         with TestClient(app) as client:
-            response = client.post("/reviews/intro/redact-pdf/0")
+            response = client.post("/reviews/intro/redact-pdf/0", data=_PANEL)
     assert response.status_code == 200
     assert "3 matches" in response.text
     assert "/reviews/intro/record-document/redactpdf/0" in response.text

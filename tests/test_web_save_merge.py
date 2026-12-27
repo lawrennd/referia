@@ -19,6 +19,9 @@ from referia.assess import store_merge
 from referia.assess.web_review import WebReviewer
 from referia.web import routes
 
+# What a page showing one record sends with every post (CIP-0035).
+_PANEL = {"index": "a", "_referia_scope": "panel"}
+
 
 def _write_review(root: Path, output_csv: str) -> Path:
     (root / "input.csv").write_text("Name,title\na,Alpha\nb,Beta\nc,Gamma\n", encoding="utf-8")
@@ -527,7 +530,7 @@ class TestSaveRoute:
         with TestClient(app) as client:
             client.get("/")
             _external_edit(review / "output.csv", "b", "comment", "disk edit")
-            upd = client.post("/field/comment", data={"comment": "web edit"})
+            upd = client.post("/field/comment", data={"comment": "web edit", **_PANEL})
             assert upd.status_code == 200
             save_resp = client.post("/save")
 
@@ -546,7 +549,7 @@ class TestSaveRoute:
         with TestClient(app) as client:
             client.get("/")
             _external_edit(review / "output.csv", "a", "comment", "disk edit")
-            client.post("/field/comment", data={"comment": "web edit"})
+            client.post("/field/comment", data={"comment": "web edit", **_PANEL})
             save_resp = client.post("/save")
 
         assert save_resp.status_code == 200
@@ -566,7 +569,7 @@ class TestSaveRoute:
         with TestClient(app) as client:
             client.get("/rev/")
             _external_edit(sub / "output.csv", "a", "comment", "disk edit")
-            client.post("/rev/field/comment", data={"comment": "web edit"})
+            client.post("/rev/field/comment", data={"comment": "web edit", **_PANEL})
             save_resp = client.post("/rev/save")
             assert "status-warning" in save_resp.text
             assert "a / comment" in save_resp.text
@@ -588,7 +591,7 @@ class TestSaveRoute:
         with TestClient(app) as client:
             client.get("/")
             _external_edit(review / "output.csv", "b", "comment", "hub disk")
-            client.post("/field/comment", data={"comment": "hub web"})
+            client.post("/field/comment", data={"comment": "hub web", **_PANEL})
             save_resp = client.post("/save")
             assert "merged with changes made" in save_resp.text
             _external_edit(review / "output.csv", "b", "comment", "hub record")
@@ -608,7 +611,7 @@ class TestSaveRoute:
         with TestClient(perm_app) as client:
             client.get("/")
             _external_edit(perm_root / "output.csv", "b", "comment", "perm disk")
-            client.post("/field/comment", data={"comment": "perm web"})
+            client.post("/field/comment", data={"comment": "perm web", **_PANEL})
             assert "merged with changes made" in client.post("/save").text
             _external_edit(perm_root / "output.csv", "b", "comment", "perm record")
             assert "perm record" in client.get("/record", params={"index": "b"}).text

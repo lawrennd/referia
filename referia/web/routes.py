@@ -635,6 +635,7 @@ def _no_match_panel_context(reviewer, layout: str) -> dict:
         "row_forms": [],
         "listing_html": "",
         "current_index": None,
+        "record_address": None,
         "total": 0,
         "position": 0,
         "needs_plotly": False,
@@ -811,6 +812,7 @@ def _panel_response_context(
         "row_forms": row_forms,
         "listing_html": listing_html,
         "current_index": current_index,
+        "record_address": _record_address(current_index),
         "total": total,
         "position": position,
         "needs_plotly": needs_plotly,
@@ -1498,6 +1500,80 @@ def _record_panel_response(request: Request, reviewer, prefix: str = "") -> HTML
     return _panel_with_oob_status(_templates(request), request, ctx, status)
 
 
+# Form keys sent with every record-level post.  ``index`` names the record.
+# The scope key is "panel" when the page shows one record; per-row controls in
+# an inline_list omit it, because their DOM ids carry the record.
+_RECORD_SCOPE_KEY = "_referia_scope"
+_PANEL_SCOPE = "panel"
+
+
+def _record_address(index: Any) -> dict[str, str] | None:
+    """Form values that tie a panel's controls to *index*, the record it shows."""
+    if index is None:
+        return None
+    return {"index": str(index), _RECORD_SCOPE_KEY: _PANEL_SCOPE}
+
+
+def _row_scope_index(form) -> Any:
+    """Record whose per-row DOM ids the response should use, or ``None``."""
+    if form.get(_RECORD_SCOPE_KEY) == _PANEL_SCOPE:
+        return None
+    return form.get("index")
+
+
+def _current_index(reviewer) -> Any:
+    """The reviewer's shared current record, or ``None`` if it has none."""
+    try:
+        return reviewer.get_index()
+    except Exception:
+        return None
+
+
+def _needs_record(reviewer, column: str | None) -> bool:
+    """True when a write to *column* must say which record it is for.
+
+    Parameters and singleton stores hold one value for the whole review.
+    """
+    if _current_index(reviewer) is None or _is_singleton_output_reviewer(reviewer):
+        return False
+    if column is None:
+        return True
+    isparameter = getattr(getattr(reviewer, "_data", None), "isparameter", None)
+    try:
+        return not (callable(isparameter) and isparameter(column) is True)
+    except Exception:
+        return True
+
+
+def _apply_form_index(
+    reviewer, form, *, action: str = "Generate document", column: str | None = None
+):
+    """Move to the record named by the form's ``index``; error HTML on failure.
+
+    The reviewer's current record is shared by every open page, so a
+    record-level write that does not name its record is refused instead of
+    going to whichever record was opened last (CIP-0035).
+    """
+    record_index = form.get("index")
+    if record_index is None or str(record_index) == "":
+        if not _needs_record(reviewer, column):
+            return None
+        log.warning("%s refused: the request does not name a record", action)
+        return HTMLResponse(
+            f'<span class="status-error">&#10007; {_esc(action)} refused: the page '
+            "did not say which record it is for. Reload the page and try again.</span>"
+        )
+    # Already open: moving again would repeat subindex checks for no reason.
+    if str(_current_index(reviewer)) == str(record_index):
+        return None
+    try:
+        reviewer.set_index(record_index)
+    except Exception as exc:
+        _log_route_error(action, exc, index=record_index)
+        return HTMLResponse(_user_error_html(action))
+    return None
+
+
 def _apply_index(reviewer, index: str | None) -> None:
     """Set *index* on *reviewer*, mapping missing labels to HTTP 404.
 
@@ -1586,8 +1662,8 @@ async def update_field(request: Request, column: str):
     its value, and replacing it would destroy the control the user just
     focused after blur (CoE 2026-10-18).
 
-    Optional form field ``index`` (from inline_list ``hx-vals``) selects the
-    tall-table row to update before writing *column*.
+    Form field ``index`` (from ``hx-vals``) names the record to update.  It is
+    required unless *column* is a parameter or the output is a singleton.
     """
     reviewer = _reviewer(request)
     form = await request.form()
@@ -1601,12 +1677,9 @@ async def update_field(request: Request, column: str):
         list(form.keys()),
     )
 
-    if record_index is not None and str(record_index) != "":
-        try:
-            reviewer.set_index(record_index)
-        except Exception as exc:
-            _log_route_error("Update", exc, column=column, index=record_index)
-            return HTMLResponse(_user_error_html("Update"))
+    err = _apply_form_index(reviewer, form, action="Update", column=column)
+    if err is not None:
+        return err
 
     if _inherited_field_is_readonly(reviewer, column):
         log.warning("Refusing write to inherited read-only field")
@@ -1630,7 +1703,7 @@ async def update_field(request: Request, column: str):
             reviewer,
             column,
             data=data,
-            record_index=record_index,
+            record_index=_row_scope_index(form),
             source=source,
         )
     )
@@ -1872,22 +1945,9 @@ async def reload_data(request: Request):
     )
 
 
-def _apply_form_index(reviewer, form, *, action: str = "Generate document"):
-    """Set the reviewer index from an HTMX ``index`` form field, if present."""
-    record_index = form.get("index")
-    if record_index is None or str(record_index) == "":
-        return None
-    try:
-        reviewer.set_index(record_index)
-    except Exception as exc:
-        _log_route_error(action, exc, index=record_index)
-        return HTMLResponse(_user_error_html(action))
-    return None
-
-
 @router.post("/generate-document/{n}", response_class=HTMLResponse)
 async def generate_document(request: Request, n: int):
-    """Generate ``documents[n]`` for the current (or form-selected) record."""
+    """Generate ``documents[n]`` for the record named in the form."""
     reviewer = _reviewer(request)
     form = await request.form()
     err = _apply_form_index(reviewer, form)
@@ -1907,6 +1967,9 @@ async def generate_summary_document(request: Request, n: int):
 async def edit_pdf(request: Request, n: int):
     """Ensure ``editpdf[n]`` exists (copy/extract) and return a download link."""
     reviewer = _reviewer(request)
+    err = _apply_form_index(reviewer, await request.form(), action="Prepare PDF")
+    if err is not None:
+        return err
     return _run_edit_pdf(reviewer, n)
 
 
@@ -1914,6 +1977,11 @@ async def edit_pdf(request: Request, n: int):
 async def redact_pdf_route(request: Request, n: int):
     """Ensure ``redactpdf[n]`` exists (term redact into store) and return a link."""
     reviewer = _reviewer(request)
+    err = _apply_form_index(
+        reviewer, await request.form(), action="Prepare redacted PDF"
+    )
+    if err is not None:
+        return err
     return _run_redact_pdf(reviewer, n)
 
 
@@ -1953,7 +2021,9 @@ async def populate_field(request: Request, field: str):
             f'<span class="status-warning">&#9888; No PopulateButton found for field {_esc(field)}</span>'
         )
     form = await request.form()
-    err = _apply_form_index(reviewer, form, action="Populate")
+    err = _apply_form_index(
+        reviewer, form, action="Populate", column=_populate_button_target(btn_spec)
+    )
     if err is not None:
         return err
     return _run_populate_and_respond(
@@ -3589,14 +3659,10 @@ async def root_update_field(request: Request, config_path: str, column: str):
     reviewer = _root_reviewer(request, config_path)
     form = await request.form()
     raw_value = form.get(column)
-    record_index = form.get("index")
 
-    if record_index is not None and str(record_index) != "":
-        try:
-            reviewer.set_index(record_index)
-        except Exception as exc:
-            _log_route_error("Update", exc, column=column, index=record_index)
-            return HTMLResponse(_user_error_html("Update"))
+    err = _apply_form_index(reviewer, form, action="Update", column=column)
+    if err is not None:
+        return err
 
     if _inherited_field_is_readonly(reviewer, column):
         log.warning("Refusing write to inherited read-only field")
@@ -3620,7 +3686,7 @@ async def root_update_field(request: Request, config_path: str, column: str):
             reviewer,
             column,
             data=data,
-            record_index=record_index,
+            record_index=_row_scope_index(form),
             source=source,
             prefix=_config_path_prefix(config_path),
         )
@@ -3738,6 +3804,9 @@ async def root_generate_summary_document(request: Request, config_path: str, n: 
 @root_router.post("/{config_path:path}/edit-pdf/{n}", response_class=HTMLResponse)
 async def root_edit_pdf(request: Request, config_path: str, n: int):
     reviewer = _root_reviewer(request, config_path)
+    err = _apply_form_index(reviewer, await request.form(), action="Prepare PDF")
+    if err is not None:
+        return err
     return _run_edit_pdf(
         reviewer, n, path_prefix=_config_path_prefix(config_path)
     )
@@ -3746,6 +3815,11 @@ async def root_edit_pdf(request: Request, config_path: str, n: int):
 @root_router.post("/{config_path:path}/redact-pdf/{n}", response_class=HTMLResponse)
 async def root_redact_pdf(request: Request, config_path: str, n: int):
     reviewer = _root_reviewer(request, config_path)
+    err = _apply_form_index(
+        reviewer, await request.form(), action="Prepare redacted PDF"
+    )
+    if err is not None:
+        return err
     return _run_redact_pdf(
         reviewer, n, path_prefix=_config_path_prefix(config_path)
     )
@@ -3760,7 +3834,9 @@ async def root_populate(request: Request, config_path: str, field: str):
             f'<span class="status-warning">&#9888; No PopulateButton for {_esc(field)}</span>'
         )
     form = await request.form()
-    err = _apply_form_index(reviewer, form, action="Populate")
+    err = _apply_form_index(
+        reviewer, form, action="Populate", column=_populate_button_target(btn_spec)
+    )
     if err is not None:
         return err
     return _run_populate_and_respond(

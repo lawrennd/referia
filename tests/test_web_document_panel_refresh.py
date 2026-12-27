@@ -12,6 +12,9 @@ from referia.web.routes import _field_update_oob_parts
 from test_web_reviewer import _build_reviewer
 from test_web_routes import _build_mock_reviewer
 
+# What a page showing one record sends with every post (CIP-0035).
+_PANEL = {"index": "alice", "_referia_scope": "panel"}
+
 _EDIT_ENTRY = {
     "kind": "editpdf", "n": 0, "label": "chapter", "exists": True, "pages": (3, 6),
 }
@@ -21,7 +24,7 @@ def _post_field(reviewer, column, value):
     with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
         app = create_app(user_file="_referia.yml", directory="/tmp")
         with TestClient(app) as c:
-            return c.post(f"/field/{column}", data={column: value})
+            return c.post(f"/field/{column}", data={column: value, **_PANEL})
 
 
 class TestFieldUpdateRefreshesDocumentPanel:
