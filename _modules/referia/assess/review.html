@@ -900,6 +900,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">markdown</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
@@ -928,8 +929,10 @@
     <span class="n">PlotlyFigureViewer</span><span class="p">,</span> <span class="n">StaticImageViewer</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">..config</span><span class="w"> </span><span class="kn">import</span> <span class="n">interface</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">data</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">lynguine.config.interface</span>
 
 <span class="n">cntxt</span> <span class="o">=</span> <span class="n">Context</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"referia"</span><span class="p">)</span>
 <span class="n">log</span> <span class="o">=</span> <span class="n">log</span><span class="o">.</span><span class="n">Logger</span><span class="p">(</span>
@@ -1277,9 +1280,9 @@
         <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">sub_scores</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">list</span><span class="p">:</span>
             <span class="n">sub_scores</span> <span class="o">=</span> <span class="p">[</span><span class="n">sub_scores</span><span class="p">]</span>
         <span class="k">for</span> <span class="n">sub_score</span> <span class="ow">in</span> <span class="n">sub_scores</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="s2">"local"</span> <span class="ow">in</span> <span class="n">sub_score</span><span class="p">:</span>
-                <span class="n">sub_score</span><span class="p">[</span><span class="s2">"local"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-            <span class="n">sub_score</span><span class="p">[</span><span class="s2">"local"</span><span class="p">][</span><span class="s2">"element"</span><span class="p">]</span> <span class="o">=</span> <span class="n">element</span>
+            <span class="c1"># Copy, so that each element keeps its own value.</span>
+            <span class="n">sub_score</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sub_score</span><span class="p">)</span>
+            <span class="n">sub_score</span><span class="p">[</span><span class="s2">"local"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">sub_score</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"local"</span><span class="p">,</span> <span class="p">{}),</span> <span class="s2">"element"</span><span class="p">:</span> <span class="n">element</span><span class="p">}</span>
             <span class="n">sub_score</span><span class="p">[</span><span class="s2">"element"</span><span class="p">]</span> <span class="o">=</span> <span class="n">element</span>
             <span class="n">return_details</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sub_score</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">return_details</span>
@@ -1364,7 +1367,8 @@
         <span class="k">if</span> <span class="n">details</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">details</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_details</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">clear_children</span><span class="p">()</span>
-        <span class="n">extract_loop_review</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">detail</span> <span class="ow">in</span> <span class="n">expand_loop_review</span><span class="p">(</span><span class="n">details</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">):</span>
+            <span class="n">extract_review</span><span class="p">(</span><span class="n">detail</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parent</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">LoopWidgetCluster</span><span class="p">(</span><span class="n">DynamicWidgetCluster</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A widget cluster for loop widgets."""</span>
@@ -2003,10 +2007,7 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        This function copys the name of the most recent screen capture to a column.</span>
 <span class="sd">        """</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Copying screen capture not yet implemented."</span><span class="p">)</span>
-        <span class="n">filename</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_system</span><span class="o">.</span><span class="n">get_screen_capture</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">column_name</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span></div>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Copying screen capture not yet implemented."</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Reviewer.run">

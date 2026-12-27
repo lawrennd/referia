@@ -2750,7 +2750,7 @@
         <span class="k">del</span> <span class="n">args</span><span class="p">[</span><span class="s2">"directory"</span><span class="p">]</span>
 
     <span class="k">if</span> <span class="s2">"path"</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
-        <span class="n">directory</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">directory</span><span class="p">)</span>
+        <span class="n">directory</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"path"</span><span class="p">),</span> <span class="n">directory</span><span class="p">)</span>
         
     <span class="k">if</span> <span class="s2">"glob"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
         <span class="n">globname</span> <span class="o">=</span> <span class="s2">"*"</span>
