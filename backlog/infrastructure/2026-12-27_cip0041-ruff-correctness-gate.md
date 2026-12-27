@@ -1,12 +1,13 @@
 ---
 id: "2026-12-27_cip0041-ruff-correctness-gate"
 title: "CIP-0041: Add Ruff with a correctness-only gate in CI"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-27"
 last_updated: "2026-12-27"
 category: "infrastructure"
 related_cips: ["0041", "0040"]
+github_prs: [181]
 owner: "Neil D. Lawrence"
 dependencies:
 - "2026-12-27_cip0041-undefined-names"
@@ -35,7 +36,7 @@ function bodies, so it would not notice an import left behind. This check would.
 
 - [x] `ruff>=0.17.0,<0.18` is in the dev group and `uv.lock`, matching lynguine and vongole
 - [x] `uv run ruff check referia tests conftest.py` passes
-- [ ] CI runs the check in its own Ubuntu job, without waiting for the macOS tests
+- [x] CI runs the check in its own Ubuntu job, without waiting for the macOS tests
 - [x] Removing an import that a module uses makes the check fail
 
 ## Implementation Notes
@@ -59,3 +60,7 @@ Task created.
 
 Ruff added to the dev group, `uv.lock` (0.17.8), `pyproject.toml` and a new `lint` job.
 Deleting an import from a copy of `web/routes.py` makes the check fail. Waiting on CI.
+
+### 2026-12-27 (CI)
+
+PR 181 passes, with the `lint` job running on Ubuntu.
