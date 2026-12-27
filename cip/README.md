@@ -78,7 +78,11 @@ Each CIP can have one of the following statuses:
 - [CIP-0032](./cip0032.md): Variant status as data, and primary-only stages (Accepted; builds on CIP-002D / CIP-002F; pairs with lynguine CIP-0037)
 - [CIP-0033](./cip0033.md): Keep the LLM cache path stable across directory changes (Implemented; builds on CIP-002B / CIP-002F)
 - [CIP-0034](./cip0034.md): Surface stored populate-batch exceptions in logs and run records (Implemented; builds on CIP-002B / CIP-002D / CIP-0030)
+- [CIP-0035](./cip0035.md): Address records explicitly in web requests (Proposed; REQ-001C; needs lynguine CIP-0040 for Phase 3)
 - [CIP-0036](./cip0036.md): Floor Python at 3.12 and port referia Liquid embedding to Liquid 3 (Implemented; lynguine CIP-0022 cascade)
+- [CIP-0037](./cip0037.md): Run slow web work off the event loop, with safe writes (Proposed; REQ-001C / REQ-0018; builds on CIP-0035; needs lynguine CIP-0040)
+- [CIP-0038](./cip0038.md): Identity, access and attribution for shared web review (Proposed; REQ-001C / REQ-000B; builds on CIP-000E / CIP-0039)
+- [CIP-0039](./cip0039.md): Per-session review state and edit journal (Proposed; REQ-001C; builds on CIP-0035)
 
 ## Creating a Good CIP
 
