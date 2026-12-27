@@ -8,7 +8,7 @@ Prerequisites
 
 Referia requires:
 
-- Python 3.8 or higher
+- Python 3.12 or higher
 - The lynguine package
 - Several other Python packages as listed in the dependencies
 
