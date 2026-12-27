@@ -11,6 +11,8 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from referia.config.candidates import resolve_candidate_paths
+
 log = logging.getLogger(__name__)
 
 _WEB_DIR = Path(__file__).parent
@@ -78,6 +80,10 @@ def create_app(
             not the served folder (CIP-002F: serving ``_variants/<name>``).  It
             becomes the confinement root for candidate paths and is added to
             the roots a page may read.  Default: the served folder.
+        compute_profile: ``restricted`` (default), ``unrestricted`` or
+            ``development``.
+        candidate_paths: Candidate code to load (``development`` only).
+            Default: ``_compute`` in the project root, when that folder exists.
 
     Returns:
         Configured FastAPI application instance.
@@ -106,9 +112,6 @@ def create_app(
     app.state.templates = templates
     app.state.start_time = int(time.time())  # cache-buster for static assets
     app.state.compute_profile = compute_profile
-    app.state.candidate_paths = (
-        [str(p) for p in candidate_paths] if candidate_paths else None
-    )
     if project_root is not None:
         resolved_project = Path(project_root).expanduser().resolve()
         if not resolved_project.is_dir():
@@ -118,6 +121,18 @@ def create_app(
         app.state.project_root = str(resolved_project)
     else:
         app.state.project_root = None
+    # A pipeline run finds the default under its own root, which can be a
+    # subfolder of the served one, so it is passed only the explicit paths.
+    app.state.explicit_candidate_paths = (
+        [str(p) for p in candidate_paths] if candidate_paths else None
+    )
+    # Under the development profile, default to the study's _compute folder.
+    app.state.candidate_paths = resolve_candidate_paths(
+        compute_profile,
+        candidate_paths,
+        app.state.project_root
+        or (Path(root).expanduser() if root is not None else Path(directory)),
+    )
 
     @app.middleware("http")
     async def _capture_inherit_view_query(request, call_next):
