@@ -22,6 +22,20 @@ jobs:
       # Only the dev group: Ruff does not need referia or its dependencies.
       run: uv run --only-group dev ruff check referia tests conftest.py
 
+  types:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v6
+      with:
+        python-version: "3.12"
+    - name: Install dependencies
+      # ty reads the installed packages, including lynguine and vongole.
+      run: uv sync --extra llm --group dev
+    - name: Check types with ty
+      run: uv run ty check
+
   build:
     runs-on: macos-latest
 

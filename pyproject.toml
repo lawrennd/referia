@@ -85,6 +85,8 @@ dev = [
     "pytest-mock>=3.3.1,<4",
     "deepdiff>=8.6.2,<9",
     "ruff>=0.17.0,<0.18",
+    # Minor releases may report new errors, so upgrade in a separate PR.
+    "ty>=1.5.0,<1.6",
 ]
 # docutils>=0.23.1 (security fixes) requires sphinx>=9.2, which requires Python>=3.13.
 docs = [
@@ -123,3 +125,55 @@ select = ["E9", "F811", "F821", "F822", "F823", "E722"]
 
 [tool.ruff.format]
 quote-style = "double"
+
+# CIP-0041 step 2: type checks. New files are checked without changes here.
+[tool.ty.src]
+include = ["referia"]
+exclude = [
+    "**/tests/**",
+    # Cannot be imported: 2026-12-27_retire-unimportable-template-module.
+    "referia/template.py",
+]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+# Files not yet clean. Remove entries; do not add them.
+[[tool.ty.overrides]]
+include = [
+    "referia/assess/compute/__init__.py",
+    "referia/assess/compute/distance.py",
+    "referia/assess/compute/embed.py",
+    "referia/assess/compute/kmeans.py",
+    "referia/assess/compute/mppca.py",
+    "referia/assess/compute/multiverse.py",
+    "referia/assess/compute/verify.py",
+    "referia/assess/data.py",
+    "referia/assess/pipeline_run.py",
+    "referia/assess/provenance.py",
+    "referia/assess/review.py",
+    "referia/assess/review_new.py",
+    "referia/assess/row_records.py",
+    "referia/assess/run_record.py",
+    "referia/assess/runner.py",
+    "referia/assess/snapshots.py",
+    "referia/assess/stage_checks.py",
+    "referia/assess/variants.py",
+    "referia/assess/viewer_bindings.py",
+    "referia/check.py",
+    "referia/cli.py",
+    "referia/config/interface.py",
+    "referia/system.py",
+    "referia/util/llm.py",
+    "referia/util/plotly_figures.py",
+    "referia/util/text.py",
+    "referia/util/widgets.py",
+]
+
+[tool.ty.overrides.rules]
+all = "ignore"
+# Calls must still match the function, even in these files.
+missing-argument = "error"
+unknown-argument = "error"
+too-many-positional-arguments = "error"
+parameter-already-assigned = "error"
