@@ -1,10 +1,10 @@
 ---
 id: "2026-12-25_run-row-errors-masked"
 title: "referia run hides why rows failed: batch errors are logged without a traceback and never reach the run summary"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-25"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 category: "bugs"
 related_cips: ["0034", "0030", "0031", "002D"]
 owner: "Neil Lawrence"
@@ -81,7 +81,7 @@ with the same invisible symptom.
       run's `error` leads with the row failure (and its cause), and stage
       checks are reported after it. The checks still run and are still
       recorded.
-- [ ] The `--dry-run` plan warns when a button's compute function is not
+- [x] The `--dry-run` plan warns when a button's compute function is not
       registered under the selected profile, before any external call.
 - [x] Regression tests: a batch where every row raises (a) logs the exception
       type and message, (b) puts the message in the run summary, (c) reports
@@ -130,3 +130,13 @@ CIP-0034 tests failed on the current code (`NoneType: None`, missing
 `run.yml` causes, check headline first, summary without causes), then
 passed after the log, record, summary, and headline fixes. The dry-run
 registry warning remains open, so this task stays In Progress.
+
+### 2026-12-27
+
+The run plan now names each button whose compute function, or a function in its
+`function_args`, is not registered under the selected profile. The warning is in
+the `--dry-run` text and JSON (`unregistered_functions`), in the plan printed
+before a run, and in the web `RunButton` plan. A stage that cannot open yet is
+judged from its raw config, using the registry of a stage that did open; if no
+stage opens, there is no warning. Exit codes are unchanged. The lookup had never
+worked: see `2026-12-27_effect-registry-never-read`. All criteria are met.

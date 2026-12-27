@@ -91,6 +91,9 @@ class StagePlan:
     # Set when rows could not be counted (``error``) but an execute button
     # may call an external service, judged from its raw spec.
     uncounted_external: bool = False
+    # Execute field -> functions the selected compute profile lacks. Filled when
+    # the plan is counted, from the raw config for a stage that did not open.
+    unregistered: dict[str, list[str]] = dc_field(default_factory=dict)
 
     @property
     def n_external_rows(self) -> int:
@@ -129,6 +132,11 @@ class RunPlan:
     def uncounted_external_stages(self) -> list[str]:
         """Run stages whose external calls could not be counted before running."""
         return [s.id for s in self.run_stages if s.uncounted_external]
+
+    @property
+    def unregistered_functions(self) -> dict[str, dict[str, list[str]]]:
+        """Run stages with buttons whose every row would fail on a missing function."""
+        return {s.id: s.unregistered for s in self.run_stages if s.unregistered}
 
     @property
     def needs_confirmation(self) -> bool:
@@ -327,6 +335,40 @@ def _iter_dicts(node: Any):
             yield from _iter_dicts(item)
 
 
+def _raw_execute_buttons(
+    meta: Mapping[str, Any], execute: Sequence[str]
+) -> dict[str, Mapping[str, Any]]:
+    """The *execute* buttons that appear in the raw config, by field."""
+    found: dict[str, Mapping[str, Any]] = {}
+    for node in _iter_dicts(meta):
+        if node.get("type") == "PopulateButton" and node.get("field") in execute:
+            found.setdefault(str(node["field"]), node)
+    return found
+
+
+def _raw_execute_unregistered(
+    meta: Mapping[str, Any], execute: Sequence[str], reviewer: Any | None
+) -> dict[str, list[str]]:
+    """Unregistered functions of the raw *execute* buttons, by field.
+
+    *reviewer* is any stage already opened under the same compute profile;
+    without one the registry is unknown and nothing is reported.
+    """
+    from referia.assess.runner import (
+        build_populate_compute_spec,
+        unregistered_compute_functions,
+    )
+
+    out: dict[str, list[str]] = {}
+    for name, spec in _raw_execute_buttons(meta, execute).items():
+        missing = unregistered_compute_functions(
+            reviewer, build_populate_compute_spec(dict(spec), name)
+        )
+        if missing:
+            out[name] = missing
+    return out
+
+
 def _raw_execute_may_be_external(
     meta: Mapping[str, Any], execute: Sequence[str], reviewer: Any | None
 ) -> bool:
@@ -339,10 +381,7 @@ def _raw_execute_may_be_external(
     """
     from referia.assess.runner import build_populate_compute_spec, populate_compute_effects
 
-    found: dict[str, Mapping[str, Any]] = {}
-    for node in _iter_dicts(meta):
-        if node.get("type") == "PopulateButton" and node.get("field") in execute:
-            found.setdefault(str(node["field"]), node)
+    found = _raw_execute_buttons(meta, execute)
     for name in execute:
         spec = found.get(name)
         if spec is None:
@@ -457,10 +496,16 @@ def plan_run(
                             force_refresh=refresh,
                         )
                     )
+                plan.unregistered = {
+                    b.field: list(b.unregistered) for b in plan.buttons if b.unregistered
+                }
             except Exception as exc:
                 plan.error = f"{type(exc).__name__}: {exc}"
                 plan.buttons = []
                 plan.uncounted_external = _raw_execute_may_be_external(
+                    meta, plan.execute, registry_reviewer
+                )
+                plan.unregistered = _raw_execute_unregistered(
                     meta, plan.execute, registry_reviewer
                 )
         stages.append(plan)

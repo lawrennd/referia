@@ -167,6 +167,12 @@ def _plan_html(plan: RunPlan, name: str) -> str:
             + ", ".join(plan.uncounted_external_stages)
             + "."
         )
+    for stage_id, by_field in plan.unregistered_functions.items():
+        for field, functions in by_field.items():
+            warnings.append(
+                f"{stage_id}/{field} calls {', '.join(functions)}, not registered under "
+                "the selected compute profile; every row would fail."
+            )
     warn_html = "".join(f'<p class="run-warning">{_esc(w)}</p>' for w in warnings)
     n_stages = len(plan.run_stages)
     start_route = _esc(_route(name, "start"))

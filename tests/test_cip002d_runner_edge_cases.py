@@ -237,7 +237,7 @@ class TestRowSelectionFallbacks:
     def test_compute_effects_from_registry(self):
         rev = FakeReviewer(_df(["x"]))
         rev._data._compute = SimpleNamespace(
-            _compute_functions_list=lambda _data: [
+            _compute_functions_list=lambda: [
                 {"name": "f", "effect": "local"},
                 "junk",
             ]

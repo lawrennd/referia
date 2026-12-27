@@ -5,7 +5,7 @@ class: 1
 owner: "Neil D. Lawrence"
 status: "Analysed"
 created: "2026-12-26"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 incident_date: "2026-12-26"
 spawned_cips: ["0034"]
 spawned_backlog:
@@ -150,8 +150,7 @@ so the overnight log hid the cache error.
 
 - [x] Surface stored batch exceptions — owner: Neil D. Lawrence —
       `backlog/bugs/2026-12-25_run-row-errors-masked.md`
-      CIP-0034 items are done. The dry-run registry warning remains on
-      that backlog task.
+      Complete, including the dry-run registry warning (2026-12-27).
 
 ### CIPs
 
