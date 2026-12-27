@@ -34,6 +34,9 @@ Usage:
 """
 
 import os
+import re
+import sys
+import time
 import logging
 import threading
 import contextlib
@@ -41,6 +44,11 @@ import contextvars
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, List, Iterator
 from functools import lru_cache
+
+_EMBED_RETRY_WAIT_RE = re.compile(
+    r"try again in\s+([0-9]*\.?[0-9]+)\s*(ms|s|seconds?)?",
+    re.IGNORECASE,
+)
 
 _PLACEHOLDER_API_KEYS = frozenset({
     "",
@@ -624,13 +632,88 @@ class LLMManager:
                 "OpenAI API key not found. Set OPENAI_API_KEY or config api_keys."
             )
         client = OpenAI(api_key=api_key)
-        response = client.embeddings.create(model=model, input=texts)
+        response = self._embed_create_with_retry(client, model, texts)
         ordered = sorted(response.data, key=lambda item: item.index)
         vectors = [list(item.embedding) for item in ordered]
         if use_cache and self.cache is not None and cache_key:
             ttl = self.config.get("cache_ttl", 3600)
             self.cache.set(cache_key, vectors, expire=ttl)
         return vectors
+
+    def _embed_retryable_errors(self) -> tuple:
+        """OpenAI errors that embed should retry: 429, timeout, connection."""
+        openai_mod = sys.modules.get("openai")
+        names = ("RateLimitError", "APITimeoutError", "APIConnectionError")
+        return tuple(
+            cls
+            for name in names
+            if isinstance(cls := getattr(openai_mod, name, None), type)
+        )
+
+    def _embed_retry_wait(self, exc: BaseException, fallback: float) -> float:
+        """Seconds to wait after a retryable embed error.
+
+        Honour Retry-After and the provider's "try again in …" hint, but never
+        wait less than ``fallback``. TPM 429s often advertise a few
+        milliseconds; retrying that fast with concurrent callers just 429s
+        again.
+        """
+        wait = float(fallback)
+        response = getattr(exc, "response", None)
+        headers = getattr(response, "headers", None) or {}
+        raw = None
+        try:
+            raw = headers.get("retry-after") or headers.get("Retry-After")
+        except Exception:
+            raw = None
+        if raw is not None:
+            try:
+                wait = max(wait, float(raw))
+            except (TypeError, ValueError):
+                pass
+        match = _EMBED_RETRY_WAIT_RE.search(str(exc))
+        if match:
+            value = float(match.group(1))
+            unit = (match.group(2) or "s").lower()
+            hinted = value / 1000.0 if unit == "ms" else value
+            wait = max(wait, hinted)
+        return min(max(wait, 0.05), 60.0)
+
+    def _embed_create_with_retry(self, client: Any, model: str, texts: List[str]):
+        """Call embeddings.create, retrying TPM 429s with backoff.
+
+        Chat completions already retry through ``_call_with_retry``. Embed
+        used a bare ``embeddings.create``, so a tokens-per-minute 429 failed
+        the populate row instead of waiting out the window.
+        """
+        attempts = int(getattr(self, "retry_attempts", 3) or 3)
+        # A TPM window is one minute; three chat-style attempts can still
+        # land inside the same saturated window.
+        attempts = max(attempts, 8)
+        backoff = float(getattr(self, "retry_backoff", 2) or 2)
+        retryable = self._embed_retryable_errors()
+        last_error: BaseException | None = None
+        for attempt in range(attempts):
+            try:
+                return client.embeddings.create(model=model, input=texts)
+            except retryable as exc:
+                last_error = exc
+                # An exhausted quota is also a 429, but waiting does not clear it.
+                exhausted = getattr(exc, "code", None) == "insufficient_quota"
+                if exhausted or attempt >= attempts - 1:
+                    raise
+                wait = self._embed_retry_wait(exc, fallback=backoff ** attempt)
+                logger.warning(
+                    "Embedding call failed (attempt %s/%s), retrying in %.2fs: %s",
+                    attempt + 1,
+                    attempts,
+                    wait,
+                    exc,
+                )
+                time.sleep(wait)
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError("embedding retry loop exited without a response")
     
     def _call_with_retry(
         self, 
