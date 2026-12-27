@@ -83,6 +83,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0037](./cip0037.md): Run slow web work off the event loop, with safe writes (Proposed; REQ-001C / REQ-0018; builds on CIP-0035; needs lynguine CIP-0040)
 - [CIP-0038](./cip0038.md): Identity, access and attribution for shared web review (Proposed; REQ-001C / REQ-000B; builds on CIP-000E / CIP-0039)
 - [CIP-0039](./cip0039.md): Per-session review state and edit journal (Proposed; REQ-001C; builds on CIP-0035)
+- [CIP-0040](./cip0040.md): Split the web routes and reviewer modules along state boundaries (Proposed; prepares for CIP-0035 and CIP-0037 to CIP-0039; pairs with lynguine CIP-0030)
 
 ## Creating a Good CIP
 
