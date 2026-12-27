@@ -250,7 +250,10 @@ def test_function_version_known_and_unknown(monkeypatch):
 
     class _Reg:
         def get(self, name):
-            return SimpleNamespace(primary=lambda: SimpleNamespace(version="2.1"))
+            return SimpleNamespace(
+                spec=SimpleNamespace(version="2.1"),
+                primary=lambda: SimpleNamespace(version="1"),
+            )
 
     import vongole.registry as vreg
 
@@ -379,6 +382,59 @@ def test_plan_adds_record_inputs_only_while_collecting(monkeypatch):
     assert isinstance(plan, ReferiaComputePlan)
     assert plan.record_fn is stub and plan.data_args == ("x",)
     assert plan.kwargs == {"x": "a"} and plan.columns == ["out"]
+
+
+@pytest.mark.parametrize(
+    ("entry_version", "expected"), [({"version": "3"}, "3"), ({}, "unknown")]
+)
+def test_record_takes_version_from_registry_entry(monkeypatch, entry_version, expected):
+    def stub(x):
+        return x
+
+    monkeypatch.setattr(LynguineCompute, "plan", lambda self, data, compute: _base_plan())
+    compute = _compute()
+    compute._compute_functions_list = lambda: [
+        {"name": "stub", "function": stub, **entry_version}
+    ]
+    with collect_row_records():
+        plan = compute.plan(None, {"function": "stub"})
+    record = record_from_plan(plan, ReferiaComputeOutcome(ok=True, value=1))
+    assert record.version == expected
+
+
+def test_candidate_version_reaches_the_record(monkeypatch):
+    from vongole.candidates import candidate, candidate_compute_entries, clear_candidates
+    from vongole.registry import Spec
+
+    clear_candidates()
+    try:
+        @candidate(
+            "stub",
+            Spec(inputs={"x": "str"}, outputs={"y": "str"}, effect="pure", version="7"),
+            note="record version test",
+        )
+        def stub(x):
+            return {"y": x}
+
+        monkeypatch.setattr(LynguineCompute, "plan", lambda self, data, compute: _base_plan())
+        compute = _compute()
+        compute._compute_functions_list = candidate_compute_entries
+        with collect_row_records():
+            plan = compute.plan(None, {"function": "stub"})
+        record = record_from_plan(plan, ReferiaComputeOutcome(ok=True, value=1))
+    finally:
+        clear_candidates()
+    assert record.version == "7"
+
+
+def test_function_version_is_the_bumped_spec_version():
+    from vongole.registry import get_registry
+    from vongole.seeds import load_seeds
+
+    load_seeds()
+    component = get_registry()["llm_extract_phrases"]
+    assert component.spec.version != component.primary().version
+    assert rrec.function_version("llm_extract_phrases") == component.spec.version
 
 
 def test_plan_unknown_function_has_no_record_fn(monkeypatch):
