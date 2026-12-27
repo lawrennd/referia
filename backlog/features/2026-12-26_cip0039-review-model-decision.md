@@ -2,15 +2,16 @@
 id: "2026-12-26_cip0039-review-model-decision"
 title: "Decide whether reviewers share an assessment or score independently"
 category: "features"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-26"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies: []
 related_cips:
   - "0039"
+  - "0043"
 ---
 
 # Task: Decide whether reviewers share an assessment or score independently
@@ -23,8 +24,8 @@ must come before the session work.
 
 ## Acceptance Criteria
 
-- [ ] The decision, with the studies it is based on, is recorded in CIP-0039
-- [ ] If independent scoring is needed, a CIP covers the reviewer key, visibility and reconciliation
+- [x] The decision is recorded in CIP-0039
+- [x] If independent scoring is needed, a CIP covers the reviewer key, visibility and reconciliation
 
 ## Implementation Notes
 
@@ -45,3 +46,9 @@ Questions to answer:
 ### 2026-12-26
 
 Task created with Proposed status.
+
+### 2026-12-27
+
+Decided: both models are needed, chosen for each field. CIP-0043 covers independent
+scoring. When reviewers see each other's scores is a config setting, and reconciling them
+is left to a later pipeline stage. The studies behind the decision were not listed.

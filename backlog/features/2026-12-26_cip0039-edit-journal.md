@@ -5,11 +5,12 @@ category: "features"
 status: "Proposed"
 priority: "High"
 created: "2026-12-26"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
   - "2026-12-26_cip0039-session-store"
+  - "2026-12-26_cip0037-safe-store-writes"
 related_cips:
   - "0039"
 ---
@@ -18,8 +19,9 @@ related_cips:
 
 ## Description
 
-Record each edit with its session, old and new value and version. Save writes one
-session's entries. Reload undoes one session's entries.
+Record each change on disk with its session, actor, old and new value, a unique id and
+the change it replaced. Save writes one session's entries. Reload undoes one session's
+entries. Unsaved entries are recovered after a restart.
 
 ## Acceptance Criteria
 
@@ -27,6 +29,12 @@ session's entries. Reload undoes one session's entries.
 - [ ] Reload leaves other sessions' unsaved edits in place
 - [ ] Timestamps and combinators are saved and undone with their edit
 - [ ] The run-marker reload in `_save_with_run_guard` keeps unsaved edits
+- [ ] Each entry carries its actor: person or machine, and the user or launcher
+- [ ] An edit is on disk before it is acknowledged; if it cannot be written, it is refused
+- [ ] Unsaved edits return after a restart, with their session and actor
+- [ ] A server stopped during a Save reports no false conflict when it restarts
+- [ ] Compaction drops saved values and keeps unsaved entries
+- [ ] The journal is readable only by its owner and ignored by git
 - [ ] `save_flows()` without a session still saves everything
 
 ## Implementation Notes
@@ -37,7 +45,7 @@ whole-store merging.
 
 ## Related
 
-- CIP: 0039 (steps 3 and 4)
+- CIP: 0039 (steps 3, 4 and 6)
 
 ## Progress Updates
 

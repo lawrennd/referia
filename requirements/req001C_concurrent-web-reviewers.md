@@ -4,7 +4,7 @@ title: "Several reviewers can use one web review at the same time without affect
 status: "Proposed"
 priority: "High"
 created: "2026-12-26"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 related_tenets:
   - "user-oriented-convenience"
   - "explicit-implicit-separation"
@@ -43,12 +43,18 @@ who need to trust the stored assessments.
 - [ ] Save and Reload act only on the edits of the session that asked for them
 - [ ] A reviewer whose edit would overwrite a newer value is shown that value before anything is lost
 - [ ] A long-running compute in one session does not stop other sessions from responding
-- [ ] When the server is reachable beyond one machine, each stored edit can be traced to a person
+- [ ] For any stored value, a reviewer can see who last edited it and whether that was a person or a machine, or that this is not known
+- [ ] For a value last edited by a machine, a reviewer can see who launched it
+- [ ] Each field can be set up so that reviewers share one value, or so that each gives their own
+- [ ] Each review can set when reviewers see each other's scores, and until then no page, listing or download reveals them
 
 ## Notes
 
-Whether reviewers share one assessment or each score independently is not
-settled here. See backlog task `2026-12-26_cip0039-review-model-decision`.
+Shared and per-reviewer fields are both needed (decided 2026-12-27). CIP-0039 covers
+shared fields and CIP-0043 per-reviewer ones.
+
+The last editor is not known for values stored before CIP-0038, values edited outside
+referia, and, for now, values in series stores.
 
 ## References
 
@@ -59,3 +65,8 @@ settled here. See backlog task `2026-12-26_cip0039-review-model-decision`.
 
 ### 2026-12-26
 Drafted from a review of the shared state behind `WebReviewer`.
+
+### 2026-12-27
+Added shared and per-reviewer fields, control over when reviewers see each other's
+scores, and last-editor criteria that cover machine edits and apply to local use as well
+as shared servers.
