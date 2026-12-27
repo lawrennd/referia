@@ -1655,7 +1655,7 @@ class TestEvaluateLiquid:
         def boom(_template):
             raise RuntimeError("boom")
 
-        monkeypatch.setattr(_liquid_environment(), "from_string", boom)
+        monkeypatch.setattr(_liquid_environment(), "parse", boom)
         with caplog.at_level(logging.ERROR, logger="referia.web.render"):
             assert _evaluate_liquid("{{x}}", {"x": 1}) == ""
         assert "Liquid evaluation failed" in caplog.text
