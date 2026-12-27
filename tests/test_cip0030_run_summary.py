@@ -238,7 +238,7 @@ def test_single_populate_writes_page_summary(tmp_path):
     patcher, client = _page_client(tmp_path, reviewer)
     try:
         with client:
-            assert client.post("/populate/_segment").status_code == 200
+            assert client.post("/populate/_segment", data=_PANEL).status_code == 200
     finally:
         patcher.stop()
     summary = _only_summary(tmp_path)
@@ -256,7 +256,7 @@ def test_single_populate_failure_records_failed(tmp_path):
     patcher, client = _page_client(tmp_path, reviewer)
     try:
         with client:
-            client.post("/populate/_segment")
+            client.post("/populate/_segment", data=_PANEL)
     finally:
         patcher.stop()
     summary = _only_summary(tmp_path)
@@ -506,6 +506,9 @@ import signal  # noqa: E402
 
 from referia.assess import pipeline_run as pr  # noqa: E402
 from referia.cli import main as cli_main  # noqa: E402
+
+# What a page showing one record sends with every post (CIP-0035).
+_PANEL = {"index": "r0", "_referia_scope": "panel"}
 
 
 def _cli_stop(tmp_path, monkeypatch, capsys, execute):

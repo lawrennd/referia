@@ -321,7 +321,14 @@
           return cur;
         }
 
-        function postField(column, value) {
+        /* The record on this page, not the server's current one: another tab may
+           have moved that on (CIP-0035). */
+        function recordShown(container) {
+          var el = container.closest("[data-record-index]");
+          return el ? el.getAttribute("data-record-index") : null;
+        }
+
+        function postField(column, value, record) {
           return new Promise(function (resolve) {
             if (!column || typeof htmx === "undefined") {
               resolve();
@@ -330,6 +337,10 @@
             var vals = {};
             vals[column] = value == null ? "" : value;
             vals.source = "viewer";
+            if (record !== null) {
+              vals.index = record;
+              vals._referia_scope = "panel";
+            }
             var settled = false;
             function done() {
               if (settled) return;
@@ -349,11 +360,11 @@
           });
         }
 
-        function postFieldsSequential(updates) {
+        function postFieldsSequential(updates, record) {
           var chain = Promise.resolve();
           updates.forEach(function (pair) {
             chain = chain.then(function () {
-              return postField(pair.column, pair.value);
+              return postField(pair.column, pair.value, record);
             });
           });
           return chain;
@@ -462,7 +473,7 @@
                 return 0;
               });
             }
-            postFieldsSequential(updates);
+            postFieldsSequential(updates, recordShown(container));
           });
         }
 

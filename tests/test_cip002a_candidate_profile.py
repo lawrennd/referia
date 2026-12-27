@@ -185,7 +185,9 @@ def test_development_populate_button_runs_candidate_and_renders_banner(
             assert 'id="candidate-compute-banner"' in r0.text
             assert "Unadmitted compute used:" not in r0.text
 
-            r_pop = client.post("/stage04/populate/result_text")
+            r_pop = client.post(
+                "/stage04/populate/result_text", data={"index": "singleton"}
+            )
             assert r_pop.status_code == 200
             assert "cand:hello" in r_pop.text
             assert 'id="candidate-compute-banner"' in r_pop.text
@@ -210,7 +212,9 @@ def test_development_populate_button_runs_candidate_and_renders_banner(
         with TestClient(app_restricted) as client:
             r_init = client.get("/stage04/")
             assert r_init.status_code == 200
-            r_blocked = client.post("/stage04/populate/result_text")
+            r_blocked = client.post(
+                "/stage04/populate/result_text", data={"index": "singleton"}
+            )
             # Either populate returns an error status fragment or HTTP error without running candidate
             assert "cand:hello" not in r_blocked.text
     finally:

@@ -9,9 +9,14 @@
     form_html       : HTML string for the review <form> (side_by_side)
     listing_html    : directory-listing style rows (inline_list)
     current_index   : the active record index (for display)
+    record_address  : form values naming the record shown, or None
     position        : 1-based position in the index list / working-set size
     total           : total number of records / working-set size
 -->
+{#- HTMX passes hx-vals down to child elements, so a region with these attributes
+    sends the page's record with every post. The nav selector must stay outside:
+    an inherited index would override the one it selects. -#}
+{% macro address_attrs() %}{% if record_address %} data-record-index="{{ record_address.index }}" hx-vals="{{ record_address | tojson | forceescape }}"{% endif %}{% endmacro %}
 <div class="panel-nav{% if filter_bar_html %} panel-nav-with-filters{% endif %}">
     {% if layout == "inline_list" %}
     <div class="nav-counter">{{ total }} item{% if total != 1 %}s{% endif %}</div>
@@ -24,7 +29,7 @@
     {% endif %}
     <div class="nav-actions">
         {% if document_actions_html %}
-            {{ document_actions_html | safe }}
+            <div style="display: contents"{{ address_attrs() }}>{{ document_actions_html | safe }}</div>
         {% endif %}
         <button class="widget-button save-button"
                 hx-post="/save"
@@ -54,7 +59,7 @@
 {% if layout == "inline_list" %}
 <div class="inline-list-page">
     {% if viewer_blocks %}
-    <div class="inline-list-intro">
+    <div class="inline-list-intro"{{ address_attrs() }}>
         {% for block in viewer_blocks %}
         {{ block | safe }}
         {% endfor %}
@@ -63,7 +68,7 @@
     {{ listing_html | safe }}
 </div>
 {% else %}
-<div class="two-col">
+<div class="two-col"{{ address_attrs() }}>
     <div class="viewer-col">
         {% if viewer_blocks %}
             {% for block in viewer_blocks %}
