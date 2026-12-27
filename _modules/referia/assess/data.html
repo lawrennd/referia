@@ -2360,7 +2360,8 @@
 
             
         <span class="k">if</span> <span class="n">index_column_name</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
-            <span class="n">df</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="n">index_column_name</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="c1"># 2026-12-27_legacy-calls-with-wrong-arguments</span>
+            <span class="n">df</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="n">index_column_name</span><span class="p">],</span> <span class="n">inplace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># ty: ignore[unknown-argument]</span>
             <span class="k">del</span> <span class="n">df</span><span class="p">[</span><span class="n">index_column_name</span><span class="p">]</span>
 
 
