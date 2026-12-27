@@ -49,6 +49,6 @@ Task created with Proposed status.
 
 ### 2026-12-27
 
-Decided: both models are needed, chosen per config. CIP-0043 covers independent
-scoring. Its visibility and reconciliation rules are proposed there and still need
-confirming. The studies behind the decision were not listed.
+Decided: both models are needed, chosen for each field. CIP-0043 covers independent
+scoring. When reviewers see each other's scores is a config setting, and reconciling them
+is left to a later pipeline stage. The studies behind the decision were not listed.
