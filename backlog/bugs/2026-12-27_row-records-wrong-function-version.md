@@ -1,7 +1,7 @@
 ---
 id: "2026-12-27_row-records-wrong-function-version"
 title: "Row records store the implementation version, which is never bumped"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-27"
 last_updated: "2026-12-27"
@@ -34,7 +34,7 @@ CIP-002E uses the version to decide what to skip, so this comes first.
 - [x] Admitted functions are recorded with `Spec.version`
 - [x] Candidates are recorded with the `Spec.version` they declare
 - [x] A function with no declared version is still `unknown`
-- [ ] The vongole change that puts `version` on registry entries is merged
+- [x] The vongole change that puts `version` on registry entries is merged
 
 ## Implementation Notes
 
@@ -54,3 +54,6 @@ about the version used.
 ### 2026-12-27
 
 Task created. Fix drafted with tests in `tests/test_cip0030_row_records.py`.
+
+Completed. Merged as vongole PR 51 and referia PR 183, which also moves the
+vongole pin in `uv.lock`.
