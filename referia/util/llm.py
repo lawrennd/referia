@@ -39,6 +39,7 @@ import sys
 import time
 import logging
 import threading
+import zlib
 import contextlib
 import contextvars
 from dataclasses import dataclass
@@ -128,6 +129,32 @@ try:
 except ImportError:
     DISKCACHE_AVAILABLE = False
     diskcache = None
+    JSONOnlyDisk = None
+else:
+    from diskcache.core import MODE_BINARY, MODE_RAW
+
+    class JSONOnlyDisk(diskcache.JSONDisk):
+        """Store cache entries as JSON and never unpickle one (CVE-2025-69872).
+
+        ``diskcache.JSONDisk`` writes JSON but still unpickles any entry whose
+        database row is marked as a pickle, so a tampered cache could run code.
+
+        Entries that cannot be read as JSON raise ``OSError``, which
+        ``diskcache.Cache.get`` treats as a cache miss.
+        """
+
+        def get(self, key, raw):
+            if not raw:
+                raise OSError("Refusing to unpickle an LLM cache key")
+            return super().get(key, raw)
+
+        def fetch(self, mode, filename, value, read):
+            if mode not in (MODE_RAW, MODE_BINARY):
+                raise OSError(f"Refusing LLM cache entry with storage mode {mode}")
+            try:
+                return super().fetch(mode, filename, value, read)
+            except (TypeError, ValueError, zlib.error) as exc:
+                raise OSError("LLM cache entry is not valid JSON") from exc
 
 
 logger = logging.getLogger(__name__)
@@ -359,7 +386,7 @@ class LLMManager:
                     os.path.expandvars(self.config.get("cache_dir", ".llm_cache"))
                 )
             )
-            self.cache = diskcache.Cache(cache_dir)
+            self.cache = diskcache.Cache(cache_dir, disk=JSONOnlyDisk)
             logger.info(f"LLM cache enabled at {cache_dir}")
         else:
             self.cache = None
