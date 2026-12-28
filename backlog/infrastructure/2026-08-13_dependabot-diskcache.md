@@ -1,7 +1,7 @@
 ---
 id: "2026-08-13_dependabot-diskcache"
 title: "Assess diskcache pickle deserialization alert (no upstream patch)"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-08-13"
 last_updated: "2026-12-28"
@@ -35,7 +35,7 @@ deserialization in `diskcache`.
 - [x] Document how referia uses diskcache (cache keys, cache directory, trust boundary)
 - [x] Confirm whether cache files can be influenced by untrusted users or shared environments
 - [x] Choose mitigation: alternative cache backend, signed/trusted cache only, config to disable cache, or monitor for upstream fix
-- [ ] Dependabot alert #73 dismissed or fixed with documented rationale
+- [x] Dependabot alert #73 (now #176) dismissed or fixed with documented rationale
 - [x] If code changes required, tests cover the chosen mitigation
 
 ## Implementation Notes
@@ -82,4 +82,4 @@ The alert is now **#176**.
   misses. Entries written before this change are ignored.
 - **Tests:** `tests/test_llm_cache_json_only.py`.
 
-Left to do: after merge, dismiss #176 with this rationale.
+Merged in #198. Alert #176 dismissed as a tolerable risk with this rationale.
