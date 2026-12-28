@@ -962,6 +962,17 @@ helpers and <code class="docutils literal notranslate"><span class="pre">_finali
 <span class="n">referia</span> <span class="n">check</span> <span class="o">--</span><span class="n">root</span> <span class="n">PATH</span> <span class="o">--</span><span class="nb">format</span> <span class="n">json</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> also warns about a compute that is in the wrong place (CIP-0044). The place
+should follow from who owns the value:</p>
+<ul class="simple">
+<li><p>the source data: <code class="docutils literal notranslate"><span class="pre">compute:</span></code> in <code class="docutils literal notranslate"><span class="pre">input:</span></code></p></li>
+<li><p>the reviewer, who starts from a suggestion: <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">precompute</span></code>, for blank fields only</p></li>
+<li><p>the reviewer, who asks for it: a button</p></li>
+<li><p>the program, which keeps it up to date: the top-level <code class="docutils literal notranslate"><span class="pre">compute:</span></code>, with
+<code class="docutils literal notranslate"><span class="pre">memo:</span> <span class="pre">inputs</span></code> or <code class="docutils literal notranslate"><span class="pre">refresh:</span> <span class="pre">true</span></code></p></li>
+</ul>
+<p>Warnings do not make a configuration invalid, or change the exit status. The web
+reviewer logs the same warnings when it loads a configuration.</p>
 <p>Migrate is <strong>dry-run by default</strong>. Add <code class="docutils literal notranslate"><span class="pre">--write</span></code> to change files:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># Insert referia_config_version only (keeps comments and key order)</span>
 <span class="n">referia</span> <span class="n">migrate</span> <span class="o">--</span><span class="n">root</span> <span class="n">PATH</span> <span class="o">--</span><span class="n">stamp</span><span class="o">-</span><span class="n">only</span>
