@@ -1,7 +1,7 @@
 ---
 id: "2026-12-28_compute-failure-notice-not-shown"
 title: "Status bar never warns that a compute failed"
-status: "Proposed"
+status: "In Progress"
 priority: "Medium"
 created: "2026-12-28"
 last_updated: "2026-12-28"
@@ -34,10 +34,10 @@ that does not exist, then open a record.
 
 ## Acceptance Criteria
 
-- [ ] A pre-compute that fails gives a warning in the status bar
-- [ ] A top-level `compute:` that fails when a record is opened does too
-- [ ] The next record that opens without a failure clears the warning
-- [ ] The tests use a real `WebReviewer`, not a stand-in with a `compute` attribute
+- [x] A pre-compute that fails gives a warning in the status bar
+- [x] A top-level `compute:` that fails when a record is opened does too
+- [x] The next record that opens without a failure clears the warning
+- [x] The tests use a real `WebReviewer`, not a stand-in with a `compute` attribute
 
 ## Implementation Notes
 
@@ -56,3 +56,18 @@ the record that is open.
 ### 2026-12-28
 
 Found while fixing the first-record bug. Reproduced on `main`.
+
+Fixed on `compute-failure-notice`. Correcting the attribute was not enough, because each
+run of the compute object clears the notices of the run before. `WebReviewer` now notes
+the failures by record as each run ends, and the page takes those of the record it shows.
+
+- The warning is "Some values could not be worked out. See server log." A failed author
+  extract keeps its own wording.
+- It also appears on a full page load, after a filter moves to another record, and after
+  Reload.
+- A record that failed while a list visited it gives its warning when it is opened.
+- An `inline_list` warns if any of its records failed.
+- A pre-compute that raised `KeyError` made the record answer "Index not found" (404). The
+  record now opens, with the warning.
+- A button that fails under `on_error: empty` still gives no warning. That is not part of
+  this task.

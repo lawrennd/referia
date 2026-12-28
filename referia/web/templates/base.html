@@ -812,6 +812,6 @@
         </div>
     </main>
 
-    <div id="status-bar" class="status-bar" role="status" aria-live="polite"></div>
+    <div id="status-bar" class="status-bar{% if compute_status_html %} visible{% endif %}" role="status" aria-live="polite">{{ compute_status_html | default("") | safe }}</div>
 </body>
 </html>

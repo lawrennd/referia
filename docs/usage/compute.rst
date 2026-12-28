@@ -69,6 +69,9 @@ When the web reviewer runs the top-level ``compute:``
 A value that is already there is kept, unless the entry has ``refresh: true`` or
 ``memo: inputs``. The values are written by the next Save.
 
+If a compute fails for the record that is open, the record is still shown, the status
+bar gives a warning, and the error is in the server log.
+
 Earlier versions ran it for the first record only in a side-by-side review. A review
 with an entry that fills in today's date, for example, now fills it in for each record
 that is opened.

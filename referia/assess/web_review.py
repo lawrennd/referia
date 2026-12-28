@@ -650,9 +650,56 @@ class WebReviewer:
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
-            self._data.set_index(label)
+            with self._noting_compute_failures():
+                self._data.set_index(label)
         finally:
             os.chdir(_orig)
+
+    # ------------------------------------------------------------------
+    # Computes that failed
+    # ------------------------------------------------------------------
+
+    @contextmanager
+    def _noting_compute_failures(self) -> Generator[None, None, None]:
+        """Note which records a compute failed for under ``on_error: empty``.
+
+        Each run of the compute object clears the notices of the run before, so
+        they are copied here at once, by record. Notices left by other work, such
+        as a button, are dropped first.
+        """
+        compute = getattr(self._data, "_compute", None)
+        if compute is None:
+            yield
+            return
+        compute.on_error_notices = []
+        try:
+            yield
+        finally:
+            for notice in compute.on_error_notices:
+                self.note_compute_failure(notice["function"], notice["index"])
+            compute.on_error_notices = []
+
+    def note_compute_failure(self, function: str = "", index: Any = None) -> None:
+        """Note that *function* failed for record *index*, or for the current one."""
+        if index is None:
+            index = self.get_index()
+        failures = self.__dict__.setdefault("_compute_failures", {})
+        names = failures.setdefault(index, [])
+        if function not in names:
+            names.append(function)
+
+    def take_compute_failures(self) -> list[str]:
+        """Return the functions that failed for the record shown, and forget them.
+
+        An ``inline_list`` shows every record, so it gives those of all of them.
+        Failures for other records are kept until they are shown.
+        """
+        failures = self.__dict__.setdefault("_compute_failures", {})
+        if self.get_display_layout() == "inline_list":
+            taken = [name for names in failures.values() for name in names]
+            failures.clear()
+            return taken
+        return failures.pop(self.get_index(), [])
 
     # ------------------------------------------------------------------
     # Display layout (CIP-0010)
@@ -1759,6 +1806,7 @@ class WebReviewer:
         finally:
             os.chdir(_orig)
 
+        self._compute_failures = {}
         self._register_review_computes()
         self._ensure_compute_target_columns()
         self._field_defaults = self._build_field_defaults()
@@ -2347,7 +2395,8 @@ class WebReviewer:
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
-            self._data.compute_pre()
+            with self._noting_compute_failures():
+                self._data.compute_pre()
         finally:
             os.chdir(_orig)
 
@@ -2362,9 +2411,10 @@ class WebReviewer:
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
-            self._data._compute.run(
-                self._data, {"compute": self._interface["compute"]}
-            )
+            with self._noting_compute_failures():
+                self._data._compute.run(
+                    self._data, {"compute": self._interface["compute"]}
+                )
         finally:
             os.chdir(_orig)
 
@@ -2375,23 +2425,14 @@ class WebReviewer:
         ``set_index`` does not, because lists, filters and saves also use it to
         visit records that nobody has opened. Drawing the same record again runs
         nothing. An ``inline_list`` has already run every record at load.
-
-        Notices from the pre-computes, which ran just before, are kept.
         """
         if "compute" not in self._interface or self.get_display_layout() == "inline_list":
             return
         index = self.get_index()
         if index is None or index == getattr(self, "_computed_index", None):
             return
-        compute = self._data._compute
-        notices = list(getattr(compute, "on_error_notices", None) or [])
         self._liquid_rows_cache = None
-        try:
-            self._run_interface_compute()
-        finally:
-            compute.on_error_notices = notices + list(
-                getattr(compute, "on_error_notices", None) or []
-            )
+        self._run_interface_compute()
         self._sync_candidate_store_status()
 
     def _run_interface_compute_all_rows(self) -> None:
