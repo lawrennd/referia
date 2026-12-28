@@ -650,17 +650,56 @@ def _no_match_panel_context(reviewer, layout: str) -> dict:
 def _compute_shown_record(reviewer) -> None:
     """Run the top-level ``compute:`` for the record about to be shown, if just opened.
 
-    An error is logged and leaves a notice, so that the record still renders.
+    An error is logged and noted for the status bar, so the record still renders.
     """
     try:
         reviewer.run_compute_on_open()
     except Exception:
         index = _current_index(reviewer)
         log.exception("Computing values for index %s failed", index)
-        _note_compute_failure(reviewer, index)
+        reviewer.note_compute_failure()
+
+
+# Fixed catalog (same rule as ``_load_failure_detail``): never ``str(exc)``.
+_COMPUTE_AUTHOR_NOTE = (
+    '<span class="status-warning">'
+    "Author extract failed; redaction terms were not filled."
+    "</span>"
+)
+_COMPUTE_GENERIC_NOTE = (
+    '<span class="status-warning">'
+    "Some values could not be worked out. See server log."
+    "</span>"
+)
+
+
+def _compute_status_html(reviewer) -> str:
+    """Status-bar HTML for computes that failed for the record shown, or ``""``.
+
+    The browser text is a fixed string.
+    """
+    failed = list(reviewer.take_compute_failures())
+    if not failed:
+        return ""
+    if "extract_paper_frontmatter" in failed:
+        return _COMPUTE_AUTHOR_NOTE
+    return _COMPUTE_GENERIC_NOTE
 
 
 def _panel_response_context(
+    reviewer, prefix: str = "", *, request: Request | None = None
+) -> dict:
+    """Template context for ``review_panel.html`` and the status bar.
+
+    ``compute_status_html`` is taken last, because building the panel may run
+    computes.
+    """
+    ctx = _panel_context(reviewer, prefix, request=request)
+    ctx["compute_status_html"] = _compute_status_html(reviewer)
+    return ctx
+
+
+def _panel_context(
     reviewer, prefix: str = "", *, request: Request | None = None
 ) -> dict:
     """Build the shared template context dict for ``review_panel.html``.
@@ -1067,7 +1106,13 @@ def _apply_field_bulk(reviewer, column: str, value: Any) -> None:
 
 
 def _panel_with_oob_status(templates, request, ctx: dict, status_html: str) -> HTMLResponse:
-    """Review panel plus an OOB swap into ``#status-bar``."""
+    """Review panel plus an OOB swap into ``#status-bar``.
+
+    A warning about failed computes follows *status_html*.
+    """
+    status_html = " ".join(
+        part for part in (status_html, ctx["compute_status_html"]) if part
+    )
     panel = templates.TemplateResponse(request, "review_panel.html", ctx)
     body = panel.body
     if isinstance(body, (bytes, bytearray, memoryview)):
@@ -1079,6 +1124,18 @@ def _panel_with_oob_status(templates, request, ctx: dict, status_html: str) -> H
         f"{status_html}</div>"
     )
     return HTMLResponse(text + oob)
+
+
+def _panel_response(templates, request, ctx: dict) -> HTMLResponse:
+    """Review panel after a change that may have moved to another record.
+
+    One record's warning must not stay up for the next, so the status bar is
+    updated too. An ``inline_list`` stays on the same records, and the bar may be
+    showing the progress of a run, so there it changes only for a warning.
+    """
+    if ctx["compute_status_html"] or ctx["layout"] != "inline_list":
+        return _panel_with_oob_status(templates, request, ctx, "")
+    return templates.TemplateResponse(request, "review_panel.html", ctx)
 
 
 _BROWSER_ERROR_HINT = "See server log."
@@ -1478,42 +1535,14 @@ async def index(
     )
 
 
-# Fixed catalog (same rule as ``_load_failure_detail``): never ``str(exc)``.
-_PRECOMPUTE_AUTHOR_NOTE = (
-    '<span class="status-warning">'
-    "Author extract failed; redaction terms were not filled."
-    "</span>"
-)
-_PRECOMPUTE_GENERIC_NOTE = (
-    '<span class="status-warning">A precompute step failed. See server log.</span>'
-)
-
-
-def _precompute_status_html(reviewer) -> str:
-    """Take notices from the last compute run and return status-bar HTML.
-
-    Empty when nothing failed. The browser text is a fixed string.
-    """
-    compute = getattr(reviewer, "compute", None)
-    notices = list(getattr(compute, "on_error_notices", None) or [])
-    if compute is not None:
-        compute.on_error_notices = []
-    if not notices:
-        return ""
-    if any(
-        isinstance(item, dict) and item.get("function") == "extract_paper_frontmatter"
-        for item in notices
-    ):
-        return _PRECOMPUTE_AUTHOR_NOTE
-    return _PRECOMPUTE_GENERIC_NOTE
-
-
 def _record_panel_response(request: Request, reviewer, prefix: str = "") -> HTMLResponse:
-    """Review panel, plus a status-bar update when precompute stored a failure."""
+    """Review panel for a record that was opened, plus the status bar.
+
+    The bar is always updated: a failed compute gives a warning, and a record
+    without one clears the last.
+    """
     ctx = _panel_response_context(reviewer, prefix, request=request)
-    status = _precompute_status_html(reviewer)
-    # Always update the bar: a warning stays up, a clean record clears it.
-    return _panel_with_oob_status(_templates(request), request, ctx, status)
+    return _panel_with_oob_status(_templates(request), request, ctx, "")
 
 
 # Form keys sent with every record-level post.  ``index`` names the record.
@@ -1594,8 +1623,8 @@ def _apply_index(reviewer, index: str | None) -> None:
     """Set *index* on *reviewer*, mapping missing labels to HTTP 404.
 
     Any other error (a precompute step that was not marked ``on_error: empty``)
-    is logged and swallowed so the record panel still renders. A notice is
-    recorded when the compute layer did not already leave one.
+    is logged, and noted for the status bar, so the record panel still renders.
+    That includes a ``KeyError`` from a step, once the record has been selected.
     """
     if index is None:
         return
@@ -1603,20 +1632,11 @@ def _apply_index(reviewer, index: str | None) -> None:
 
     try:
         reviewer.set_index(index)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="Index not found") from exc
-    except Exception:
+    except Exception as exc:
+        if isinstance(exc, KeyError) and str(_current_index(reviewer)) != str(index):
+            raise HTTPException(status_code=404, detail="Index not found") from exc
         log.exception("Selecting index %s failed during precompute", index)
-        _note_compute_failure(reviewer, index)
-
-
-def _note_compute_failure(reviewer, index) -> None:
-    """Leave a notice for the status bar, unless the compute layer already left one."""
-    compute = getattr(reviewer, "compute", None)
-    if compute is None:
-        return
-    if not getattr(compute, "on_error_notices", None):
-        compute.on_error_notices = [{"function": "", "index": index}]
+        reviewer.note_compute_failure()
 
 
 @router.get("/record", response_class=HTMLResponse)
@@ -1756,7 +1776,7 @@ async def update_field_bulk(request: Request, column: str):
         )
 
     ctx = _panel_response_context(reviewer)
-    return templates.TemplateResponse(request, "review_panel.html", ctx)
+    return _panel_response(templates, request, ctx)
 
 
 def _parse_filter_form(form, reviewer) -> dict:
@@ -1824,7 +1844,7 @@ async def apply_filters(request: Request):
         return HTMLResponse(_user_error_html("Filters"))
     _window_for_reviewer(reviewer, reset=True)
     ctx = _panel_response_context(reviewer)
-    return templates.TemplateResponse(request, "review_panel.html", ctx)
+    return _panel_response(templates, request, ctx)
 
 
 @router.post("/filters/clear", response_class=HTMLResponse)
@@ -1839,7 +1859,7 @@ async def clear_filters(request: Request):
         return HTMLResponse(_user_error_html("Filters"))
     _window_for_reviewer(reviewer, reset=True)
     ctx = _panel_response_context(reviewer)
-    return templates.TemplateResponse(request, "review_panel.html", ctx)
+    return _panel_response(templates, request, ctx)
 
 
 def _save_with_run_guard(
@@ -3417,7 +3437,7 @@ def _run_populate_and_respond(
         if detail_fields and request is not None and templates is not None:
             # Row detail bodies have no swappable id; repaint the panel.
             ctx = _panel_response_context(reviewer, path_prefix)
-            return templates.TemplateResponse(request, "review_panel.html", ctx)
+            return _panel_response(templates, request, ctx)
         try:
             row_index = reviewer.get_index()
         except Exception:
@@ -3739,7 +3759,7 @@ async def root_update_field_bulk(request: Request, config_path: str, column: str
         )
 
     ctx = _panel_response_context(reviewer, _config_path_prefix(config_path))
-    return templates.TemplateResponse(request, "review_panel.html", ctx)
+    return _panel_response(templates, request, ctx)
 
 
 @root_router.post("/{config_path:path}/filters", response_class=HTMLResponse)
@@ -3754,7 +3774,7 @@ async def root_apply_filters(request: Request, config_path: str):
         return HTMLResponse(_user_error_html("Filters"))
     _window_for_reviewer(reviewer, reset=True)
     ctx = _panel_response_context(reviewer, _config_path_prefix(config_path))
-    return templates.TemplateResponse(request, "review_panel.html", ctx)
+    return _panel_response(templates, request, ctx)
 
 
 @root_router.post("/{config_path:path}/filters/clear", response_class=HTMLResponse)
@@ -3768,7 +3788,7 @@ async def root_clear_filters(request: Request, config_path: str):
         return HTMLResponse(_user_error_html("Filters"))
     _window_for_reviewer(reviewer, reset=True)
     ctx = _panel_response_context(reviewer, _config_path_prefix(config_path))
-    return templates.TemplateResponse(request, "review_panel.html", ctx)
+    return _panel_response(templates, request, ctx)
 
 
 @root_router.post("/{config_path:path}/save", response_class=HTMLResponse)

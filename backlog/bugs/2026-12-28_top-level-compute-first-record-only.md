@@ -1,7 +1,7 @@
 ---
 id: "2026-12-28_top-level-compute-first-record-only"
 title: "Top-level compute runs for the first record only in the web reviewer"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-28"
 last_updated: "2026-12-28"
@@ -97,3 +97,5 @@ so lists, filters, bulk edits, the populate runner and document downloads do not
   merges them.
 - If the compute fails, the record is still shown and the error is in the server log. The
   status bar does not say so: `2026-12-28_compute-failure-notice-not-shown`.
+
+Merged in referia PR 205.

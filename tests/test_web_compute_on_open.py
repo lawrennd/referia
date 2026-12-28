@@ -6,14 +6,14 @@ record only, so every other record in a side-by-side review kept blank values.
 
 import textwrap
 from pathlib import Path
-from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
 from referia.web.app import create_app
-from referia.web.routes import _compute_shown_record
+
+WARNING = "Some values could not be worked out. See server log."
 
 GREET = """\
 compute:
@@ -83,7 +83,7 @@ def serve(request, tmp_path):
                 return app.state.reviewer
             return next(iter(app.state.reviewer_cache.values()))[1]
 
-        send("/")
+        send.first_page = send("/")
         return send, reviewer
 
     yield start
@@ -227,6 +227,7 @@ def test_a_compute_that_fails_still_shows_the_record(serve, monkeypatch, caplog)
     monkeypatch.setattr(Compute, "run", fail)
     html = _open(send, "b")
     assert "do not show this" not in html
+    assert WARNING in html
     assert reviewer().get_index() == "b"
     assert _notes(reviewer)[1] is None
     assert "Computing values for index b failed" in caplog.text
@@ -244,26 +245,6 @@ PRECOMPUTE_THAT_FAILS = """\
       row_args:
         who: no_such_column
 """
-
-
-def test_notices_from_the_pre_computes_are_kept(serve):
-    # The status bar does not show them yet: 2026-12-28_compute-failure-notice-not-shown.
-    send, reviewer = serve(compute=PRECOMPUTE_THAT_FAILS + GREET)
-    _open(send, "b")
-    notices = reviewer()._data._compute.on_error_notices
-    assert [notice["index"] for notice in notices] == ["b"]
-    assert _notes(reviewer)[1] == "Hi Bob"
-
-
-def test_a_reviewer_with_a_compute_attribute_gets_a_notice():
-    def fail():
-        raise RuntimeError
-
-    reviewer = SimpleNamespace(
-        run_compute_on_open=fail, get_index=lambda: "b", compute=SimpleNamespace()
-    )
-    _compute_shown_record(reviewer)
-    assert reviewer.compute.on_error_notices == [{"function": "", "index": "b"}]
 
 
 @pytest.mark.parametrize(
@@ -300,5 +281,182 @@ def test_a_pre_compute_that_raises_still_shows_the_record(serve, monkeypatch, ca
     monkeypatch.setattr(CustomDataFrame, "compute_pre", fail)
     html = _open(send, "b")
     assert "Hi Bob" in html and "do not show this" not in html
+    assert WARNING in html
     assert reviewer().get_index() == "b"
     assert "Selecting index b failed during precompute" in caplog.text
+
+
+GREET_FAILS = """\
+compute:
+- field: note
+  function: render_liquid
+  on_error: empty
+  args:
+    template: "x"
+  row_args:
+    who: no_such_column
+"""
+# Fails for record b only, whose number is not a number.
+ONLY_B_FAILS = """\
+  - type: precompute
+    specifications:
+    - field: comment
+      function: render_liquid
+      on_error: empty
+      args:
+        template: "{{ n }}"
+      row_args:
+        n: number
+      arg_types:
+        n: int
+"""
+
+
+def _numbers(root: Path) -> None:
+    for path in root.rglob("input.csv"):
+        path.write_text(
+            "Name,title,keep,number\na,Ann,true,1\nb,Bob,true,x\nc,Cat,false,3\n",
+            encoding="utf-8",
+        )
+
+
+@pytest.fixture
+def one_fails(serve, tmp_path, monkeypatch):
+    """Serve a review whose pre-compute fails for record b only."""
+    write = _write_review
+
+    def write_numbers(root, **kwargs):
+        write(root, **kwargs)
+        _numbers(root)
+        return root
+
+    monkeypatch.setitem(globals(), "_write_review", write_numbers)
+
+    def start(extra="", compute=GREET):
+        return serve(compute=ONLY_B_FAILS + compute, extra=extra)
+
+    return start
+
+
+@pytest.mark.parametrize("compute", [PRECOMPUTE_THAT_FAILS + GREET, GREET_FAILS])
+def test_a_compute_that_fails_gives_a_warning(serve, compute):
+    send, _ = serve(compute=compute)
+    assert WARNING in _open(send, "b")
+
+
+@pytest.mark.parametrize("compute", [PRECOMPUTE_THAT_FAILS + GREET, GREET_FAILS])
+def test_a_page_warns_about_the_record_it_loads_with(serve, compute):
+    send, _ = serve(compute=compute)
+    assert WARNING in send.first_page
+    # The style sheet hides the bar without this class.
+    assert 'class="status-bar visible"' in send.first_page
+
+
+def test_a_page_address_that_names_a_record_warns(one_fails):
+    send, _ = one_fails()
+    assert WARNING not in send.first_page
+    assert 'class="status-bar visible"' not in send.first_page
+    assert WARNING in send("/", params={"index": "b"})
+
+
+def test_the_next_record_clears_the_warning(one_fails):
+    send, _ = one_fails()
+    assert WARNING in _open(send, "b")
+    html = _open(send, "a")
+    assert WARNING not in html
+    assert 'id="status-bar"' in html
+
+
+def test_a_list_that_visits_a_failing_record_does_not_warn_about_the_open_one(one_fails):
+    send, reviewer = one_fails()
+    reviewer().get_rows()
+    assert WARNING not in _open(send, "a")
+    # Its pre-compute has now run, and does not run again, but it did fail.
+    assert WARNING in _open(send, "b")
+
+
+def test_a_viewer_that_visits_other_records_does_not_hide_the_warning(one_fails, monkeypatch):
+    send, reviewer = one_fails()
+    specs = type(reviewer()).get_viewer_specs
+
+    def visit(self, **kwargs):
+        self.get_rows()
+        return specs(self, **kwargs)
+
+    monkeypatch.setattr(type(reviewer()), "get_viewer_specs", visit)
+    assert WARNING in _open(send, "b")
+    assert WARNING not in _open(send, "c")
+
+
+FILTER = "filters:\n- field: title\n  type: contains\n"
+
+
+def test_a_filter_that_moves_to_a_failing_record_warns(one_fails):
+    send, reviewer = one_fails(extra=FILTER)
+    html = send("/filters", "post", data={"filter__title__query": "Bob"})
+    assert reviewer().get_index() == "b"
+    assert WARNING in html
+    html = send("/filters", "post", data={"filter__title__query": "Ann"})
+    assert reviewer().get_index() == "a"
+    assert WARNING not in html and 'id="status-bar"' in html
+
+
+def test_a_reload_warns_as_well_as_saying_it_reloaded(serve):
+    send, _ = serve(compute=GREET_FAILS)
+    html = send("/reload", "post")
+    assert "Reloaded" in html and WARNING in html
+
+
+def test_an_inline_list_warns_about_any_record(one_fails):
+    send, _ = one_fails(extra="display:\n  layout: inline_list\n" + FILTER)
+    assert WARNING in send.first_page
+    # Filtering leaves the bar alone: it may be showing the progress of a run.
+    html = send("/filters", "post", data={"filter__title__query": "Bob"})
+    assert 'id="status-bar"' not in html
+
+
+def test_a_button_that_failed_is_not_blamed_on_the_next_record(serve):
+    send, reviewer = serve()
+    spec = {"function": "render_liquid", "field": "comment", "on_error": "empty"}
+    spec["row_args"] = {"who": "no_such_column"}
+    reviewer().run_populate({"compute": spec})
+    assert WARNING not in _open(send, "b")
+    assert WARNING not in _open(send, "a")
+
+
+def test_a_pre_compute_that_raises_a_key_error_is_not_a_missing_record(serve, monkeypatch):
+    from referia.assess.data import CustomDataFrame
+
+    send, _ = serve()
+
+    def fail(self):
+        raise KeyError("no_such_column")
+
+    monkeypatch.setattr(CustomDataFrame, "compute_pre", fail)
+    assert WARNING in _open(send, "b")
+
+
+def test_author_details_keep_their_own_warning():
+    class Reviewer:
+        def take_compute_failures(self):
+            return ["render_liquid", "extract_paper_frontmatter"]
+
+    from referia.web.routes import _compute_status_html
+
+    assert "redaction terms were not filled" in _compute_status_html(Reviewer())
+
+
+@pytest.mark.parametrize("column", ["comment", "title"])
+def test_a_bulk_edit_and_clearing_filters_redraw_without_a_warning(serve, column):
+    send, reviewer = serve(extra=FILTER)
+    html = send(f"/field-bulk/{column}", "post", data={column: "same"})
+    assert WARNING not in html
+    assert WARNING not in send("/filters/clear", "post")
+
+
+def test_a_record_opens_when_the_data_has_no_compute_object(serve):
+    _, reviewer = serve(compute="")
+    reviewer()._data._compute = None
+    reviewer().set_index("b")
+    assert reviewer().get_index() == "b"
+    assert reviewer().take_compute_failures() == []
