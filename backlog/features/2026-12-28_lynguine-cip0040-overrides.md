@@ -34,15 +34,16 @@ them. referia also has its own `set_cell`, which moves the focus and restores it
 - [x] referia's own `set_cell` is removed
 - [x] `set_cell` runs no pre-computes or post-computes and leaves the focus alone
 - [x] `get_value` and `set_value` behave as before
-- [ ] `Compute.plan` and `Compute.run` pass on an index, selector and subindex if given
+- [x] `Compute.plan` and `Compute.run` pass on an index, selector and subindex if given
 - [x] `uv.lock` uses a lynguine that has `set_cell`
+- [ ] The exception in `test_method_signature_validation` is removed after lynguine's step 4
 
 ## Implementation Notes
 
-`Compute.plan` and `Compute.run` are still to do. lynguine's do not accept an index
-until step 4 of its CIP-0040, and referia's must be ready first. But
-`test_method_signature_validation` requires both to have the same arguments, so it
-would need to allow these three until then.
+lynguine's `Compute.plan` and `Compute.run` do not accept an index until step 4 of its
+CIP-0040, and referia's must be ready first. Until then, passing one to referia's raises
+`TypeError`, and `test_method_signature_validation` allows these three arguments on
+these two methods, as optional keyword arguments only.
 
 `get_value` stays. It returns `None` when no column is chosen, before it looks for a
 record. Looking for one fails when none is chosen
@@ -61,4 +62,4 @@ show the old value.
 
 ### 2026-12-28
 
-Task created. The cell methods are done, but not `plan` and `run`.
+Task created. The cell methods, `plan` and `run` are done.

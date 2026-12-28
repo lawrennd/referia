@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from lynguine.assess.compute import Compute as LynguineCompute
+from referia.assess.compute import Compute
 from referia.assess.data import CustomDataFrame
 
 
@@ -116,6 +118,24 @@ def test_a_parameter_is_written_without_choosing_a_record():
     frame.set_value("q")
     assert frame._index is None and frame.hooks == []
     assert frame.get_cell(None, "shared") == "q"
+
+
+WHERE = {"index": "r2", "selector": "day", "subindex": "b"}
+
+
+@pytest.mark.parametrize("where", [{}, {"index": "r2"}, WHERE])
+def test_plan_and_run_pass_on_only_what_they_are_given(monkeypatch, where):
+    seen = []
+    monkeypatch.setattr(
+        LynguineCompute, "plan", lambda self, data, compute, **kw: seen.append(kw)
+    )
+    monkeypatch.setattr(
+        LynguineCompute, "run", lambda self, data, interface, **kw: seen.append(kw)
+    )
+    compute = Compute.__new__(Compute)
+    compute.plan("data", {}, **where)
+    compute.run("data", {}, **where)
+    assert seen == [where, where]
 
 
 @both
