@@ -2388,7 +2388,7 @@ wheels = [
 [[package]]
 name = "lynguine"
 version = "0.1.2"
-source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#2afa9015386888d0d8b069ffad967196201e6227" }
+source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#94631ec90a2857f2555947b7060f1ce1645efeac" }
 dependencies = [
     { name = "anyascii" },
     { name = "bibtexparser" },

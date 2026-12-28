@@ -36,6 +36,7 @@ them. referia also has its own `set_cell`, which moves the focus and restores it
 - [x] `get_value` and `set_value` behave as before
 - [x] `Compute.plan` and `Compute.run` pass on an index, selector and subindex if given
 - [x] `uv.lock` uses a lynguine that has `set_cell`
+- [x] `_default_subindex` gives the first entry, as `set_index` does
 - [ ] The exception in `test_method_signature_validation` is removed after lynguine's step 4
 
 ## Implementation Notes
@@ -63,3 +64,6 @@ show the old value.
 ### 2026-12-28
 
 Task created. The cell methods, `plan` and `run` are done.
+
+Added `_default_subindex` after step 3 of lynguine CIP-0040, where views accept an index.
+Only the exception in the signature test is left, until step 4.
