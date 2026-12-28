@@ -144,7 +144,6 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.store_partition"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.store_partition()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.is_series_store"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.is_series_store()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.replace_store_partition"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.replace_store_partition()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_cell"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_cell()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.drop_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.drop_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.filter_rows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.filter_rows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.get_shape"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_shape()</span></code></a></li>
@@ -184,6 +183,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.from_csv"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.from_csv()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.from_dict"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.from_dict()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.from_pandas"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.from_pandas()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.get_cell"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_cell()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.get_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.get_column_type"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_column_type()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.get_compute_index"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_compute_index()</span></code></a></li>
@@ -220,6 +220,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.pivot_table"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.pivot_table()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.save_cache_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_cache_flows()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.save_flows"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.save_flows()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_cell"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_cell()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_selector"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_selector()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_subindex"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_subindex()</span></code></a></li>
@@ -1020,7 +1021,7 @@ unrestricted, or development.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.run">
-<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.run" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.run" title="Link to this definition"></a></dt>
 <dd><p>Run the compute operations on the data.</p>
 <p>This method extends the parent class implementation by storing the interface
 configuration so that LLM functions can access it.</p>
@@ -1029,6 +1030,9 @@ configuration so that LLM functions can access it.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>lynguine.assess.data.CustomDataFrame</em>) – The data to be processed.</p></li>
 <li><p><strong>interface</strong> (<em>lynguine.config.interface.Interface</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The interface defining the compute operations.</p></li>
+<li><p><strong>index</strong> – The record to compute, passed on if given (lynguine CIP-0040).</p></li>
+<li><p><strong>selector</strong> – For a series, the column that tells its entries apart.</p></li>
+<li><p><strong>subindex</strong> – For a series, the entry to compute.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1051,8 +1055,9 @@ configuration so that LLM functions can access it.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.plan">
-<span class="sig-name descname"><span class="pre">plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.plan" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">plan</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compute</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.plan"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.plan" title="Link to this definition"></a></dt>
 <dd><p>Plan as lynguine does; while row records are collected, add their inputs (CIP-0030).</p>
+<p><em>index</em>, <em>selector</em> and <em>subindex</em> are passed on if given (lynguine CIP-0040).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -2162,17 +2167,44 @@ answer this question.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span></em><span class="sig-paren">)</span></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Create a CustomDataFrame from a pandas DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>df</strong> – DataFrame to create from.</p></li>
-<li><p><strong>colspecs</strong> – dictionary of the column specifications.</p></li>
+<li><p><strong>colspecs</strong> – The column specifications, or None for the constructor’s default.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>A CustomDataFrame object.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">get_cell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<dd><p>Get the value of one cell, without reading or moving the focus (CIP-0040).</p>
+<p>Hooks that a subclass runs in <code class="docutils literal notranslate"><span class="pre">set_index</span></code> are not run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>index</strong> – The index of the cell. Ignored for a parameter, which belongs to
+no record.</p></li>
+<li><p><strong>column</strong> – The column of the cell. The name of the index gives the index.</p></li>
+<li><p><strong>selector</strong> – For a series column, the column that tells its entries apart.</p></li>
+<li><p><strong>subindex</strong> – For a series column, the entry to read.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The value of the cell.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the index, column, selector or subindex is not found.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If a series column is given without a selector and subindex.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -2483,7 +2515,8 @@ that are not in the name-column map are omitted. A name that is in
 the map whose column is absent still raises KeyError.</p>
 <p>Subset and full maps for the current index are memoized. The cache
 is a per-object render memo, not a second data store; it is cleared
-on <code class="docutils literal notranslate"><span class="pre">set_index</span></code>, <code class="docutils literal notranslate"><span class="pre">set_value</span></code>, and new <code class="docutils literal notranslate"><span class="pre">from_flow</span></code> instances.</p>
+on <code class="docutils literal notranslate"><span class="pre">set_index</span></code>, <code class="docutils literal notranslate"><span class="pre">set_selector</span></code>, <code class="docutils literal notranslate"><span class="pre">set_subindex</span></code>, <code class="docutils literal notranslate"><span class="pre">set_value</span></code>, and
+new <code class="docutils literal notranslate"><span class="pre">from_flow</span></code> instances.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -2579,6 +2612,33 @@ closed docs-only; this wrapper is unchanged.</p>
 <dt class="sig sig-object py">
 <span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">save_flows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span></dt>
 <dd><p>Save output, cache, and parameter stores, then the pack store.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">set_cell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
+<dd><p>Set the value of one cell, without reading or moving the focus (CIP-0040).</p>
+<p>The cell must exist. Use <code class="docutils literal notranslate"><span class="pre">add_row</span></code> to add a record, or an entry to a series.
+Hooks that a subclass runs in <code class="docutils literal notranslate"><span class="pre">set_index</span></code> are not run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>index</strong> – The index of the cell. Ignored for a parameter, which belongs to
+no record.</p></li>
+<li><p><strong>column</strong> – The column of the cell.</p></li>
+<li><p><strong>value</strong> – The value to set.</p></li>
+<li><p><strong>selector</strong> – For a series column, the column that tells its entries apart.</p></li>
+<li><p><strong>subindex</strong> – For a series column, the entry to write.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the index, column, selector or subindex is not found, or if
+the column cannot be modified.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If a series column is given without a selector and subindex.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -2774,6 +2834,16 @@ is returned. The last row is assumed to be the most recent.</p>
 <dt class="sig sig-object py">
 <span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">tally_series</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tally</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Return the series to be used for a tally.</p>
+<p>The option names assume the series is sorted with the latest entry first. The
+order is not checked. The <code class="docutils literal notranslate"><span class="pre">which</span></code> options are:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pop</span></code> and <code class="docutils literal notranslate"><span class="pre">bottom</span></code>: the first and the last entry.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">previous</span></code> and <code class="docutils literal notranslate"><span class="pre">next</span></code>: the entry after or before the current one in that
+order. If there is none, the current entry is used and a warning is logged.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">earlier</span></code> and <code class="docutils literal notranslate"><span class="pre">later</span></code>: every entry after or before the current one.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">others</span></code>: every entry but the current one.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">all</span></code>: every entry, as when <code class="docutils literal notranslate"><span class="pre">which</span></code> is not given.</p></li>
+</ul>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>tally</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The tally to create the text of.</p>
@@ -3577,12 +3647,8 @@ the focus.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.set_value">
 <span class="sig-name descname"><span class="pre">set_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.set_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.set_value" title="Link to this definition"></a></dt>
-<dd><p>Set the focused cell, upcasting column dtype when needed.</p>
-<p>lynguine’s <code class="docutils literal notranslate"><span class="pre">set_value</span></code> assigns with pandas <code class="docutils literal notranslate"><span class="pre">.at</span></code>, which raises
-when a Python <code class="docutils literal notranslate"><span class="pre">bool</span></code> is written into a <code class="docutils literal notranslate"><span class="pre">float64</span></code> column (common
-for empty/NaN Checkbox fields).  Before delegating, upcast the
-underlying column via <code class="xref py py-meth docutils literal notranslate"><span class="pre">_update_type()</span></code> so Checkbox/Flag toggles
-and string writes into numeric columns succeed.</p>
+<dd><p>Set the focused cell. The write rules are in <code class="xref py py-meth docutils literal notranslate"><span class="pre">_write_cell()</span></code>.</p>
+<p>A parameter belongs to no record, so one can be written when none is chosen.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -3634,20 +3700,6 @@ partition here would leave the main frame out of sync.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.set_cell">
-<span class="sig-name descname"><span class="pre">set_cell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.set_cell"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.set_cell" title="Link to this definition"></a></dt>
-<dd><p>Write one cell without running the per-row compute hooks.</p>
-<p><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_index" title="referia.assess.data.CustomDataFrame.set_index"><code class="xref py py-meth docutils literal notranslate"><span class="pre">set_index()</span></code></a> triggers post/pre computes when the focus moves;
-merging externally edited stores must not, so focus is moved with
-the base-class method and restored afterwards.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -4102,13 +4154,13 @@ answer this question.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.from_pandas">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_pandas" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_pandas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">colspecs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.from_pandas" title="Link to this definition"></a></dt>
 <dd><p>Create a CustomDataFrame from a pandas DataFrame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>df</strong> (<em>DataFrame</em>) – DataFrame to create from.</p></li>
-<li><p><strong>colspecs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – dictionary of the column specifications.</p></li>
+<li><p><strong>colspecs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – The column specifications, or None for the constructor’s default.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -4116,6 +4168,33 @@ answer this question.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><em>DataObject</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.get_cell">
+<span class="sig-name descname"><span class="pre">get_cell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.get_cell" title="Link to this definition"></a></dt>
+<dd><p>Get the value of one cell, without reading or moving the focus (CIP-0040).</p>
+<p>Hooks that a subclass runs in <code class="docutils literal notranslate"><span class="pre">set_index</span></code> are not run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>index</strong> – The index of the cell. Ignored for a parameter, which belongs to
+no record.</p></li>
+<li><p><strong>column</strong> – The column of the cell. The name of the index gives the index.</p></li>
+<li><p><strong>selector</strong> – For a series column, the column that tells its entries apart.</p></li>
+<li><p><strong>subindex</strong> – For a series column, the entry to read.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The value of the cell.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the index, column, selector or subindex is not found.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If a series column is given without a selector and subindex.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -4470,7 +4549,8 @@ that are not in the name-column map are omitted. A name that is in
 the map whose column is absent still raises KeyError.</p>
 <p>Subset and full maps for the current index are memoized. The cache
 is a per-object render memo, not a second data store; it is cleared
-on <code class="docutils literal notranslate"><span class="pre">set_index</span></code>, <code class="docutils literal notranslate"><span class="pre">set_value</span></code>, and new <code class="docutils literal notranslate"><span class="pre">from_flow</span></code> instances.</p>
+on <code class="docutils literal notranslate"><span class="pre">set_index</span></code>, <code class="docutils literal notranslate"><span class="pre">set_selector</span></code>, <code class="docutils literal notranslate"><span class="pre">set_subindex</span></code>, <code class="docutils literal notranslate"><span class="pre">set_value</span></code>, and
+new <code class="docutils literal notranslate"><span class="pre">from_flow</span></code> instances.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -4566,6 +4646,33 @@ closed docs-only; this wrapper is unchanged.</p>
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.save_flows">
 <span class="sig-name descname"><span class="pre">save_flows</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.save_flows" title="Link to this definition"></a></dt>
 <dd><p>Save output, cache, and parameter stores, then the pack store.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.set_cell">
+<span class="sig-name descname"><span class="pre">set_cell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">column</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.set_cell" title="Link to this definition"></a></dt>
+<dd><p>Set the value of one cell, without reading or moving the focus (CIP-0040).</p>
+<p>The cell must exist. Use <code class="docutils literal notranslate"><span class="pre">add_row</span></code> to add a record, or an entry to a series.
+Hooks that a subclass runs in <code class="docutils literal notranslate"><span class="pre">set_index</span></code> are not run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>index</strong> – The index of the cell. Ignored for a parameter, which belongs to
+no record.</p></li>
+<li><p><strong>column</strong> – The column of the cell.</p></li>
+<li><p><strong>value</strong> – The value to set.</p></li>
+<li><p><strong>selector</strong> – For a series column, the column that tells its entries apart.</p></li>
+<li><p><strong>subindex</strong> – For a series column, the entry to write.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the index, column, selector or subindex is not found, or if
+the column cannot be modified.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If a series column is given without a selector and subindex.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -4710,6 +4817,7 @@ is returned. The last row is assumed to be the most recent.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>view</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The summary view to create the text of.</p></li>
 <li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The mapping to use to populate the summary view.</p></li>
+<li><p><strong>local</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><em>Mapping</em></a>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -4753,6 +4861,16 @@ is returned. The last row is assumed to be the most recent.</p>
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.tally_series">
 <span class="sig-name descname"><span class="pre">tally_series</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tally</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.data.CustomDataFrame.tally_series" title="Link to this definition"></a></dt>
 <dd><p>Return the series to be used for a tally.</p>
+<p>The option names assume the series is sorted with the latest entry first. The
+order is not checked. The <code class="docutils literal notranslate"><span class="pre">which</span></code> options are:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pop</span></code> and <code class="docutils literal notranslate"><span class="pre">bottom</span></code>: the first and the last entry.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">previous</span></code> and <code class="docutils literal notranslate"><span class="pre">next</span></code>: the entry after or before the current one in that
+order. If there is none, the current entry is used and a warning is logged.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">earlier</span></code> and <code class="docutils literal notranslate"><span class="pre">later</span></code>: every entry after or before the current one.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">others</span></code>: every entry but the current one.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">all</span></code>: every entry, as when <code class="docutils literal notranslate"><span class="pre">which</span></code> is not given.</p></li>
+</ul>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>tally</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The tally to create the text of.</p>
@@ -4781,6 +4899,7 @@ is returned. The last row is assumed to be the most recent.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tally</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The tally to create the text of.</p></li>
 <li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The mapping to use to populate the tally.</p></li>
+<li><p><strong>local</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><em>Mapping</em></a>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -4798,6 +4917,7 @@ is returned. The last row is assumed to be the most recent.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tally</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The tally to create the text of.</p></li>
 <li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The mapping to use to populate the tally.</p></li>
+<li><p><strong>local</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><em>Mapping</em></a>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -5290,6 +5410,7 @@ the stacked decorators return a bound method under Python 3.13+, so
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>view</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The view to create the text of.</p></li>
 <li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – The mapping to use to populate the view.</p></li>
+<li><p><strong>local</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><em>Mapping</em></a>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
