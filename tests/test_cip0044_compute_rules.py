@@ -203,6 +203,15 @@ def test_the_store_status_setting_needs_no_saved_column():
     assert message.startswith("output columns: lists store_status")
 
 
+@pytest.mark.parametrize(
+    "strict, careful", [({}, True), ({"strict_columns": True}, True), ({"strict_columns": False}, False)]
+)
+def test_the_advice_says_when_a_saved_column_must_stay_listed(strict, careful):
+    output = {"columns": ["Name", "store_status"], **strict}
+    (message,) = warn({"store_status": True, "output": output})
+    assert ("unless the saved file" in message) is careful
+
+
 def test_post_computes_will_be_removed():
     data = pre()
     data["review"][0]["type"] = "postcompute"
