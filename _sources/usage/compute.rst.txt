@@ -76,6 +76,26 @@ Earlier versions ran it for the first record only in a side-by-side review. A re
 with an entry that fills in today's date, for example, now fills it in for each record
 that is opened.
 
+Showing the state of a review's files
+-------------------------------------
+
+Set ``store_status: true`` at the top level of the configuration, and views can read the
+``store_status`` field:
+
+.. code-block:: yaml
+
+    store_status: true
+    viewer:
+    - liquid: "Saved {{ store_status.output.mtime }}"
+
+It describes the files of the whole review, so every record gives the same value. It is
+worked out when a view first reads it, and again after Reload, Save or a populate run. It
+is never saved, so it does not need a column.
+
+This replaces a pre-compute that calls ``named_store_status``, which runs each time a
+record is opened and now gives an empty result. To move a review, remove the pre-compute, take
+``store_status`` out of any ``columns:`` list, and add the setting.
+
 Core Methods (Inherited from lynguine)
 -----------------------------------
 

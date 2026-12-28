@@ -147,6 +147,8 @@
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_shape"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_shape()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_value_by_element"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_value_by_element()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.set_value_by_element"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_value_by_element()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.mapping"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.mapping()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_value_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_value_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_column_values"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_column_values()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_value"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.add_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.add_column()</span></code></a></li>
@@ -195,7 +197,6 @@
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_subseries"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_subseries()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_subseries_values"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_subseries_values()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_type_columns"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_type_columns()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.get_value_column"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_value_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.groupby"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.groupby()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.head"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.head()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.index"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.index</span></code></a></li>
@@ -209,7 +210,6 @@
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.liquid_to_tmpname"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.liquid_to_tmpname()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.liquid_to_value"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.liquid_to_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.log"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.log</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.mapping"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.mapping()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.mean"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.mean()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.merge"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.merge()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.data.CustomDataFrame.multiply"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.multiply()</span></code></a></li>
@@ -933,6 +933,22 @@ bar gives a warning, and the error is in the server log.</p>
 <p>Earlier versions ran it for the first record only in a side-by-side review. A review
 with an entry that fills in today’s date, for example, now fills it in for each record
 that is opened.</p>
+</section>
+<section id="showing-the-state-of-a-review-s-files">
+<h2>Showing the state of a review’s files<a class="headerlink" href="#showing-the-state-of-a-review-s-files" title="Link to this heading"></a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">store_status:</span> <span class="pre">true</span></code> at the top level of the configuration, and views can read the
+<code class="docutils literal notranslate"><span class="pre">store_status</span></code> field:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">store_status</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">viewer</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">liquid</span><span class="p">:</span><span class="w"> </span><span class="s">"Saved</span><span class="nv"> </span><span class="s">{{</span><span class="nv"> </span><span class="s">store_status.output.mtime</span><span class="nv"> </span><span class="s">}}"</span>
+</pre></div>
+</div>
+<p>It describes the files of the whole review, so every record gives the same value. It is
+worked out when a view first reads it, and again after Reload, Save or a populate run. It
+is never saved, so it does not need a column.</p>
+<p>This replaces a pre-compute that calls <code class="docutils literal notranslate"><span class="pre">named_store_status</span></code>, which runs each time a
+record is opened and now gives an empty result. To move a review, remove the pre-compute, take
+<code class="docutils literal notranslate"><span class="pre">store_status</span></code> out of any <code class="docutils literal notranslate"><span class="pre">columns:</span></code> list, and add the setting.</p>
 </section>
 <section id="core-methods-inherited-from-lynguine">
 <h2>Core Methods (Inherited from lynguine)<a class="headerlink" href="#core-methods-inherited-from-lynguine" title="Link to this heading"></a></h2>
