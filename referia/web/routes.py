@@ -647,6 +647,19 @@ def _no_match_panel_context(reviewer, layout: str) -> dict:
     }
 
 
+def _compute_shown_record(reviewer) -> None:
+    """Run the top-level ``compute:`` for the record about to be shown, if just opened.
+
+    An error is logged and leaves a notice, so that the record still renders.
+    """
+    try:
+        reviewer.run_compute_on_open()
+    except Exception:
+        index = _current_index(reviewer)
+        log.exception("Computing values for index %s failed", index)
+        _note_compute_failure(reviewer, index)
+
+
 def _panel_response_context(
     reviewer, prefix: str = "", *, request: Request | None = None
 ) -> dict:
@@ -672,6 +685,7 @@ def _panel_response_context(
         _snap_to_navigation(reviewer, nav_indices, list(indices))
         if not nav_indices and indices:
             return _no_match_panel_context(reviewer, layout)
+    _compute_shown_record(reviewer)
     current_index = reviewer.get_index()
 
     view_options = view_options_for_interface(getattr(reviewer, "_interface", None))
@@ -1593,12 +1607,16 @@ def _apply_index(reviewer, index: str | None) -> None:
         raise HTTPException(status_code=404, detail="Index not found") from exc
     except Exception:
         log.exception("Selecting index %s failed during precompute", index)
-        compute = getattr(reviewer, "compute", None)
-        if compute is None:
-            return
-        notices = getattr(compute, "on_error_notices", None)
-        if not notices:
-            compute.on_error_notices = [{"function": "", "index": index}]
+        _note_compute_failure(reviewer, index)
+
+
+def _note_compute_failure(reviewer, index) -> None:
+    """Leave a notice for the status bar, unless the compute layer already left one."""
+    compute = getattr(reviewer, "compute", None)
+    if compute is None:
+        return
+    if not getattr(compute, "on_error_notices", None):
+        compute.on_error_notices = [{"function": "", "index": index}]
 
 
 @router.get("/record", response_class=HTMLResponse)

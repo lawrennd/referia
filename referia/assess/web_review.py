@@ -2357,6 +2357,8 @@ class WebReviewer:
 
         if "compute" not in self._interface:
             return
+        # Set first, so that a compute that fails is tried once for each opening.
+        self._computed_index = self.get_index()
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
@@ -2365,6 +2367,32 @@ class WebReviewer:
             )
         finally:
             os.chdir(_orig)
+
+    def run_compute_on_open(self) -> None:
+        """Run top-level ``compute:`` if the current record has just been opened.
+
+        The web app calls this for the record that a page is about to show.
+        ``set_index`` does not, because lists, filters and saves also use it to
+        visit records that nobody has opened. Drawing the same record again runs
+        nothing. An ``inline_list`` has already run every record at load.
+
+        Notices from the pre-computes, which ran just before, are kept.
+        """
+        if "compute" not in self._interface or self.get_display_layout() == "inline_list":
+            return
+        index = self.get_index()
+        if index is None or index == getattr(self, "_computed_index", None):
+            return
+        compute = self._data._compute
+        notices = list(getattr(compute, "on_error_notices", None) or [])
+        self._liquid_rows_cache = None
+        try:
+            self._run_interface_compute()
+        finally:
+            compute.on_error_notices = notices + list(
+                getattr(compute, "on_error_notices", None) or []
+            )
+        self._sync_candidate_store_status()
 
     def _run_interface_compute_all_rows(self) -> None:
         """Run top-level ``compute:`` on every row for ``inline_list`` layouts.
