@@ -1,7 +1,7 @@
 ---
 id: "2026-12-28_lynguine-cip0040-overrides"
 title: "Fit referia's overrides to lynguine's cell access by index"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-28"
 last_updated: "2026-12-28"
@@ -37,14 +37,16 @@ them. referia also has its own `set_cell`, which moves the focus and restores it
 - [x] `Compute.plan` and `Compute.run` pass on an index, selector and subindex if given
 - [x] `uv.lock` uses a lynguine that has `set_cell`
 - [x] `_default_subindex` gives the first entry, as `set_index` does
-- [ ] The exception in `test_method_signature_validation` is removed after lynguine's step 4
+- [x] The exception in `test_method_signature_validation` is removed after lynguine's step 4
 
 ## Implementation Notes
 
-lynguine's `Compute.plan` and `Compute.run` do not accept an index until step 4 of its
-CIP-0040, and referia's must be ready first. Until then, passing one to referia's raises
-`TypeError`, and `test_method_signature_validation` allows these three arguments on
-these two methods, as optional keyword arguments only.
+lynguine's `Compute.plan` and `Compute.run` accept an index from step 4 of its CIP-0040.
+referia's had to accept one first.
+
+lynguine's `apply` and `run_all` no longer call `set_index`, so they run no pre-computes
+or post-computes. In `run_populate_batch`, a post-compute no longer runs after a pooled
+result is written. `2026-12-26_cip0035-compute-by-index` decides when they should run.
 
 `get_value` stays. It returns `None` when no column is chosen, before it looks for a
 record. Looking for one fails when none is chosen
@@ -67,3 +69,6 @@ Task created. The cell methods, `plan` and `run` are done.
 
 Added `_default_subindex` after step 3 of lynguine CIP-0040, where views accept an index.
 Only the exception in the signature test is left, until step 4.
+
+`uv.lock` uses the lynguine with step 4 (lynguine PR 194). The exception is removed, and
+the tests that stood in for the old calls are updated. This is complete.

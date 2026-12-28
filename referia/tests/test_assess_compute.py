@@ -290,7 +290,7 @@ def test_run_all(compute_instance, mocker, mock_data_with_indices, mock_interfac
     
     The run_all method in lynguine.assess.compute.Compute:
     1. Iterates through all indices in the data frame
-    2. Calls run(data, interface) for each index
+    2. Calls run(data, interface, index=index) for each index
     
     This behavior is different from the commented-out implementation in 
     referia.assess.compute.Compute which was based on the number of compute items.
@@ -324,8 +324,8 @@ def test_run_all(compute_instance, mocker, mock_data_with_indices, mock_interfac
     
     # Verify the method calls
     expected_calls = [
-        mocker.call(mock_data_with_indices, mock_interface),
-        mocker.call(mock_data_with_indices, mock_interface)
+        mocker.call(mock_data_with_indices, mock_interface, index=index)
+        for index in mock_data_with_indices.index
     ]
     run_mock.assert_has_calls(expected_calls)
 
@@ -417,12 +417,6 @@ def test_method_signature_validation():
         if not name.startswith('_') or name in ['__init__']
     }
     skip_methods = {'copy_screen_capture', 'prep_all'}
-    # referia must accept these before lynguine passes them (lynguine CIP-0040, step 4).
-    # Remove this once lynguine's plan and run have them:
-    # 2026-12-28_lynguine-cip0040-overrides.
-    ahead_of_lynguine = {
-        name: ['index', 'selector', 'subindex'] for name in ('plan', 'run')
-    }
     for method_name, lynguine_method in lynguine_methods.items():
         if method_name in referia_methods and method_name not in skip_methods:
             lynguine_params = list(inspect.signature(lynguine_method).parameters.keys())
@@ -431,14 +425,7 @@ def test_method_signature_validation():
                 lynguine_params = lynguine_params[1:]
             if referia_params and referia_params[0] == 'self':
                 referia_params = referia_params[1:]
-            extra = [
-                name for name in ahead_of_lynguine.get(method_name, [])
-                if name not in lynguine_params
-            ]
-            for name in extra:
-                param = inspect.signature(referia_methods[method_name]).parameters[name]
-                assert param.kind is param.KEYWORD_ONLY and param.default is None
-            assert lynguine_params + extra == referia_params, (
+            assert lynguine_params == referia_params, (
                 f"Method '{method_name}' has different signatures: "
                 f"lynguine: {lynguine_params}, referia: {referia_params}"
             )

@@ -180,3 +180,44 @@ def test_a_record_with_no_entries_is_read_without_adding_one():
     frame = _series_frame("writeseries")
     assert frame.mapping(index="r3") == {"name": "z"}
     assert "r3" not in frame.store_partition("writeseries").index
+
+
+def _spec(field, **settings):
+    return {
+        "function": "render_liquid",
+        "field": field,
+        "refresh": True,
+        "args": {"template": "T{{a}}"},
+        **settings,
+    }
+
+
+def test_a_compute_by_index_uses_the_first_entry_and_leaves_the_focus():
+    frame = _series_frame("writeseries")
+    before = (frame._index, frame._column, frame._selector, frame._subindex)
+    plan = Compute({}).plan(frame, _spec("name", row_args={"a": "score"}), index="r1")
+    assert (plan.index, plan.selector, plan.subindex) == ("r1", "day", "a")
+    assert plan.kwargs["a"] == 1
+    assert (frame._index, frame._column, frame._selector, frame._subindex) == before
+
+
+def test_run_all_writes_each_record_and_runs_no_hooks():
+    frame = _frame()
+    Compute({}).run_all(frame, {"compute": _spec("tick", row_args={"a": "read"})})
+    assert [frame.get_cell(index, "tick") for index in ("r1", "r2")] == ["T1", "T2"]
+    assert frame.hooks == []
+    assert (frame._index, frame._column) == ("r1", "number")
+
+
+def test_an_applied_compute_follows_the_write_rules():
+    # A blank in a number column is stored as a missing value, as set_value stores it.
+    frame = _frame()
+    compute = Compute({})
+    spec = {**_spec("number"), "args": {"template": ""}}
+    plan = compute.plan(frame, spec, index="r2")
+    compute.apply(frame, plan, compute.call(plan))
+    applied = frame.get_cell("r2", "number")
+    other = _frame()
+    _by_focus(other, "r2", "number", "")
+    assert repr(applied) == repr(other.get_cell("r2", "number"))
+    assert frame.hooks == []
