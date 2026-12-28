@@ -1,7 +1,7 @@
 ---
 id: "2026-12-28_cip0044-check-warnings"
 title: "Warn when a compute is in the wrong place"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-28"
 last_updated: "2026-12-28"
@@ -57,3 +57,5 @@ CIP-0044 accepted, and work started.
 Done on `cip0044-check-warnings`. Tried on 373 surveyed `_referia.yml` files: 126 have
 warnings, and none failed to be checked. 22 of them name a function that the default
 profile does not have. Most of those are buttons that use a function from before REQ-001B.
+
+Merged in referia PR 203.

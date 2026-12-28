@@ -1,7 +1,7 @@
 ---
 id: "2026-12-28_top-level-compute-first-record-only"
 title: "Top-level compute runs for the first record only in the web reviewer"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2026-12-28"
 last_updated: "2026-12-28"
@@ -50,13 +50,13 @@ record. Most fill in today's date.
 
 ## Acceptance Criteria
 
-- [ ] Opening a record runs the top-level `compute:` for that record
-- [ ] Loading a side-by-side review does not run it for records that are not opened
-- [ ] Building a list of records does not run it
-- [ ] A value that is already there is kept, unless the entry has `refresh: true` or
+- [x] Opening a record runs the top-level `compute:` for that record
+- [x] Loading a side-by-side review does not run it for records that are not opened
+- [x] Building a list of records does not run it
+- [x] A value that is already there is kept, unless the entry has `refresh: true` or
       `memo: inputs`
-- [ ] `inline_list` still runs every record at load
-- [ ] Tests cover opening a second record, in both layouts
+- [x] `inline_list` still runs every record at load
+- [x] Tests cover opening a second record, in both layouts
 
 ## Implementation Notes
 
@@ -83,3 +83,17 @@ record. Most fill in today's date.
 ### 2026-12-28
 
 Found while reviewing CIP-0044. Reproduced on `main`.
+
+Fixed on `first-record-compute`. The web app runs the top-level `compute:` for the record
+that a page is about to show, if it was not already open. It is not part of `set_index`,
+so lists, filters, bulk edits, the populate runner and document downloads do not run it.
+
+- A record that a filter leaves out is not run, even if the address names it.
+- `refresh: true` works a value out again each time the record is opened, and replaces a
+  value typed since. `memo: inputs` does so only if the inputs have changed since the
+  last time, or the first time the record is opened.
+- A value filled in this way counts as unsaved, as one from a pre-compute does. The page
+  then stops picking up changes made to the files elsewhere until the next Save, which
+  merges them.
+- If the compute fails, the record is still shown and the error is in the server log. The
+  status bar does not say so: `2026-12-28_compute-failure-notice-not-shown`.
