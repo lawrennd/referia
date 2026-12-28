@@ -556,12 +556,61 @@ class WebReviewer:
         fn = getattr(comp, "candidates_used", None)
         return list(fn()) if callable(fn) else []
 
+    # ------------------------------------------------------------------
+    # Store status (CIP-0044, rule 6)
+    # ------------------------------------------------------------------
+
+    def _has_store_status_setting(self) -> bool:
+        """Whether the configuration has ``store_status: true``."""
+        return (
+            "store_status" in self._interface
+            and self._interface["store_status"] is True
+        )
+
+    def _register_stage_values(self) -> None:
+        """Give the data the values that describe the stage, not a record."""
+        self._forget_store_status()
+        if self._has_store_status_setting():
+            self._data._stage_values = {"store_status": self._store_status}
+
+    def _forget_store_status(self) -> None:
+        """Have the store status worked out again, as the files may have changed."""
+        self._stage_store_status: tuple[list[str], dict] | None = None
+
+    def _store_status(self) -> dict:
+        """Status of the stage's stores, worked out when it is first read.
+
+        It is kept until something that can change the files has run, or another
+        candidate compute has been used (CIP-002A). It waits for a reader because row
+        records are written after the save that they belong to.
+        """
+        import os
+
+        used = self.candidates_used()
+        kept = self._stage_store_status
+        if kept is not None and kept[0] == used:
+            return kept[1]
+        status: dict = {}
+        _orig = os.getcwd()
+        try:
+            os.chdir(self._directory)
+            status = self._data._compute._named_store_status(data=self._data)
+        except Exception:
+            log.exception("Working out the store status failed")
+            self.note_compute_failure("named_store_status")
+        finally:
+            os.chdir(_orig)
+        self._stage_store_status = (used, status)
+        return status
+
     def _sync_candidate_store_status(self) -> None:
         """Annotate ``store_status`` with ``candidates_used`` and ``mixed_settings``.
 
         ``mixed_settings`` (CIP-0030) lists columns filled with more than one
         combination of settings, read from the stage's row records.
         """
+        if "store_status" in getattr(self._data, "_stage_values", {}):
+            return
         if "store_status" not in self._data.columns:
             return
         used = self.candidates_used()
@@ -1438,6 +1487,9 @@ class WebReviewer:
         if column in ("when", "on_today"):
             return self._schedule_view_value(column)
         resolved = self._mapped_column(column)
+        stage_values = getattr(self._data, "_stage_values", None) or {}
+        if resolved in stage_values:
+            return stage_values[resolved]()
         try:
             known = resolved in self._data.columns or resolved == getattr(
                 self._data.index, "name", None
@@ -1504,6 +1556,10 @@ class WebReviewer:
                 result[col] = self.get_value(col)
             except Exception:
                 result[col] = None
+
+        for name in getattr(self._data, "_stage_values", None) or {}:
+            if name not in result and (allow is None or name in allow):
+                result[name] = self.get_value(name)
 
         for derived in ("when", "on_today"):
             if derived not in result:
@@ -1603,6 +1659,7 @@ class WebReviewer:
         finally:
             os.chdir(_orig)
         self._mark_persisted()
+        self._forget_store_status()
         return report
 
     def save_cache_flows(self) -> None:
@@ -1621,6 +1678,7 @@ class WebReviewer:
             if typ in self._data.types["cache"]
         ]
         self._mark_persisted(cache_types)
+        self._forget_store_status()
 
     # -- External-edit detection (save merges, stale reload) ------------
 
@@ -2286,6 +2344,7 @@ class WebReviewer:
         Mirrors Jupyter :func:`~referia.assess.review.extract_review` so
         soft-fill and PDF extract run when the active index changes.
         """
+        self._register_stage_values()
         self._data._precompute = []
         self._data._postcompute = []
         self._collect_review_computes(self._review_raw())
@@ -2881,6 +2940,7 @@ class WebReviewer:
             self._data._compute.run(self._data, compute_interface)
         finally:
             os.chdir(_orig)
+            self._forget_store_status()
         self._sync_candidate_store_status()
 
     def run_populate_batch(
@@ -2950,6 +3010,7 @@ class WebReviewer:
                         failed[plan.index] = exc
         finally:
             os.chdir(_orig)
+            self._forget_store_status()
         self._sync_candidate_store_status()
         return failed
 

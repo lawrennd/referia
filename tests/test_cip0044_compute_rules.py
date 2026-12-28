@@ -181,9 +181,26 @@ def test_a_top_level_compute_may_write_what_is_only_shown():
 # Rules 6 to 8 ---------------------------------------------------------------------
 
 
-def test_store_status_gives_one_warning_and_asks_for_nothing():
+def test_a_store_status_pre_compute_should_be_the_setting():
     (message,) = warn(pre(function="named_store_status", refresh=True))
-    assert "nothing to change yet" in message
+    assert "Use store_status: true" in message
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_the_store_status_setting_gives_no_warning(value):
+    assert warn({"store_status": value, "output": {"columns": ["Name"]}}) == []
+
+
+@pytest.mark.parametrize("value", ["yes", None, {"field": "status"}])
+def test_the_store_status_setting_is_true_or_false(value):
+    (message,) = warn({"store_status": value})
+    assert message.startswith("store_status: must be true or false")
+
+
+def test_the_store_status_setting_needs_no_saved_column():
+    data = {"store_status": True, "output": {"columns": ["Name", "store_status"]}}
+    (message,) = warn(data)
+    assert message.startswith("output columns: lists store_status")
 
 
 def test_post_computes_will_be_removed():

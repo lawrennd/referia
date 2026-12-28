@@ -4,6 +4,9 @@ import re
 
 import datetime
 
+from collections.abc import Callable
+from typing import Any
+
 import traceback
 
 import numpy as np
@@ -203,6 +206,9 @@ class CustomDataFrame(data.CustomDataFrame):
         # Add precompute and postcompute lists to the data object
         self._precompute = []
         self._postcompute = []
+        # Values of the stage, not of a record, by name (CIP-0044). Each is a function
+        # that gives the value. They are read like columns, but are never saved.
+        self._stage_values: dict[str, Callable[[], Any]] = {}
 
         # CIP-0005: Moved _augment_column_names call to from_flow() override
         # This ensures explicit interface mappings are applied BEFORE augmentation,
@@ -1068,6 +1074,33 @@ class CustomDataFrame(data.CustomDataFrame):
         orig_value[element] = value
         self.set_value(orig_value)
         
+    def mapping(self, mapping=None, series=None, names=None, **where):
+        """Variable names and values, as in lynguine, with the values of the stage."""
+        if not self._stage_values or mapping is not None or series is not None:
+            return super().mapping(mapping, series, names, **where)
+        if isinstance(names, str):
+            names = [names]
+        wanted = list(self._stage_values)
+        if names is not None:
+            names = list(names)
+            wanted = [name for name in wanted if name in names]
+            names = [name for name in names if name not in wanted]
+        result = super().mapping(names=names, **where)
+        result.update({name: self._stage_values[name]() for name in wanted})
+        return result
+
+    def get_value_column(self, column):
+        """Value of *column* for the current record, or of the stage."""
+        if column in self._stage_values:
+            return self._stage_values[column]()
+        return super().get_value_column(column)
+
+    def _value_for(self, column, **where):
+        """Value of *column* for a view, or of the stage."""
+        if column in self._stage_values:
+            return self._stage_values[column]()
+        return super()._value_for(column, **where)
+
     def get_column_values(self):
         """Return a pd.Series containing all the values in a column."""
         column = self.get_column()

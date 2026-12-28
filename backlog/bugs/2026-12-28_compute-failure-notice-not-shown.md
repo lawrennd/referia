@@ -1,7 +1,7 @@
 ---
 id: "2026-12-28_compute-failure-notice-not-shown"
 title: "Status bar never warns that a compute failed"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-28"
 last_updated: "2026-12-28"
@@ -71,3 +71,5 @@ the failures by record as each run ends, and the page takes those of the record 
   record now opens, with the warning.
 - A button that fails under `on_error: empty` still gives no warning. That is not part of
   this task.
+
+Merged in referia PR 206.
