@@ -1393,6 +1393,9 @@ optional postcompute) and runs it per index. When both flags are false
 and <code class="docutils literal notranslate"><span class="pre">interface</span></code> is given, runs that interface’s <code class="docutils literal notranslate"><span class="pre">compute</span></code> list only
 (legacy single-phase batch). When both flags are false and <code class="docutils literal notranslate"><span class="pre">interface</span></code>
 is omitted, runs <code class="docutils literal notranslate"><span class="pre">run_pipeline</span></code> per index.</p>
+<p>Each index is passed on, so the focus does not move, and hooks that a subclass
+runs in <code class="docutils literal notranslate"><span class="pre">set_index</span></code> are not run. A compute on a series uses each record’s
+default entry: see <code class="docutils literal notranslate"><span class="pre">CustomDataFrame._default_subindex</span></code> (CIP-0040).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1413,13 +1416,20 @@ is omitted, runs <code class="docutils literal notranslate"><span class="pre">ru
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.run_pipeline">
-<span class="sig-name descname"><span class="pre">run_pipeline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.run_pipeline"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.run_pipeline" title="Link to this definition"></a></dt>
-<dd><p>Run stored <code class="docutils literal notranslate"><span class="pre">precompute</span></code> → <code class="docutils literal notranslate"><span class="pre">compute</span></code> → <code class="docutils literal notranslate"><span class="pre">postcompute</span></code> on the focused index.</p>
+<span class="sig-name descname"><span class="pre">run_pipeline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/compute.html#Compute.run_pipeline"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.run_pipeline" title="Link to this definition"></a></dt>
+<dd><p>Run stored <code class="docutils literal notranslate"><span class="pre">precompute</span></code> → <code class="docutils literal notranslate"><span class="pre">compute</span></code> → <code class="docutils literal notranslate"><span class="pre">postcompute</span></code> on one record: by
+default, the focused one.</p>
 <p>Each phase is dispatched through <code class="docutils literal notranslate"><span class="pre">run</span></code> under its own phase key so
 <code class="docutils literal notranslate"><span class="pre">column_args</span></code> / writeback behaviour stay consistent (CIP-0011).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>data</strong> (<em>lynguine.assess.data.CustomDataFrame</em>) – The data to process (focused row).</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<em>lynguine.assess.data.CustomDataFrame</em>) – The data to process.</p></li>
+<li><p><strong>index</strong> – The record to use, without moving the focus. If None, use the focus.</p></li>
+<li><p><strong>selector</strong> – For a series, the column that tells its entries apart. See
+<code class="docutils literal notranslate"><span class="pre">CustomDataFrame._resolve_entry</span></code> for the defaults.</p></li>
+<li><p><strong>subindex</strong> – For a series, the entry to use.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
@@ -1973,11 +1983,17 @@ is applied in <code class="docutils literal notranslate"><span class="pre">Compu
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute_to_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compute</span></span></em><span class="sig-paren">)</span></dt>
+<span class="sig-prename descclassname"><span class="pre">CustomDataFrame.</span></span><span class="sig-name descname"><span class="pre">compute_to_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compute</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span></dt>
 <dd><p>Extract a value from a computation</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>compute</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em> or </em><a class="reference internal" href="config.html#referia.config.interface.Interface" title="referia.config.interface.Interface"><em>Interface</em></a>) – The interface details containing the computation to extract the value from.</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>compute</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em> or </em><a class="reference internal" href="config.html#referia.config.interface.Interface" title="referia.config.interface.Interface"><em>Interface</em></a>) – The interface details containing the computation to extract the value from.</p></li>
+<li><p><strong>index</strong> – The record to use, without moving the focus. If None, use the focus.</p></li>
+<li><p><strong>selector</strong> – For a series, the column that tells its entries apart. See
+<code class="docutils literal notranslate"><span class="pre">_resolve_entry</span></code> for the defaults.</p></li>
+<li><p><strong>subindex</strong> – For a series, the entry to use.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The value extracted from the computation.</p>
@@ -4036,11 +4052,17 @@ that the new row is selected.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.compute_to_value">
-<span class="sig-name descname"><span class="pre">compute_to_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compute</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/data.html#CustomDataFrame.compute_to_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_to_value" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">compute_to_value</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compute</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">index</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">selector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subindex</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/lynguine/assess/data.html#CustomDataFrame.compute_to_value"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.compute_to_value" title="Link to this definition"></a></dt>
 <dd><p>Extract a value from a computation</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>compute</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em> or </em><a class="reference internal" href="config.html#referia.config.interface.Interface" title="referia.config.interface.Interface"><em>Interface</em></a>) – The interface details containing the computation to extract the value from.</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>compute</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em> or </em><a class="reference internal" href="config.html#referia.config.interface.Interface" title="referia.config.interface.Interface"><em>Interface</em></a>) – The interface details containing the computation to extract the value from.</p></li>
+<li><p><strong>index</strong> – The record to use, without moving the focus. If None, use the focus.</p></li>
+<li><p><strong>selector</strong> – For a series, the column that tells its entries apart. See
+<code class="docutils literal notranslate"><span class="pre">_resolve_entry</span></code> for the defaults.</p></li>
+<li><p><strong>subindex</strong> – For a series, the entry to use.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The value extracted from the computation.</p>

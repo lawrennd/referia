@@ -2053,10 +2053,8 @@
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">value</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_value_column</span><span class="p">(</span><span class="n">view</span><span class="p">[</span><span class="s2">"field"</span><span class="p">])</span>
             <span class="k">if</span> <span class="s2">"compute"</span> <span class="ow">in</span> <span class="n">view</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">where</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"A compute view cannot be given an index yet (CIP-0040, step 4)."</span><span class="p">)</span>
                 <span class="c1"># 2026-12-27_unfinished-filter-and-compute-views</span>
-                <span class="n">value</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_to_value</span><span class="p">(</span><span class="n">view</span><span class="p">[</span><span class="s2">"compute"</span><span class="p">],</span> <span class="n">kwargs</span><span class="p">,</span> <span class="n">local</span><span class="p">)</span>  <span class="c1"># ty: ignore[too-many-positional-arguments]</span>
+                <span class="n">value</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_to_value</span><span class="p">(</span><span class="n">view</span><span class="p">[</span><span class="s2">"compute"</span><span class="p">],</span> <span class="n">kwargs</span><span class="p">,</span> <span class="n">local</span><span class="p">,</span> <span class="o">**</span><span class="n">where</span><span class="p">)</span>  <span class="c1"># ty: ignore[too-many-positional-arguments]</span>
             <span class="k">if</span> <span class="s2">"liquid"</span> <span class="ow">in</span> <span class="n">view</span><span class="p">:</span>
                 <span class="n">value</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">liquid_to_value</span><span class="p">(</span><span class="n">view</span><span class="p">[</span><span class="s2">"liquid"</span><span class="p">],</span> <span class="n">kwargs</span><span class="p">,</span> <span class="n">local</span><span class="p">,</span> <span class="o">**</span><span class="n">where</span><span class="p">)</span>
             <span class="k">if</span> <span class="s2">"tally"</span> <span class="ow">in</span> <span class="n">view</span><span class="p">:</span>
@@ -2089,15 +2087,19 @@
 
 <div class="viewcode-block" id="CustomDataFrame.compute_to_value">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.compute_to_value">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">compute_to_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compute</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_to_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compute</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">selector</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">subindex</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Extract a value from a computation</span>
 
 <span class="sd">        :param compute: The interface details containing the computation to extract the value from.</span>
 <span class="sd">        :type compute: dict or Interface</span>
+<span class="sd">        :param index: The record to use, without moving the focus. If None, use the focus.</span>
+<span class="sd">        :param selector: For a series, the column that tells its entries apart. See</span>
+<span class="sd">            ``_resolve_entry`` for the defaults.</span>
+<span class="sd">        :param subindex: For a series, the entry to use.</span>
 <span class="sd">        :returns: The value extracted from the computation.</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compute</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compute</span><span class="p">,</span> <span class="o">**</span><span class="n">_given</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">selector</span><span class="p">,</span> <span class="n">subindex</span><span class="p">))</span></div>
 
     
 <div class="viewcode-block" id="CustomDataFrame.compute_to_tmpname">
