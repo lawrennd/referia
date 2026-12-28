@@ -918,6 +918,20 @@ collected onto the data frame and run via <code class="docutils literal notransl
 <code class="docutils literal notranslate"><span class="pre">run_all</span></code> (optionally <code class="docutils literal notranslate"><span class="pre">pre=</span></code> / <code class="docutils literal notranslate"><span class="pre">post=</span></code> wrappers).</p></li>
 </ul>
 </section>
+<section id="when-the-web-reviewer-runs-the-top-level-compute">
+<h2>When the web reviewer runs the top-level <code class="docutils literal notranslate"><span class="pre">compute:</span></code><a class="headerlink" href="#when-the-web-reviewer-runs-the-top-level-compute" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong>Side-by-side layout</strong>: for a record, when that record is opened. This includes the
+first record, which opens when the review loads. Lists, filters and downloads do not
+run it for records that nobody has opened.</p></li>
+<li><p><strong>``inline_list`` layout</strong>: for every record, when the review loads.</p></li>
+</ul>
+<p>A value that is already there is kept, unless the entry has <code class="docutils literal notranslate"><span class="pre">refresh:</span> <span class="pre">true</span></code> or
+<code class="docutils literal notranslate"><span class="pre">memo:</span> <span class="pre">inputs</span></code>. The values are written by the next Save.</p>
+<p>Earlier versions ran it for the first record only in a side-by-side review. A review
+with an entry that fills in today’s date, for example, now fills it in for each record
+that is opened.</p>
+</section>
 <section id="core-methods-inherited-from-lynguine">
 <h2>Core Methods (Inherited from lynguine)<a class="headerlink" href="#core-methods-inherited-from-lynguine" title="Link to this heading"></a></h2>
 <p>The following methods are inherited from lynguine:</p>

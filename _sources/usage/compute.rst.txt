@@ -58,6 +58,21 @@ Keep these distinct (lynguine CIP-0011):
   ``postcompute:`` stored on ``Compute`` and run via ``run_pipeline`` /
   ``run_all`` (optionally ``pre=`` / ``post=`` wrappers).
 
+When the web reviewer runs the top-level ``compute:``
+----------------------------------------------------
+
+- **Side-by-side layout**: for a record, when that record is opened. This includes the
+  first record, which opens when the review loads. Lists, filters and downloads do not
+  run it for records that nobody has opened.
+- **``inline_list`` layout**: for every record, when the review loads.
+
+A value that is already there is kept, unless the entry has ``refresh: true`` or
+``memo: inputs``. The values are written by the next Save.
+
+Earlier versions ran it for the first record only in a side-by-side review. A review
+with an entry that fills in today's date, for example, now fills it in for each record
+that is opened.
+
 Core Methods (Inherited from lynguine)
 -----------------------------------
 
