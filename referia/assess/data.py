@@ -896,6 +896,17 @@ class CustomDataFrame(data.CustomDataFrame):
             self.reset_subindex()
         return self._subindex
 
+    def _default_subindex(self, index, selector):
+        """The entry to use when lynguine is given an index alone: the first.
+
+        This is the entry that :meth:`set_index` would choose. Unlike
+        :meth:`get_subindex`, it does not add an entry if the record has none.
+
+        :returns: The subindex, or None if the record has no entries.
+        """
+        subindices = self.get_subindices(index=index, selector=selector)
+        return subindices[0] if len(subindices) > 0 else None
+
     def reset_subindex(self):
         subindices = self.get_subindices()
         if len(subindices)>0:

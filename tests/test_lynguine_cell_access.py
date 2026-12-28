@@ -146,3 +146,37 @@ def test_a_parameter_write_is_seen_by_the_mapping(write):
     assert frame.mapping()["shared"] == "p"
     write(frame, "r2", "shared", "q")
     assert frame.mapping()["shared"] == "q"
+
+
+def _series_frame(store):
+    """Record r1 has entries a and b, r2 has c, and r3 has none. The focus is r2."""
+    frame = CustomDataFrame(
+        pd.DataFrame(
+            {"name": ["x", "x", "y"], "day": ["a", "b", "c"], "score": [1, 2, 3]},
+            index=["r1", "r1", "r2"],
+        ),
+        colspecs={"output": ["name"], store: ["day", "score"]},
+    )
+    frame._d["output"].loc["r3"] = "z"
+    frame.set_index("r2")
+    frame.set_selector("day")
+    for column in ("name", "day", "score"):
+        frame.update_name_column_map(name=column, column=column)
+    return frame
+
+
+@pytest.mark.parametrize("store", ["writeseries", "series", "series_cache"])
+def test_an_index_alone_gives_the_entry_that_moving_there_would(store):
+    frame = _series_frame(store)
+    before = (frame._index, frame._column, frame._selector, frame._subindex)
+    by_index = frame.mapping(index="r1")
+    assert by_index["day"] == "a" and by_index["score"] == 1
+    assert (frame._index, frame._column, frame._selector, frame._subindex) == before
+    frame.set_index("r1")
+    assert frame.mapping() == by_index
+
+
+def test_a_record_with_no_entries_is_read_without_adding_one():
+    frame = _series_frame("writeseries")
+    assert frame.mapping(index="r3") == {"name": "z"}
+    assert "r3" not in frame.store_partition("writeseries").index
