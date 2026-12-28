@@ -137,6 +137,12 @@ class ReferiaComputePlan(ComputePlan):
     record_version: str | None = None
 
 
+def _given(index, selector, subindex):
+    """The arguments that say where to compute, without those left out."""
+    where = {"index": index, "selector": selector, "subindex": subindex}
+    return {name: value for name, value in where.items() if value is not None}
+
+
 class Compute(LynguineCompute):
     """
     Compute class for performing calculations and transformations on data.
@@ -867,7 +873,7 @@ class Compute(LynguineCompute):
                     filt = (filt & newfilt)
             data.filter_row(filt)
 
-    def run(self, data, interface):
+    def run(self, data, interface, *, index=None, selector=None, subindex=None):
         """
         Run the compute operations on the data.
         
@@ -878,12 +884,15 @@ class Compute(LynguineCompute):
         :type data: lynguine.assess.data.CustomDataFrame
         :param interface: The interface defining the compute operations.
         :type interface: lynguine.config.interface.Interface or dict
+        :param index: The record to compute, passed on if given (lynguine CIP-0040).
+        :param selector: For a series, the column that tells its entries apart.
+        :param subindex: For a series, the entry to compute.
         :return: None
         """
         # Store interface for LLM functions to access
         self.interface = interface
         self._data = data
-        super().run(data, interface)
+        super().run(data, interface, **_given(index, selector, subindex))
 
     def call(self, plan):
         """Run *plan* as lynguine does and attach the LLM replies it made (CIP-0030).
@@ -912,11 +921,14 @@ class Compute(LynguineCompute):
             )
         return cache[name]
 
-    def plan(self, data, compute):
-        """Plan as lynguine does; while row records are collected, add their inputs (CIP-0030)."""
+    def plan(self, data, compute, *, index=None, selector=None, subindex=None):
+        """Plan as lynguine does; while row records are collected, add their inputs (CIP-0030).
+
+        *index*, *selector* and *subindex* are passed on if given (lynguine CIP-0040).
+        """
         from ..row_records import collecting_row_records
 
-        plan = super().plan(data, compute)
+        plan = super().plan(data, compute, **_given(index, selector, subindex))
         if plan is None or not collecting_row_records() or not isinstance(compute, dict):
             return plan
         data_args = tuple(
