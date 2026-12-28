@@ -96,6 +96,11 @@ docs = [
     "docutils>=0.23.1,<0.24; python_version >= '3.13'",
 ]
 
+[tool.uv]
+# orjson 3.12.0 and 3.13.0 add a heap overflow (CVE-2026-111186) and no release
+# fixes it. Remove when one does: 2026-12-28_dependabot-orjson.
+constraint-dependencies = ["orjson<3.12"]
+
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }
 vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "main" }
