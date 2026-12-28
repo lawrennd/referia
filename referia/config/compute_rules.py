@@ -211,8 +211,8 @@ def _precompute_warnings(
     name = str(entry.get("function") or "")
     if name == "named_store_status":
         yield (
-            f"{label} describes the whole stage, but runs for each record. It will get "
-            f"its own setting (CIP-0044), so there is nothing to change yet"
+            f"{label} gives an empty result, because it is not told which stage it is in. "
+            f"Use store_status: true instead, and take the field out of any columns: list"
         )
         return
     yield from _function_warning(label, entry, functions, profile)
@@ -297,15 +297,16 @@ def compute_warnings(
     review = list(
         _review_entries([*_entries(_get(data, "review")), *_entries(_get(data, "scorer"))])
     )
+    found = list(_store_status_warnings(data))
     if not _has_computes(data, review):
-        return []
+        return found
 
     profile = str(profile or _get(data, "compute_profile") or "restricted").strip()
     if functions is None:
         functions = profile_effects(profile)
     inputs = input_effects()
 
-    found = list(_input_warnings(data, functions, inputs, profile))
+    found.extend(_input_warnings(data, functions, inputs, profile))
     found.extend(_saved_warnings(data))
     edited: set[str] = set()
     for item in review:
@@ -334,6 +335,25 @@ def compute_warnings(
                 edited.update(_fields(item))
     found.extend(_top_level_warnings(data, functions, profile, edited))
     return list(dict.fromkeys(found))
+
+
+def _store_status_warnings(data: Any) -> Iterator[str]:
+    """Problems with ``store_status:``, which is worked out for the whole stage."""
+    if "store_status" not in data:
+        return
+    setting = _get(data, "store_status")
+    if not isinstance(setting, bool):
+        yield "store_status: must be true or false, so it is ignored"
+    if setting is not True:
+        return
+    for key in SAVED_STORES:
+        for spec in _store_specs(_get(data, key)):
+            columns = spec.get("columns")
+            if isinstance(columns, (list, tuple)) and "store_status" in columns:
+                yield (
+                    f"{key} columns: lists store_status, which store_status: true works "
+                    f"out and does not save. Take it out of the list"
+                )
 
 
 def _has_computes(data: Any, review: list[Mapping]) -> bool:

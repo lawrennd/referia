@@ -279,8 +279,11 @@ class Compute(LynguineCompute):
             super_kwargs["project_root"] = project_root
         super().__init__(interface, **super_kwargs)
 
-    def _named_store_status(self, llm_cache_dir=None, **kwargs):
-        """CIP-0017 / CIP-002A: file facts for named stores, LLM cache, and candidates used."""
+    def _named_store_status(self, llm_cache_dir=None, data=None, **kwargs):
+        """CIP-0017 / CIP-002A: file facts for named stores, LLM cache, and candidates used.
+
+        :param data: The data to describe. By default, that of the last run.
+        """
         cache_dir = llm_cache_dir
         if cache_dir is None and LLM_AVAILABLE and get_llm_manager is not None:
             try:
@@ -293,7 +296,7 @@ class Compute(LynguineCompute):
         used = used_fn() if callable(used_fn) else []
         return named_store_status(
             getattr(self, "_interface", None),
-            data=getattr(self, "_data", None),
+            data=getattr(self, "_data", None) if data is None else data,
             llm_cache_dir=cache_dir,
             candidates_used=used,
         )
