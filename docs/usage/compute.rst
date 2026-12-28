@@ -93,8 +93,13 @@ worked out when a view first reads it, and again after Reload, Save or a populat
 is never saved, so it does not need a column.
 
 This replaces a pre-compute that calls ``named_store_status``, which runs each time a
-record is opened and now gives an empty result. To move a review, remove the pre-compute, take
-``store_status`` out of any ``columns:`` list, and add the setting.
+record is opened and now gives an empty result. To move a review, remove the pre-compute, add the
+setting, and take ``store_status`` out of any ``columns:`` list.
+
+Before you take it out of a list, check whether the saved file already has a
+``store_status`` column. If it does, and ``strict_columns`` is on, which is the default in
+version 2, the review will not load without it. Leave it in the list, or remove the column
+from the file as well. An old column does no harm, because the setting is used instead.
 
 Core Methods (Inherited from lynguine)
 -----------------------------------

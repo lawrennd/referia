@@ -53,3 +53,7 @@ listing it under `columns:`.
 The pre-compute that this replaces was found to give an empty result already. That is
 logged as its own bug, and is not changed here. `referia check` gives the 30 surveyed
 configurations that use it a warning that names the setting.
+
+Merged in referia PR 208. The first advice was to take the field out of `columns:` in every
+case. That stops a review loading if `strict_columns` is on and its saved file has the
+column, so the docs and the warnings now say when to leave it.

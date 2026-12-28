@@ -212,7 +212,8 @@ def _precompute_warnings(
     if name == "named_store_status":
         yield (
             f"{label} gives an empty result, because it is not told which stage it is in. "
-            f"Use store_status: true instead, and take the field out of any columns: list"
+            f"Use store_status: true instead. The field then needs no place in columns:, "
+            f"but leave it there if the saved file has it and strict_columns is on"
         )
         return
     yield from _function_warning(label, entry, functions, profile)
@@ -350,10 +351,17 @@ def _store_status_warnings(data: Any) -> Iterator[str]:
         for spec in _store_specs(_get(data, key)):
             columns = spec.get("columns")
             if isinstance(columns, (list, tuple)) and "store_status" in columns:
-                yield (
+                message = (
                     f"{key} columns: lists store_status, which store_status: true works "
                     f"out and does not save. Take it out of the list"
                 )
+                if spec.get("strict_columns") is not False:
+                    # A strict store does not load a file with a column it does not list.
+                    message += (
+                        ", unless the saved file already has that column and "
+                        "strict_columns is on"
+                    )
+                yield message
 
 
 def _has_computes(data: Any, review: list[Mapping]) -> bool:

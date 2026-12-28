@@ -154,6 +154,28 @@ def test_a_column_left_from_the_pre_compute_does_not_hide_it(tmp_path):
     assert not reviewer.has_unsaved_changes()
 
 
+@pytest.mark.parametrize(
+    "listed, strict, loads",
+    [(True, "true", True), (False, "false", True), (False, "true", False)],
+)
+def test_a_strict_store_needs_a_saved_column_to_stay_listed(tmp_path, listed, strict, loads):
+    """The advice in ``referia check`` and docs/usage/compute.rst rests on this."""
+    write(tmp_path, columns="[Name, comment, store_status]" if listed else "[Name, comment]")
+    config = tmp_path / "_referia.yml"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(
+        text.replace("  filename: output.csv\n", f"  filename: output.csv\n  strict_columns: {strict}\n"),
+        encoding="utf-8",
+    )
+    (tmp_path / "output.csv").write_text("Name,comment,store_status\na,x,old\n", encoding="utf-8")
+    if loads:
+        reviewer = WebReviewer(user_file="_referia.yml", directory=str(tmp_path))
+        assert "3 rows" in view(reviewer)
+    else:
+        with pytest.raises(ValueError, match="strict_columns"):
+            WebReviewer(user_file="_referia.yml", directory=str(tmp_path))
+
+
 def test_a_candidate_used_since_is_shown(tmp_path, monkeypatch):
     reviewer = reviewer_for(tmp_path)
     assert "candidates_used" not in reviewer.get_value("store_status")
