@@ -947,8 +947,12 @@ that is opened.</p>
 worked out when a view first reads it, and again after Reload, Save or a populate run. It
 is never saved, so it does not need a column.</p>
 <p>This replaces a pre-compute that calls <code class="docutils literal notranslate"><span class="pre">named_store_status</span></code>, which runs each time a
-record is opened and now gives an empty result. To move a review, remove the pre-compute, take
-<code class="docutils literal notranslate"><span class="pre">store_status</span></code> out of any <code class="docutils literal notranslate"><span class="pre">columns:</span></code> list, and add the setting.</p>
+record is opened and now gives an empty result. To move a review, remove the pre-compute, add the
+setting, and take <code class="docutils literal notranslate"><span class="pre">store_status</span></code> out of any <code class="docutils literal notranslate"><span class="pre">columns:</span></code> list.</p>
+<p>Before you take it out of a list, check whether the saved file already has a
+<code class="docutils literal notranslate"><span class="pre">store_status</span></code> column. If it does, and <code class="docutils literal notranslate"><span class="pre">strict_columns</span></code> is on, which is the default in
+version 2, the review will not load without it. Leave it in the list, or remove the column
+from the file as well. An old column does no harm, because the setting is used instead.</p>
 </section>
 <section id="core-methods-inherited-from-lynguine">
 <h2>Core Methods (Inherited from lynguine)<a class="headerlink" href="#core-methods-inherited-from-lynguine" title="Link to this heading"></a></h2>
