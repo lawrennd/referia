@@ -1794,6 +1794,17 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subindex</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_default_subindex</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">,</span> <span class="n">selector</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The entry to use when lynguine is given an index alone: the first.</span>
+
+<span class="sd">        This is the entry that :meth:`set_index` would choose. Unlike</span>
+<span class="sd">        :meth:`get_subindex`, it does not add an entry if the record has none.</span>
+
+<span class="sd">        :returns: The subindex, or None if the record has no entries.</span>
+<span class="sd">        """</span>
+        <span class="n">subindices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_subindices</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span> <span class="n">selector</span><span class="o">=</span><span class="n">selector</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">subindices</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">subindices</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="kc">None</span>
+
 <div class="viewcode-block" id="CustomDataFrame.reset_subindex">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.data.CustomDataFrame.reset_subindex">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">reset_subindex</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
