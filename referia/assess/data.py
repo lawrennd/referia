@@ -931,15 +931,28 @@ class CustomDataFrame(data.CustomDataFrame):
         self._update_type(self._writeseries, column, value)
 
     def set_value(self, value):
-        """Set the focused cell, upcasting column dtype when needed.
+        """Set the focused cell. The write rules are in :meth:`_write_cell`.
 
-        lynguine's ``set_value`` assigns with pandas ``.at``, which raises
+        A parameter belongs to no record, so one can be written when none is chosen.
+        """
+        column = self.get_column()
+        if column is not None and self._is_singleton_store(self._col_source(column)):
+            self._write_cell(self._index, column, value)
+        else:
+            super().set_value(value)
+
+    def _write_cell(self, index, column, value, selector=None, subindex=None) -> None:
+        """Write one cell, upcasting the column dtype when needed.
+
+        lynguine's ``set_value`` and ``set_cell`` both write through this method
+        (lynguine CIP-0040).
+
+        lynguine assigns with pandas ``.at``, which raises
         when a Python ``bool`` is written into a ``float64`` column (common
         for empty/NaN Checkbox fields).  Before delegating, upcast the
         underlying column via :meth:`_update_type` so Checkbox/Flag toggles
         and string writes into numeric columns succeed.
         """
-        column = self.get_column()
         if column is not None and column != "_":
             typ = self._col_source(column)
             if typ is not None and typ in self._d:
@@ -958,8 +971,9 @@ class CustomDataFrame(data.CustomDataFrame):
                     updated = frame.copy()
                     updated[column] = value
                     self._d[typ] = updated
+                    self._invalidate_mapping_cache()
                     return
-        return super().set_value(value)
+        super()._write_cell(index, column, value, selector, subindex)
 
     def writable_store_types(self) -> list:
         """Flow types that ``save_flows`` writes back to disk."""
@@ -986,26 +1000,6 @@ class CustomDataFrame(data.CustomDataFrame):
         partition here would leave the main frame out of sync.
         """
         self._d[typ] = partition
-
-    def set_cell(self, index, column, value) -> None:
-        """Write one cell without running the per-row compute hooks.
-
-        :meth:`set_index` triggers post/pre computes when the focus moves;
-        merging externally edited stores must not, so focus is moved with
-        the base-class method and restored afterwards.
-        """
-        orig_index, orig_column = self.get_index(), self.get_column()
-        data.CustomDataFrame.set_index(self, index)
-        try:
-            self.set_column(column)
-            self.set_value(value)
-        finally:
-            data.CustomDataFrame.set_index(self, orig_index if orig_index in self.index else None)
-            if orig_column is not None:
-                try:
-                    self.set_column(orig_column)
-                except KeyError:
-                    pass
 
     def drop_column(self, column_name):
         if column_name not in self.columns:
