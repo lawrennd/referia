@@ -1,10 +1,10 @@
 ---
 id: "2026-08-13_dependabot-diskcache"
 title: "Assess diskcache pickle deserialization alert (no upstream patch)"
-status: "Proposed"
+status: "In Progress"
 priority: "Medium"
 created: "2026-08-13"
-last_updated: "2026-08-13"
+last_updated: "2026-12-28"
 category: "infrastructure"
 related_cips: ["0006"]
 owner: "lawrennd"
@@ -32,11 +32,11 @@ deserialization in `diskcache`.
 
 ## Acceptance Criteria
 
-- [ ] Document how referia uses diskcache (cache keys, cache directory, trust boundary)
-- [ ] Confirm whether cache files can be influenced by untrusted users or shared environments
-- [ ] Choose mitigation: alternative cache backend, signed/trusted cache only, config to disable cache, or monitor for upstream fix
+- [x] Document how referia uses diskcache (cache keys, cache directory, trust boundary)
+- [x] Confirm whether cache files can be influenced by untrusted users or shared environments
+- [x] Choose mitigation: alternative cache backend, signed/trusted cache only, config to disable cache, or monitor for upstream fix
 - [ ] Dependabot alert #73 dismissed or fixed with documented rationale
-- [ ] If code changes required, tests cover the chosen mitigation
+- [x] If code changes required, tests cover the chosen mitigation
 
 ## Implementation Notes
 
@@ -62,3 +62,24 @@ Options to evaluate:
 ### 2026-08-13
 
 Task created from Dependabot alert triage. No upstream patch available; assessment task rather than simple upgrade.
+
+### 2026-12-28
+
+The alert is now **#176**.
+
+- **Use:** `LLMManager` caches replies (text and model version) and embedding
+  vectors (lists of numbers). Keys are hashes of the request. The directory is
+  `cache_dir`, by default `.llm_cache` in the working directory.
+- **Trust boundary:** anyone who can write to that directory could run code as
+  the user running referia. This is a low risk on a single-user machine and
+  higher if the directory is shared or synced.
+- **Upstream:** 5.6.4 is outside the advisory's range (`<= 5.6.3`) but does not
+  fix the fault. Its only package code change is the version number. Upgrading
+  would clear the alert, not the problem.
+- **Mitigation:** the cache now uses `JSONOnlyDisk`, which stores JSON and
+  refuses pickled entries. `diskcache.JSONDisk` alone is not enough, because it
+  still unpickles rows marked as pickles. Refused or corrupt entries are cache
+  misses. Entries written before this change are ignored.
+- **Tests:** `tests/test_llm_cache_json_only.py`.
+
+Left to do: after merge, dismiss #176 with this rationale.

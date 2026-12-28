@@ -310,7 +310,8 @@ Responses are automatically cached by default to reduce costs and improve perfor
 
 - **Cache key**: Hash of (prompt, model, temperature, other parameters)
 - **TTL**: Configurable (default: 1 hour)
-- **Storage**: Disk-based (using diskcache)
+- **Storage**: Disk-based (using diskcache), as JSON. Pickled or unreadable
+  entries are never loaded; they count as cache misses
 
 To disable caching for a specific call:
 
