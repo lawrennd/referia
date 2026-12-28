@@ -39,10 +39,17 @@ class _Store:
     def ismutable(self, column):
         return True
 
-    def set_value_column(self, value, column):
+    def _require_column(self, column):
+        pass
+
+    def _read_cell(self, index, column, selector=None, subindex=None):
         self.touch_threads.add(threading.get_ident())
-        self.write_order.append((self._index, column))
-        self.values[self._index][column] = value
+        return self.values[index].get(column)
+
+    def _put_cell(self, index, column, value, selector=None, subindex=None):
+        self.touch_threads.add(threading.get_ident())
+        self.write_order.append((index, column))
+        self.values[index][column] = value
 
 
 def _entry(name, function, effect="external", context=False):
