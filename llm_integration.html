@@ -1171,7 +1171,8 @@ nano<span class="w"> </span>.env
 <ul class="simple">
 <li><p><strong>Cache key</strong>: Hash of (prompt, model, temperature, other parameters)</p></li>
 <li><p><strong>TTL</strong>: Configurable (default: 1 hour)</p></li>
-<li><p><strong>Storage</strong>: Disk-based (using diskcache)</p></li>
+<li><p><strong>Storage</strong>: Disk-based (using diskcache), as JSON. Pickled or unreadable
+entries are never loaded; they count as cache misses</p></li>
 </ul>
 <p>To disable caching for a specific call:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">compute</span><span class="p">:</span>
