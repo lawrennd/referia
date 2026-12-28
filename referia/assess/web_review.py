@@ -493,6 +493,7 @@ class WebReviewer:
         # do the same so soft-fill / extract runs on index change (CoE
         # 2026-10-18_web-reviewer-skips-precompute-soft-fill).
         self._register_review_computes()
+        self._log_compute_warnings(user_file)
         self._ensure_compute_target_columns()
         # Widget defaults must exist before precompute: Propose/Name read
         # sigma2 / label_model from the row, not from the rendered widget.
@@ -2240,6 +2241,25 @@ class WebReviewer:
         self._data._precompute = []
         self._data._postcompute = []
         self._collect_review_computes(self._review_raw())
+
+    def _log_compute_warnings(self, user_file: str) -> None:
+        """Log computes that are in the wrong place, as ``referia check`` does.
+
+        A fault in the check is logged too, and never stops the review opening.
+        """
+        from referia.config.compute_rules import compute_warnings, engine_effects
+
+        try:
+            found = compute_warnings(
+                self._interface,
+                functions=engine_effects(self._data.compute),
+                profile=self._operator_compute_profile,
+            )
+        except Exception as exc:
+            log.warning("%s: could not check the computes: %s", user_file, exc)
+            return
+        for message in found:
+            log.warning("%s: %s", user_file, message)
 
     def _collect_review_computes(self, entries: list) -> None:
         for entry in entries or []:
