@@ -82,7 +82,7 @@ This requirement covers operating a pipeline. Reporting what a multiverse found 
 the job of a study's own results page.
 
 It does not cover choosing which analyses a multiverse contains (CIP-0023), editing
-parameters, or who may start runs on a shared server (REQ-001C, CIP-0038).
+parameters, or who may start runs on a shared server (REQ-001F).
 
 ## References
 
