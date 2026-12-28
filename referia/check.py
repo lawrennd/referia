@@ -15,6 +15,7 @@ Each result dict has the keys::
     context        – list of annotated source lines around the error
     suggested_fix  – human-readable hint (None if ok or unknown)
     dialect        – DialectReport fields (None if parse failed)
+    warnings       – list of messages that do not make the config invalid
 
 Use ``format_text`` / ``format_json`` to render the result set for display or
 LLM consumption.
@@ -26,6 +27,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from referia.config.compute_rules import compute_warnings
 from referia.config.dialect import (
     SUPPORTED_CONFIG_VERSION,
     detect_config_dialect,
@@ -324,6 +326,14 @@ def _validate_checks_declaration(
             return
 
 
+def _add_compute_warnings(data: dict[str, Any], base: dict[str, Any]) -> None:
+    """Warn about computes that are in the wrong place (CIP-0044)."""
+    try:
+        base["warnings"].extend(compute_warnings(data))
+    except Exception as exc:
+        base["warnings"].append(f"could not check the computes: {exc}")
+
+
 # ---------------------------------------------------------------------------
 # Single-file checker
 # ---------------------------------------------------------------------------
@@ -403,6 +413,7 @@ def _check_one(
                 _validate_execute_declaration(data, yml_path, content, base)
             if base["ok"]:
                 _validate_checks_declaration(data, yml_path, content, base)
+            _add_compute_warnings(data, base)
         else:
             base["dialect"] = {
                 "version_declared": None,

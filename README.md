@@ -95,7 +95,7 @@ referia migrate --root path/to/reviews --stamp-only --write  # insert version on
 referia migrate --root path/to/reviews --write               # rewrite v1 keys → v2
 ```
 
-`check` reports YAML parse errors and config **dialect** (v1 convenience keys vs v2 canonical). `migrate` is dry-run unless you pass `--write`. Stamp-only inserts `referia_config_version` without rewriting keys; full migrate rewrites `allocation`/`scores`/`scorer` into `input`/`output`/`review`. Use `--format json` on `check` for machine-readable output.
+`check` reports YAML parse errors and config **dialect** (v1 convenience keys vs v2 canonical), and warns about computes in the wrong place. `migrate` is dry-run unless you pass `--write`. Stamp-only inserts `referia_config_version` without rewriting keys; full migrate rewrites `allocation`/`scores`/`scorer` into `input`/`output`/`review`. Use `--format json` on `check` for machine-readable output.
 
 ## Configuration reference
 

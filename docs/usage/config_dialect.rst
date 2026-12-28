@@ -89,6 +89,18 @@ Lint YAML and report dialect (no Excel / path access required)::
    referia check --root PATH
    referia check --root PATH --format json
 
+``check`` also warns about a compute that is in the wrong place (CIP-0044). The place
+should follow from who owns the value:
+
+- the source data: ``compute:`` in ``input:``
+- the reviewer, who starts from a suggestion: ``type: precompute``, for blank fields only
+- the reviewer, who asks for it: a button
+- the program, which keeps it up to date: the top-level ``compute:``, with
+  ``memo: inputs`` or ``refresh: true``
+
+Warnings do not make a configuration invalid, or change the exit status. The web
+reviewer logs the same warnings when it loads a configuration.
+
 Migrate is **dry-run by default**. Add ``--write`` to change files::
 
    # Insert referia_config_version only (keeps comments and key order)
