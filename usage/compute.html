@@ -928,6 +928,8 @@ run it for records that nobody has opened.</p></li>
 </ul>
 <p>A value that is already there is kept, unless the entry has <code class="docutils literal notranslate"><span class="pre">refresh:</span> <span class="pre">true</span></code> or
 <code class="docutils literal notranslate"><span class="pre">memo:</span> <span class="pre">inputs</span></code>. The values are written by the next Save.</p>
+<p>If a compute fails for the record that is open, the record is still shown, the status
+bar gives a warning, and the error is in the server log.</p>
 <p>Earlier versions ran it for the first record only in a side-by-side review. A review
 with an entry that fills in today’s date, for example, now fills it in for each record
 that is opened.</p>
