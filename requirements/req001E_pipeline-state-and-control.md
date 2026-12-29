@@ -81,7 +81,7 @@ study after a break; anyone deciding whether its results are complete.
 This requirement covers operating a pipeline. Reporting what a multiverse found remains
 the job of a study's own results page.
 
-It does not cover choosing which analyses a multiverse contains (CIP-0023), editing
+It does not cover choosing which analyses a multiverse contains (REQ-0020), editing
 parameters, or who may start runs on a shared server (REQ-001F).
 
 ## References
