@@ -88,7 +88,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0042](./cip0042.md): App-declared localhost routes on `referia serve` (Proposed; REQ-001D)
 - [CIP-0043](./cip0043.md): Independent scoring by several reviewers (Accepted; REQ-001C; builds on CIP-0038 / CIP-0039)
 - [CIP-0044](./cip0044.md): Choose where a compute goes by who owns the value (In Progress; REQ-0011 / REQ-000C / REQ-001C; simplifies CIP-0035 Phase 3)
-- [CIP-0045](./cip0045.md): A pipeline page — see and run every branch of a study (Proposed; REQ-001E; builds on CIP-002D / CIP-002F / CIP-0031 / CIP-0032; takes over CIP-0023's front-page map; its Choices and Graph views are in CIP-0023 Phase 3)
+- [CIP-0045](./cip0045.md): A pipeline page — see and run every branch of a study (Accepted; REQ-001E; builds on CIP-002D / CIP-002F / CIP-0031 / CIP-0032; takes over CIP-0023's front-page map; its Choices and Graph views are in CIP-0023 Phase 3)
 
 ## Creating a Good CIP
 
