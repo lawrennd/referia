@@ -1,12 +1,12 @@
 ---
 id: "2026-12-28_reused-variant-results-reported-current"
 title: "A variant that reuses another variant's results stays \"current\" after they change"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-28"
-last_updated: "2026-12-28"
+last_updated: "2026-12-30"
 category: "bugs"
-related_cips: ["002F"]
+related_cips: ["002F", "0045"]
 owner: "Neil Lawrence"
 dependencies: []
 tags:
@@ -40,14 +40,14 @@ reported state is wrong, but it is what people use to decide whether to rerun.
 
 ## Acceptance Criteria
 
-- [ ] When a linked stage is rerun in its source variant, stages that read it are reported `out_of_date`, and the reason names the source variant
-- [ ] A chain of links (one variant reusing another that reuses a third) is followed to the end
-- [ ] If the source variant is itself out of date, the variant that reuses it is not `current`
-- [ ] A record made before this fix, with no hash for the linked store, is not reported `current` if the store has changed since that run, or if that cannot be established
-- [ ] A broken link, or one leading outside the study, is reported and does not stop the listing
-- [ ] `referia variants` text and JSON output, and the web listing, agree
-- [ ] Variants without such links report the same state as before
-- [ ] The two-variant case above is a test, and it fails without the fix
+- [x] When a linked stage is rerun in its source variant, stages that read it are reported `out_of_date`, and the reason names the source variant
+- [x] A chain of links (one variant reusing another that reuses a third) is followed to the end
+- [x] If the source variant is itself out of date, the variant that reuses it is not `current`
+- [x] A record made before this fix, with no hash for the linked store, is not reported `current` if the store has changed since that run, or if that cannot be established
+- [x] A broken link, or one leading outside the study, is reported and does not stop the listing
+- [x] `referia variants` text and JSON output, and the web listing, agree
+- [x] Variants without such links report the same state as before
+- [x] The two-variant case above is a test, and it fails without the fix
 
 ## Implementation Notes
 
@@ -71,3 +71,12 @@ not part of this task. The links people already have need correct reporting eith
 ### 2026-12-28
 
 Found while drafting CIP-0045.
+
+### 2026-12-30
+
+Fixed as step 1 of CIP-0045, which was accepted on this date. Stages whose results are links
+into another variant are now judged by that variant, and what the next stage reads from them
+is hashed and compared with it. Tests are in `tests/test_cip0045_reused_results.py`.
+
+A read-only listing of `dods-pub-dialogue` names the source of the reused stages in all six
+variants that have such links. Every variant there is still `current`.
