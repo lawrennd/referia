@@ -791,7 +791,8 @@ def execute_run(
                 stage_input_hashes(plan.root, stage.id) if variant is not None else None
             )
             reviewer = open_stage(stage.path)
-            record.stage_parameters(stage.id, reviewer)
+            record.stage_parameters(stage.id, reviewer, write=False)
+            record.stage_code(stage.id, reviewer)
             pending_records: list = []  # rows whose record is not written yet
             stopped = False
             for spec in reviewer.resolve_execute_specs():
@@ -876,6 +877,7 @@ def execute_run(
             if variant is not None:
                 _check_variant_writes(plan.root, stage.id, stage.path, stage_metas.get(stage.id, {}))
             reviewer.save_flows()
+            code_run = record.stage_code(stage.id, reviewer, write=False)
             sres.saved = True
             write_stage_records(plan.root, stage.id, pending_records, lock.run_id)
             if stopped:
@@ -921,6 +923,7 @@ def execute_run(
                     inputs_read,
                     refreshed=bool(plan.refresh),
                     recomputed=sres.n_ok > 0,
+                    code=code_run,
                 )
         else:
             if result.n_fail:

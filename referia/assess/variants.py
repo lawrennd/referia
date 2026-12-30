@@ -55,6 +55,7 @@ from referia.assess.compute.pipeline import (
 from referia.assess.file_cache import FileCache
 from referia.assess.row_records import stage_records_path
 from referia.assess.snapshots import git_ignores
+from referia.assess.study_code import all_files, declared_candidates, named_functions
 
 __all__ = [
     "DEFAULT_VARIANTS_FILE",
@@ -1147,7 +1148,14 @@ def _same_yaml(a: Path, b: Path) -> bool:
 def _resolved_reads(
     folder: Path, primary: Path, stage: Mapping[str, Any], cache: FileCache | None = None
 ) -> list[str]:
-    """Store paths the stage reads once ``inherit`` is resolved.
+    """Store paths the stage reads once ``inherit`` is resolved."""
+    return _resolved_stage(folder, primary, stage, cache)[0]
+
+
+def _resolved_stage(
+    folder: Path, primary: Path, stage: Mapping[str, Any], cache: FileCache | None = None
+) -> tuple[list[str], list[str]]:
+    """Store paths the stage reads, and functions it names, with ``inherit`` resolved.
 
     A stage that inherits its input declares no store of its own, so its
     frontmatter alone does not say what it reads. The resolved interface does,
@@ -1164,19 +1172,23 @@ def _resolved_reads(
     keys = [("reads", config, None), ("reads", config, folder)]
     if cache is not None:
         for key in keys:
-            reads, configs = cache.recall(key) or ([], {})
+            reads, functions, configs = cache.recall(key) or ([], [], {})
             if configs and all((folder / rel).resolve() == real for rel, real in configs.items()):
-                return list(reads)
+                return list(reads), list(functions)
     started = time.time_ns()
     interface = _open_interface(folder, primary, stage)
     reads = _interface_reads(interface, folder)
+    functions = named_functions(interface)
     configs = _config_files(interface, stage, folder)
     if cache is not None and configs:
         portable = not any(os.path.isabs(os.path.expandvars(key)) for key in reads)
         cache.remember(
-            keys[0] if portable else keys[1], (reads, configs), configs.values(), started
+            keys[0] if portable else keys[1],
+            (reads, functions, configs),
+            configs.values(),
+            started,
         )
-    return list(reads)
+    return list(reads), list(functions)
 
 
 def _open_interface(folder: Path, primary: Path, stage: Mapping[str, Any]) -> Any:
@@ -1406,6 +1418,7 @@ def _changed_inputs(
     record: Mapping[str, Any],
     hashes: Mapping[str, str | None],
     entries: Mapping[str, tuple[Path, Path]],
+    cache: FileCache | None = None,
 ) -> tuple[list[str], set[str]]:
     """Inputs in *hashes* that differ from those *record* was made with.
 
@@ -1417,6 +1430,10 @@ def _changed_inputs(
     record does not ask for a costly rerun by itself.
     """
     recorded = record.get("inputs") or {}
+    missing = [entries[key][1] for key in hashes if key not in recorded]
+    modified_since = _modified_since_run(
+        missing, folder, str(record.get("run_id") or ""), cache
+    )
     changed = []
     unknown = set()
     for key, value in hashes.items():
@@ -1424,7 +1441,7 @@ def _changed_inputs(
             if recorded[key] != value:
                 changed.append(key)
             continue
-        modified = _modified_since_run(entries[key][1], folder, str(record.get("run_id") or ""))
+        modified = modified_since[entries[key][1]]
         if modified is None:
             unknown.add(key)
         if modified is not False:
@@ -1432,19 +1449,82 @@ def _changed_inputs(
     return sorted(changed) + sorted(k for k in recorded if k not in hashes), unknown
 
 
-def _modified_since_run(path: Path, folder: Path, run_id: str) -> bool | None:
-    """Whether *path* changed after the run started; ``None`` when that is not known."""
+def _modified_since_run(
+    paths: Sequence[Path], folder: Path, run_id: str, cache: FileCache | None = None
+) -> dict[Path, bool | None]:
+    """Whether each path changed after the run started; ``None`` when that is not known."""
     from referia.assess.run_record import run_summary_path
 
-    if not path.exists():
-        return False
+    if not paths:
+        return {}
+    summary = run_summary_path(folder, run_id)
+    started = cache.get(summary, _run_started) if cache else _run_started(summary)
+    out: dict[Path, bool | None] = {}
+    for path in paths:
+        if not path.exists():
+            out[path] = False
+        else:
+            out[path] = None if started is None else path.stat().st_mtime > started
+    return out
+
+
+def _run_started(path: Path) -> float | None:
+    """When the run summarised in *path* started, or ``None`` if it does not say."""
     try:
-        summary = yaml.safe_load(run_summary_path(folder, run_id).read_text(encoding="utf-8"))
-        started = datetime.fromisoformat(str(summary["started_at"]).replace("Z", "+00:00"))
-        modified = path.stat().st_mtime
-        return modified > started.timestamp()
+        started = str(yaml.safe_load(path.read_text(encoding="utf-8"))["started_at"])
+        return datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp()
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
         return None
+
+
+def _changed_code(
+    folder: Path,
+    manifest: Mapping[str, Any],
+    stage: Mapping[str, Any],
+    record: Mapping[str, Any],
+    seen: _Seen,
+) -> tuple[list[str], set[str]]:
+    """The study's own source files that changed since *record* was made.
+
+    Also gives those of them that are listed only because referia cannot tell.
+
+    A record holds the files its run used. They need no search, because the
+    files that a function depends on only change when one of them does. Records
+    made before code was tracked hold none. The files are then found from the
+    functions the stage names, and count as changed only when modified after the
+    recorded run started, as for inputs.
+    """
+    from vongole.evidence.study import read_study_source, study_sources
+
+    primary = Path(manifest["primary_root"]).resolve()
+
+    def read(path: Path) -> Any:
+        return seen.cache.get(path, read_study_source)
+
+    recorded = record.get("code")
+    if recorded:
+        return [
+            key for key, sha256 in recorded.items()
+            if not (primary / key).is_file() or read(primary / key).sha256 != sha256
+        ], set()
+    if primary not in seen.code:
+        seen.code[primary] = {
+            name: study_sources(path, primary, read=read)
+            for name, path in declared_candidates(primary, read).items()
+        }
+    code = seen.code[primary]
+    if not code:
+        return [], set()
+    names = _resolved_stage(folder, Path(manifest["primary_root"]), stage, seen.cache)[1]
+    used = {name: code[name] for name in names if name in code}
+    files = {primary / key: key for key in all_files(used)}
+    modified = _modified_since_run(
+        list(files), folder, str(record.get("run_id") or ""), seen.cache
+    )
+    return (
+        [key for path, key in files.items() if modified[path] is not False],
+        {key for path, key in files.items() if modified[path] is None},
+    )
 
 
 def _write_manifest(root: Path, manifest: Mapping[str, Any]) -> None:
@@ -1462,8 +1542,9 @@ def record_stage_inputs(
     *,
     refreshed: bool,
     recomputed: bool = True,
+    code: Mapping[str, str] | None = None,
 ) -> bool:
-    """Record that *stage_id* ran on inputs with *hashes*; return whether it was recorded.
+    """Record that *stage_id* ran on inputs with *hashes*; return whether it is now current.
 
     A stage whose inputs or settings changed since its last record (or whose
     upstream stage reran) only becomes current when every row was recomputed, i.e.
@@ -1471,7 +1552,13 @@ def record_stage_inputs(
     and the record is left as it is. Recording a stage marks its owned
     descendants as needing a rerun, unless every row was already filled
     (*recomputed* is false) and its output is therefore what they read before.
+
+    *code* holds the digests of the study's own source files that the run used.
+    A change to them counts like a change to an input. If one changed during the
+    run, the stage is recorded with the version that ran, and is not current.
     """
+    seen = _Seen()
+    code = dict(code or {})
     root, manifest, stages = _variant_context(folder)
     records = dict(manifest.get(STAGE_INPUTS_KEY) or {})
     needs = list(manifest.get(NEEDS_REFRESH_KEY) or [])
@@ -1482,7 +1569,15 @@ def record_stage_inputs(
         entries = _shared_inputs(root, manifest, stages, only=stage_id)[stage_id]
         if previous.get("stale") or _changed_inputs(root, previous, hashes, entries)[0]:
             return False
+        before = previous.get("code") or {}
+        if any(before.get(key, sha256) != sha256 for key, sha256 in code.items()):
+            return False
+        if _changed_code(root, manifest, stages.metas[stage_id], previous, seen)[0]:
+            return False
+        code = {**before, **code}  # rows that were already filled were made with these
     records[stage_id] = {"run_id": run_id, "inputs": dict(hashes)}
+    if code:
+        records[stage_id]["code"] = code
     owned = set(manifest["owned_stages"])
     output_changed = recomputed or previous is None
     for sid in stages.descendants(stage_id) & owned:
@@ -1493,7 +1588,9 @@ def record_stage_inputs(
     if not manifest[NEEDS_REFRESH_KEY]:
         del manifest[NEEDS_REFRESH_KEY]
     _write_manifest(root, manifest)
-    return True
+    return not code or not _changed_code(
+        root, manifest, stages.metas[stage_id], records[stage_id], seen
+    )[0]
 
 
 def variant_freshness(folder: str | Path) -> dict[str, Any]:
@@ -1551,6 +1648,8 @@ class _Seen:
 
     hashes: dict[Path, str | None] = dc_field(default_factory=dict)
     results: dict[Path, dict[str, Any] | None] = dc_field(default_factory=dict)  # None: started
+    # {study: {candidate: {file: digest}}}, for records that do not hold their code
+    code: dict[Path, dict[str, dict[str, str]]] = dc_field(default_factory=dict)
     cache: FileCache = dc_field(default_factory=FileCache)
 
 
@@ -1688,7 +1787,11 @@ def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
             if path not in hashed:
                 hashed[path] = _content_hash(path, seen.cache)
             now[key] = hashed[path]
-        moved, unknown = _changed_inputs(root, record, now, entries)
+        moved, unknown = _changed_inputs(root, record, now, entries, seen.cache)
+        code_moved, code_unknown = _changed_code(
+            root, manifest, stages.metas[sid], record, seen
+        )
+        moved, unknown = moved + code_moved, unknown | code_unknown
         reasons = [str(record["stale"])] if record.get("stale") else []
         unsure = []
         for key in moved:

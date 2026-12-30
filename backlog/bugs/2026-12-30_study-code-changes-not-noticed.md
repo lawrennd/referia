@@ -1,7 +1,7 @@
 ---
 id: "2026-12-30_study-code-changes-not-noticed"
 title: "A variant stays \"current\" after the study's own compute code changes"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2026-12-30"
 last_updated: "2026-12-30"
@@ -47,23 +47,23 @@ of the 30 functions named in its pages are candidates.
 
 Recording:
 
-- [ ] `run.yml` lists each study source file that the run's candidates depend on, with its SHA-256, and a digest for each candidate used
-- [ ] Runs from the command, `RunButton` and page buttons all record it
-- [ ] The digest follows imports between modules in the study, including imports inside functions
-- [ ] Paths are relative to the study, and no source text is stored
-- [ ] A run in a variant folder records the primary study's code, which is what it uses
-- [ ] If the code changes while a run is in progress, the stages affected are not marked current
+- [x] `run.yml` lists each study source file that the run's candidates depend on, with its SHA-256, and a digest for each candidate used
+- [x] Runs from the command, `RunButton` and page buttons all record it
+- [x] The digest follows imports between modules in the study, including imports inside functions
+- [x] Paths are relative to the study, and no source text is stored
+- [x] A run in a variant folder records the primary study's code, which is what it uses
+- [x] If the code changes while a run is in progress, the stages affected are not marked current
 
 Freshness:
 
-- [ ] Editing a candidate, or a helper it imports, makes the variant stages that use it `out_of_date`, and the reason names the file
-- [ ] Stages that do not use the changed code keep their state, apart from those that follow a stage that is rerun, as now
-- [ ] Candidates named in `function_args` are included
-- [ ] This applies to stages that make external calls too
-- [ ] A stage recorded before this change is not reported `out_of_date` only because it has no digest
-- [ ] `referia variants` text and JSON output, and the web listing, agree
-- [ ] Studies with no candidates report the same states as before
-- [ ] Both cases in the table above are tests, and they fail without the fix
+- [x] Editing a candidate, or a helper it imports, makes the variant stages that use it `out_of_date`, and the reason names the file
+- [x] Stages that do not use the changed code keep their state, apart from those that follow a stage that is rerun, as now
+- [x] Candidates named in `function_args` are included
+- [x] This applies to stages that make external calls too
+- [x] A stage recorded before this change is not reported `out_of_date` only because it has no digest
+- [x] `referia variants` text and JSON output, and the web listing, agree
+- [x] Studies with no candidates report the same states as before
+- [x] Both cases in the table above are tests, and they fail without the fix
 
 ## Implementation Notes
 
@@ -119,3 +119,17 @@ Not part of this task: `study.dirty` in `run.yml` is true whenever a study does 
 
 Found while checking how far results from a study pipeline can be verified. Reproduced on branch
 `cip0045-reused-results`, at `29bd206`.
+
+Accepted, and fixed on branch `study-code-freshness`. vongole follows the imports, on its branch
+`study-source-digests`, which has to merge first; `uv.lock` here then needs the new vongole.
+
+- A stage's record holds the files that its code came from, so freshness only compares their
+  digests. Which files a function uses cannot change unless one of them does.
+- Every function that a stage's configuration names counts, including those that only draw
+  something.
+- The digests are of the versions that the process loaded. A helper edited while a process runs
+  goes on being used, and is recorded, as it was.
+- Records made before this change hold no code. For those, a file counts as changed if it was
+  modified after the run. A git checkout also sets that time, so a stage can be reported out of
+  date when only the time differs. Candidates are looked for in `_compute` only.
+- `run.yml` holds the files under each stage, since code can change between two stages.
