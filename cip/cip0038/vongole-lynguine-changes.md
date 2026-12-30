@@ -26,6 +26,9 @@ the two, and neither side knows about the other.
 - Functions passed through `function_args` are not looked at. A compute given `llm_embed`
   that way is counted as having no external effect.
 - vongole's LLM code returns only the text of a reply. The token counts are discarded.
+- referia's own `LLMManager` estimates usage, but computes in a configuration do not go through
+  it. CIP-0038 proposes to retire those estimates.
+- Ten of lynguine's access functions declare no effect.
 
 The second and third points are gaps in the external call count that a preview shows today,
 whatever becomes of grants.
@@ -80,7 +83,9 @@ covers nested computes, `function_args` and functions called from Liquid. CIP-00
 asks lynguine for the same list of functions, so one piece of work should serve both.
 
 The result should name the step behind each need, so that referia can explain a refusal.
-lynguine's own access functions need declarations too, or they will all be unknown.
+lynguine's own access functions need declarations too, or they will all be unknown. Declaring
+the PDF functions `read-io` would also let them run on several threads, which PyMuPDF does not
+support, so the two must be separated first.
 
 ### 5. A ceiling when functions are called
 
