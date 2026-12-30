@@ -26,12 +26,14 @@ from referia.assess.variants import (
     prepare_variants,
     read_variant_manifest,
     remove_variant_folder,
+    stage_input_hashes,
     variant_freshness,
     variant_statuses,
 )
 from referia.cli import main as cli_main
 from referia.web.routes import _variants_table_html
 
+from test_cip002f_inherited_inputs import _inherit_input
 from test_cip002f_runner_write_guard import _column
 from test_cip002f_two_owned_stages import _template  # noqa: F401  (fixture)
 
@@ -260,6 +262,36 @@ def test_links_to_results_with_other_settings_are_reported(study):
     assert "02_more: settings differ from those of y" in fresh["changed"]
 
 
+def test_links_to_a_variant_whose_manifest_cannot_be_read_are_reported(study):
+    z, zt = _by_hand(study)
+    (z / "variant.yml").write_text("- not a mapping\n", encoding="utf-8")
+    fresh = variant_freshness(zt)
+    assert fresh["status"] == "out_of_date"
+    assert "02_more: the state of z cannot be read" in fresh["changed"]
+
+
+def test_variants_that_link_to_each_other_are_not_current(study):
+    _declare(study, Z, {**Z, "name": "zt"})
+    z, zt = prepare_variants(study)
+    _run(z)
+    _link(zt, z)
+    _run(zt, from_stage="03_next")
+    (z / "c.csv").unlink()
+    (z / "c.csv").symlink_to(zt / "c.csv")
+    fresh = variant_freshness(z)
+    assert fresh["status"] == "out_of_date"
+    assert fresh["reused"] == {"03_next": "zt"}
+
+
+def test_a_stage_no_longer_in_the_study_is_ignored(study):
+    _, zt = _by_hand(study)
+    manifest = yaml.safe_load((zt / "variant.yml").read_text())
+    manifest["owned_stages"].append("04_gone")
+    (zt / "variant.yml").write_text(yaml.safe_dump(manifest))
+    fresh = variant_freshness(zt)
+    assert (fresh["status"], fresh["reused"]) == ("current", {"02_more": "z"})
+
+
 # --- Declaring reuse ---
 
 
@@ -354,6 +386,60 @@ def test_a_variants_own_results_are_not_replaced(study):
     assert (zt / "b.csv").read_bytes() == before
 
 
+def test_a_variants_own_identical_results_become_links(study):
+    _declare(study, Z, ZT_BY_HAND)
+    z, zt = prepare_variants(study)
+    _run(z)
+    _run(zt)
+    # Row records hold run times, so only a copy of them is identical.
+    shutil.copy(z / RESULTS[1], zt / RESULTS[1])
+    before = {rel: (z / rel).read_bytes() for rel in RESULTS}
+    assert (zt / "b.csv").read_bytes() == before["b.csv"]
+    _declare(study, Z, ZT)
+    prepare_variants(study, ["zt"])
+    for rel, content in before.items():
+        assert (zt / rel).resolve() == (z / rel).resolve(), rel
+        assert (z / rel).read_bytes() == content, rel
+    # 03_next ran before the reuse was declared, so its record has no hash of b.csv
+    # and the file's age decides. Ages are set here: runs may start in the same second.
+    os.utime(z / "b.csv", (1_000_000_000, 1_000_000_000))
+    assert variant_freshness(zt)["changed"] == []
+    assert variant_freshness(zt)["status"] == "current"
+    os.utime(z / "b.csv", (4_000_000_000, 4_000_000_000))
+    assert variant_freshness(zt)["changed"] == ["b.csv (reused from z)"]
+
+
+def _edit_config(study: Path, stage: str, change) -> None:
+    path = study / f"{stage}.md"
+    meta = yaml.safe_load(path.read_text(encoding="utf-8").split("---")[1])
+    change(meta)
+    path.write_text(
+        "---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n", encoding="utf-8"
+    )
+
+
+def test_a_reused_file_that_an_own_stage_also_writes_is_refused(study):
+    def write_the_same_file(meta):
+        meta["output"]["filename"] = "b.csv"
+
+    _edit_config(study, "03_next", write_the_same_file)
+    _declare(study, Z, ZT)
+    with pytest.raises(VariantError, match="cannot reuse b.csv: a stage of its own writes"):
+        prepare_variants(study)
+    assert not (study / "_variants" / "zt").exists()
+
+
+def test_parameters_of_a_reused_stage_are_left_to_the_source(study):
+    _inherit_input(study, "03_next", "02_more")
+    _declare(study, Z, ZT)
+    prepare_variants(study, ["z"])
+    zt = prepare_variants(study, ["zt"])[0]
+    assert (zt / "_data/02_more/parameters.yml").exists()
+    inputs = stage_input_hashes(zt, "03_next")
+    assert "b.csv" in inputs
+    assert "_data/02_more/parameters.yml" not in inputs
+
+
 def test_no_longer_reusing_leaves_the_stage_to_the_variant(study):
     z, zt = _declared(study)
     source = (z / "b.csv").read_bytes()
@@ -381,6 +467,19 @@ def test_a_folder_in_use_cannot_be_removed(study, make):
     assert (z / "b.csv").is_file()
     remove_variant_folder(study, "zt")
     remove_variant_folder(study, "z")
+
+
+def test_removal_looks_past_folders_it_cannot_read(study):
+    z, zt = _by_hand(study)
+    (zt / "variant.yml").write_text("- not a mapping\n", encoding="utf-8")
+    (zt / "loop").symlink_to(zt / "loop")
+    with pytest.raises(VariantError, match="reused by zt"):
+        remove_variant_folder(study, "z")
+    assert (z / "b.csv").is_file()
+    for rel in RESULTS:
+        (zt / rel).unlink()
+    remove_variant_folder(study, "z")
+    assert not z.exists()
 
 
 # --- Runs of several variants ---
