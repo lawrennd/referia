@@ -80,7 +80,7 @@ _variants/k60/
   _data/corpus/...                   real files for later stages
 ```
 
-- The **first changed stage** is the earliest stage with a changed parameter. Its outputs, and those of every later stage, are real files.
+- The **first changed stage** is the earliest stage with a changed parameter. Its outputs, and those of every later stage, are real files. (Amended 2026-12-30: this holds for every changed stage and the stages that follow from it, also when the changed stages do not follow from one another.)
 - Each of those stages also has its own `parameters.yml`, even where the variant changes no value, because Save writes that file along with the output. It is made again from the primary's file on each build. (Amended 2026-12-25; it was a link, so Save refused every owned stage after the first.)
 - Earlier stores are links, so all variants with the same prompt share one set of extracts and embeddings.
 - Stage configs are the same files as in the primary run. No page needs to know about variants.

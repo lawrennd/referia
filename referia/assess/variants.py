@@ -307,17 +307,15 @@ def check_variants(stages: StudyStages, variants: Sequence[Variant]) -> None:
                 raise VariantError(
                     f"variant {v.name!r}: unknown parameters for {sid}: {', '.join(unknown)}"
                 )
-        first = first_changed_stage(stages, v)
-        if first is not None:
-            reach = stages.descendants(first) | {first}
-            for sid in sorted(marked & reach):
-                blocked = sorted((stages.descendants(sid) & reach) - marked)
-                if blocked:
-                    raise VariantError(
-                        f"variant {v.name!r}: primary-only stage {sid!r} has "
-                        f"descendants the variant would own ({', '.join(blocked)}); "
-                        "they would read a primary store the variant never rebuilds"
-                    )
+        reach = _changed_and_later_stages(stages, v)
+        for sid in sorted(marked & reach):
+            blocked = sorted((stages.descendants(sid) & reach) - marked)
+            if blocked:
+                raise VariantError(
+                    f"variant {v.name!r}: primary-only stage {sid!r} has "
+                    f"descendants the variant would own ({', '.join(blocked)}); "
+                    "they would read a primary store the variant never rebuilds"
+                )
     _check_reuse(stages, variants)
 
 
@@ -355,26 +353,31 @@ def _check_reuse(stages: StudyStages, variants: Sequence[Variant]) -> None:
 
 def first_changed_stage(stages: StudyStages, variant: Variant) -> str | None:
     """Earliest stage in pipeline order where *variant* changes a value."""
-    for sid in stages.order:
-        params = variant.set.get(sid)
-        if not params:
-            continue
-        current = stage_parameter_values(stages.metas[sid]) or {}
-        if any(current.get(k) != v for k, v in params.items()):
-            return sid
-    return None
+    changed = _changed_stages(stages, variant.set)
+    return next((sid for sid in stages.order if sid in changed), None)
+
+
+def _changed_stages(stages: StudyStages, changes: Mapping[str, Any]) -> set[str]:
+    """Stages to which *changes* gives a value that differs from their own."""
+    return _stages_with_new_settings(stages, {}, changes)
+
+
+def _changed_and_later_stages(stages: StudyStages, variant: Variant) -> set[str]:
+    out = _changed_stages(stages, variant.set)
+    for sid in list(out):
+        out |= stages.descendants(sid)
+    return out
 
 
 def owned_stages(stages: StudyStages, variant: Variant) -> list[str]:
-    """The first changed stage and its descendants, in pipeline order.
+    """Every changed stage and its descendants, in pipeline order.
+
+    The changed stages need not follow from one another.
 
     Stages marked ``variants: primary_only`` are never owned: a variant folder
     links their stores from the primary run.
     """
-    first = first_changed_stage(stages, variant)
-    if first is None:
-        return []
-    owned = (stages.descendants(first) | {first}) - primary_only_stages(stages)
+    owned = _changed_and_later_stages(stages, variant) - primary_only_stages(stages)
     return [s for s in stages.order if s in owned]
 
 
@@ -499,6 +502,8 @@ def _carry_over(
             for path in _result_paths(folder, stages, sid):
                 _release_shared(path, source / path.relative_to(folder))
     affected = _stages_with_new_settings(stages, previous.get("set") or {}, variant.set)
+    # Changed, yet left to the primary run: the stages after it read the wrong results.
+    affected |= _changed_stages(stages, variant.set) - before - set(reused)
     for sid in list(affected):
         affected |= stages.descendants(sid)
     affected |= set(owned) - before
@@ -1485,25 +1490,36 @@ def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
     sources = _stage_sources(root, manifest, stages)
     owned = [s for s in owned if s not in marked and s not in sources]
     reused = {sid: ", ".join(s.name for s in found if s.name) for sid, found in sources.items()}
-    reuse_notes: list[str] = []
+    upstream_notes: list[str] = []
     follows_stale: set[str] = set()
     for sid in stages.order:
         notes = _reuse_notes(sid, sources[sid], manifest, stages, seen) if sid in sources else []
         if notes:
-            reuse_notes += notes
+            upstream_notes += notes
+            follows_stale |= stages.descendants(sid)
+    # A stage left to the primary run although the variant changes it: the folder
+    # was built before every changed stage was owned, or the primary's value,
+    # which was the same, has changed since. Rebuilding the folder corrects it.
+    handled = set(manifest["owned_stages"]) | set(sources) | marked
+    not_applied = _changed_stages(stages, manifest.get("set") or {}) - handled
+    for sid in stages.order:
+        if sid in not_applied:
+            upstream_notes.append(
+                f"{sid}: its settings were not applied; rebuild the variant folder"
+            )
             follows_stale |= stages.descendants(sid)
     refresh_notes = {
         sid: f"{sid}: has results from earlier settings; rerun with --refresh"
         for sid in owned if sid in (manifest.get(NEEDS_REFRESH_KEY) or [])
     }
     if not any(sid in records for sid in owned):
-        return {"status": "not_run", "changed": reuse_notes + list(refresh_notes.values()),
+        return {"status": "not_run", "changed": upstream_notes + list(refresh_notes.values()),
                 "stale_stages": list(owned),
                 "rerun_from": owned[0] if owned else None,
                 "reused": reused}
     inputs = _shared_inputs(root, manifest, stages)
     hashed = seen.hashes  # several stages, and variants, read the same file
-    changed: list[str] = list(reuse_notes)
+    changed: list[str] = list(upstream_notes)
     stale: list[str] = []
     for sid in owned:
         record = records.get(sid)
@@ -1531,8 +1547,10 @@ def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
             stale.append(sid)
     for sid in retired:
         changed.append(f"{sid}: now primary-only; rebuild the variant folder")
+    if not_applied:
+        stale = [sid for sid in stages.order if sid in not_applied or sid in stale]
     return {
-        "status": "out_of_date" if stale or retired or reuse_notes else "current",
+        "status": "out_of_date" if stale or retired or upstream_notes else "current",
         "changed": changed,
         "stale_stages": stale,
         "rerun_from": stale[0] if stale else None,
