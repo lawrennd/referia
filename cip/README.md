@@ -60,7 +60,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0020](./cip0020.md): Windowed inline_list GET: page size, append, or paged (In Progress)
 - [CIP-0021](./cip0021.md): Rolling populate-all: batched POST, progress bar, pause (In Progress)
 - [CIP-0022](./cip0022.md): Permalink-tree serve mode for Jekyll study pages (Implemented)
-- [CIP-0023](./cip0023.md): Multiverse axis picker as a pipeline DAG with expandable parameters (In Progress; REQ-0015 / REQ-0010; Phase 1 merged)
+- [CIP-0023](./cip0023.md): Multiverse axis picker as a pipeline DAG with expandable parameters (In Progress; REQ-0015 / REQ-0010 / REQ-0020; Phase 1 merged; Phase 3, choosing and drawing the branches, proposed)
 - [CIP-0024](./cip0024.md): Register sidecar product reads as declared interface stores (In Progress; REQ-0003 / REQ-0010 / REQ-0011; enables CIP-0023 Option B)
 - [CIP-0025](./cip0025.md): PDF term redaction in review — paper front matter as a term source (Implemented, awaiting validation on the REF corpus; REQ-001A redaction-only; apply → lynguine CIP-001A; extract optional HOW)
 - [CIP-0026](./cip0026.md): Refresh referia examples around `referia serve` and numeric compute (Implemented; REQ-0008 / REQ-0004 / REQ-0006)
@@ -88,7 +88,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0042](./cip0042.md): App-declared localhost routes on `referia serve` (Proposed; REQ-001D)
 - [CIP-0043](./cip0043.md): Independent scoring by several reviewers (Accepted; REQ-001C; builds on CIP-0038 / CIP-0039)
 - [CIP-0044](./cip0044.md): Choose where a compute goes by who owns the value (In Progress; REQ-0011 / REQ-000C / REQ-001C; simplifies CIP-0035 Phase 3)
-- [CIP-0045](./cip0045.md): A pipeline page — see and run every branch of a study (Proposed; REQ-001E; builds on CIP-002D / CIP-002F / CIP-0031 / CIP-0032; takes over CIP-0023's front-page map)
+- [CIP-0045](./cip0045.md): A pipeline page — see and run every branch of a study (Proposed; REQ-001E; builds on CIP-002D / CIP-002F / CIP-0031 / CIP-0032; takes over CIP-0023's front-page map; its Choices and Graph views are in CIP-0023 Phase 3)
 
 ## Creating a Good CIP
 
