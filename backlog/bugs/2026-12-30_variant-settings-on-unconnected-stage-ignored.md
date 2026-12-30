@@ -1,7 +1,7 @@
 ---
 id: "2026-12-30_variant-settings-on-unconnected-stage-ignored"
 title: "A variant's settings are ignored on a stage that does not follow its first changed stage"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-30"
 last_updated: "2026-12-30"
@@ -56,14 +56,14 @@ None of the variants declared in `dods-pub-dialogue` is affected.
 
 ## Acceptance Criteria
 
-- [ ] A variant owns every stage whose settings it changes, and every stage that follows from one of them. Primary-only stages are still never owned
-- [ ] A default run of the variant covers all of its owned stages, also when only one of the paths is out of date
-- [ ] `--from`, `--to` and `--only` accept any owned stage and still refuse the others
-- [ ] A folder built before this fix, for a variant that is affected, is not reported as `current`
-- [ ] Rebuilding such a folder replaces its links with stores of its own, and does not change the primary run's files
-- [ ] Declared reuse (`reuse`, CIP-0045) works for a variant that changes two unconnected stages
-- [ ] Variants whose changed stages all follow from the first own and run the same stages as before
-- [ ] The case above is a test, and it fails without the fix
+- [x] A variant owns every stage whose settings it changes, and every stage that follows from one of them. Primary-only stages are still never owned
+- [x] A default run of the variant leaves no owned stage out of date, on whichever path it lies
+- [x] `--from`, `--to` and `--only` accept any owned stage and still refuse the others
+- [x] A folder built before this fix, for a variant that is affected, is not reported as `current`
+- [x] Rebuilding such a folder replaces its links with stores of its own, and does not change the primary run's files
+- [x] Declared reuse (`reuse`, CIP-0045) works for a variant that changes two unconnected stages
+- [x] Variants whose changed stages all follow from the first own and run the same stages as before
+- [x] The case above is a test, and it fails without the fix
 
 ## Implementation Notes
 
@@ -92,3 +92,17 @@ None of the variants declared in `dods-pub-dialogue` is affected.
 ### 2026-12-30
 
 Found while adding tests for CIP-0045 step 1.
+
+Accepted and fixed on the same day. Tests are in `tests/test_variant_unconnected_stages.py`.
+
+- A default run covers every out-of-date stage and those that follow from it, or every owned
+  stage if none is out of date. The second criterion first said that a run covers all owned
+  stages even when only one path is out of date. That would rerun stages that are current,
+  and with `--refresh` could repeat paid calls, so the wording was changed.
+- A folder built before the fix is `out of date`, with the note "its settings were not
+  applied". The next run through `referia run --variant` rebuilds it.
+- The same check covers a value that matched the primary run's when the folder was built, and
+  no longer does.
+- The pipeline graph still misses stores listed under `specifications` or `source`
+  (CIP-0023, Phase 3). A stage that reads only through those is not seen as following from
+  the stages that write them, so a variant does not own it.

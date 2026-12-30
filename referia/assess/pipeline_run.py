@@ -436,18 +436,6 @@ def plan_run(
             raise PipelineRunError(
                 f"stage {named[0]!r} is primary-only; run it in the primary study"
             )
-    if (
-        variant is not None
-        and from_stage is None
-        and only is None
-        and variant["owned_stages"][0] in found["stages"]
-        and (to is None or to in variant["owned_stages"])
-    ):
-        # Not always the first changed stage: that one may be reused (CIP-0045).
-        from_stage = variant["owned_stages"][0]
-        rerun_from = variant_freshness(root_path)["rerun_from"]
-        if rerun_from in found["stages"] and rerun_from in variant["owned_stages"]:
-            from_stage = rerun_from
     scope, run = select_run_stages(
         found["stages"],
         found["edges"],
@@ -456,6 +444,20 @@ def plan_run(
         from_stage=from_stage,
         only=only,
     )
+    if (
+        variant is not None
+        and from_stage is None
+        and only is None
+        and (to is None or to in variant["owned_stages"])
+    ):
+        # The variant's own stages, or only those from each out-of-date one on. They
+        # may lie on separate paths, so one starting stage would not reach them all.
+        own = [s for s in scope if s in variant["owned_stages"]]
+        stale = set(variant_freshness(root_path)["stale_stages"])
+        starts = [s for s in own if s in stale] or own
+        run = {s for s in scope if any(
+            s == start or s in _descendants(start, found["edges"]) for start in starts
+        )}
     if variant is not None:
         # A primary-only stage is linked, not owned: a range run skips it
         # (it was refused above if the caller named it).
@@ -524,7 +526,7 @@ def _refuse_unowned(variant: Mapping[str, Any], run_ids: Sequence[str]) -> None:
     owned = set(variant["owned_stages"])
     shared = [sid for sid in run_ids if sid not in owned]
     if shared:
-        start = f"start at {variant['owned_stages'][0]!r} or later"
+        start = f"its own stages are {', '.join(variant['owned_stages'])}"
         reused = variant.get(REUSED_STAGES_KEY) or {}
         if shared[0] in reused:
             raise PipelineRunError(
