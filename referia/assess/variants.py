@@ -15,6 +15,19 @@ run.
 links (or copies) of the shared configs and stores, a real ``parameters.yml``
 for each stage the variant owns, and nothing for the stores the variant will
 write itself.
+
+A variant may also reuse another variant's results (CIP-0045), so that work
+they have in common is done once::
+
+    - name: prompt_b_k60
+      reuse: prompt_b
+      set:
+        02_extract: {prompt_variant: B_broader}
+        03_cluster: {n_vq: 60}
+
+It then owns only the stages from the first whose settings differ from
+those of ``prompt_b``. Links to another variant's results that were made by
+hand are recognised too.
 """
 
 from __future__ import annotations
@@ -63,6 +76,7 @@ __all__ = [
     "record_stage_inputs",
     "read_variant_manifest",
     "remove_variant_folder",
+    "reuse_sources",
     "stage_input_hashes",
     "stage_parameter_values",
     "variant_folder",
@@ -76,6 +90,7 @@ VARIANTS_DIRNAME = "_variants"
 VARIANT_FILENAME = "variant.yml"
 STAGE_INPUTS_KEY = "stage_inputs"
 NEEDS_REFRESH_KEY = "needs_refresh"
+REUSED_STAGES_KEY = "reused_stages"
 PRIMARY_ONLY_KEY = "variants"
 PRIMARY_ONLY = "primary_only"
 
@@ -101,6 +116,7 @@ class SharedStoreError(VariantError):
 class Variant:
     name: str
     set: dict[str, dict[str, Any]] = dc_field(default_factory=dict)
+    reuse: str | None = None
 
 
 @dataclass
@@ -113,16 +129,22 @@ class StudyStages:
     metas: dict[str, dict[str, Any]]
 
     def descendants(self, stage: str) -> set[str]:
-        children: dict[str, set[str]] = {}
+        return self._reach(stage, "from", "to")
+
+    def ancestors(self, stage: str) -> set[str]:
+        return self._reach(stage, "to", "from")
+
+    def _reach(self, stage: str, start: str, end: str) -> set[str]:
+        following: dict[str, set[str]] = {}
         for e in self.edges:
-            children.setdefault(e["from"], set()).add(e["to"])
+            following.setdefault(e[start], set()).add(e[end])
         seen: set[str] = set()
         todo = [stage]
         while todo:
-            for child in children.get(todo.pop(), ()):
-                if child not in seen:
-                    seen.add(child)
-                    todo.append(child)
+            for sid in following.get(todo.pop(), ()):
+                if sid not in seen:
+                    seen.add(sid)
+                    todo.append(sid)
         return seen
 
 
@@ -194,7 +216,7 @@ def load_variants(
     for i, entry in enumerate(data):
         if not isinstance(entry, Mapping) or "name" not in entry:
             raise VariantError(f"{file}: entry {i + 1} needs a name")
-        extra = set(entry) - {"name", "set"}
+        extra = set(entry) - {"name", "set", "reuse"}
         if extra:
             raise VariantError(f"variant {entry['name']!r}: unknown keys {sorted(extra)}")
         changes = entry.get("set") or {}
@@ -204,10 +226,14 @@ def load_variants(
             raise VariantError(
                 f"variant {entry['name']!r}: set must map each stage to its parameters"
             )
+        reuse = entry.get("reuse")
+        if reuse is not None and not isinstance(reuse, str):
+            raise VariantError(f"variant {entry['name']!r}: reuse must name one variant")
         variants.append(
             Variant(
                 name=str(entry["name"]),
                 set={str(s): dict(p) for s, p in changes.items()},
+                reuse=reuse,
             )
         )
     return variants
@@ -292,6 +318,39 @@ def check_variants(stages: StudyStages, variants: Sequence[Variant]) -> None:
                         f"descendants the variant would own ({', '.join(blocked)}); "
                         "they would read a primary store the variant never rebuilds"
                     )
+    _check_reuse(stages, variants)
+
+
+def _check_reuse(stages: StudyStages, variants: Sequence[Variant]) -> None:
+    """Raise :class:`VariantError` for a ``reuse`` that cannot work or would do nothing."""
+    by_name = {v.name: v for v in variants}
+    for v in variants:
+        if v.reuse is None:
+            continue
+        if v.reuse == v.name:
+            raise VariantError(f"variant {v.name!r} reuses itself")
+        passed = [v.name]
+        source: str | None = v.reuse
+        while source is not None:
+            if source not in by_name:
+                raise VariantError(f"variant {passed[-1]!r} reuses unknown variant {source!r}")
+            if source in passed:
+                raise VariantError(
+                    f"variants reuse each other in a circle: {', '.join([*passed, source])}"
+                )
+            passed.append(source)
+            source = by_name[source].reuse
+        reused = reuse_sources(stages, v, variants)
+        if not reused:
+            raise VariantError(
+                f"variant {v.name!r} shares nothing with {v.reuse!r} beyond what the "
+                "primary run provides, so it cannot reuse it"
+            )
+        if not set(owned_stages(stages, v)) - set(reused):
+            raise VariantError(
+                f"variant {v.name!r} has the same settings as {v.reuse!r}, so it has no "
+                "stages of its own to run"
+            )
 
 
 def first_changed_stage(stages: StudyStages, variant: Variant) -> str | None:
@@ -317,6 +376,27 @@ def owned_stages(stages: StudyStages, variant: Variant) -> list[str]:
         return []
     owned = (stages.descendants(first) | {first}) - primary_only_stages(stages)
     return [s for s in stages.order if s in owned]
+
+
+def reuse_sources(
+    stages: StudyStages, variant: Variant, declared: Sequence[Variant]
+) -> dict[str, str]:
+    """``{stage: variant that runs it}`` for the stages *variant* reuses.
+
+    These are the stages both variants would own whose settings, and whose
+    upstream settings, are the same. When the variant named by ``reuse``
+    reuses a stage itself, the one that runs it is given.
+    """
+    if variant.reuse is None:
+        return {}
+    source = next(v for v in declared if v.name == variant.reuse)
+    full = owned_stages(stages, variant)
+    own = _stages_with_new_settings(stages, source.set, variant.set)
+    own |= set(full) - set(owned_stages(stages, source))
+    for sid in list(own):
+        own |= stages.descendants(sid)
+    further = reuse_sources(stages, source, declared)
+    return {sid: further.get(sid, source.name) for sid in full if sid not in own}
 
 
 # ---------------------------------------------------------------------------
@@ -408,13 +488,16 @@ def _carry_over(
     and leave results made with the old settings.
 
     A stage the variant did not own before gives up its link to, or copy of,
-    the primary's output, so that the variant computes its own.
+    the primary's output (or that of the variant it reused), so that the
+    variant computes its own.
     """
     before = set(previous["owned_stages"])
+    reused = previous.get(REUSED_STAGES_KEY) or {}
     for sid in owned:
         if sid not in before:
+            source = folder.parent / reused[sid] if sid in reused else stages.root
             for path in _result_paths(folder, stages, sid):
-                _release_shared(path, stages.root / path.relative_to(folder))
+                _release_shared(path, source / path.relative_to(folder))
     affected = _stages_with_new_settings(stages, previous.get("set") or {}, variant.set)
     for sid in list(affected):
         affected |= stages.descendants(sid)
@@ -489,6 +572,7 @@ def build_variant_folder(
     stages: StudyStages,
     *,
     mode: str = "link",
+    declared: Sequence[Variant] | None = None,
 ) -> Path:
     """Create or refresh ``_variants/<variant.name>/`` and return its path.
 
@@ -502,12 +586,17 @@ def build_variant_folder(
     after the variant's settings change marks the stages that hold results
     from the old settings as needing a refresh.
 
+    *declared* is every variant of the study. It is needed when *variant*
+    reuses another's results; those are linked or copied from that variant's
+    folder, which must have been built already.
+
     Refused unless ``_variants/`` is git-ignored, since variant folders hold
     study text.
     """
     if mode not in ("link", "copy"):
         raise VariantError(f"mode must be 'link' or 'copy', not {mode!r}")
-    check_variants(stages, [variant])
+    declared = [variant] if declared is None else list(declared)
+    check_variants(stages, declared)
     root = Path(study_root).expanduser().resolve()
     if root != stages.root:
         raise VariantError(f"stages were read from {stages.root}, not {root}")
@@ -517,6 +606,8 @@ def build_variant_folder(
             f"variant {variant.name!r} changes no parameter value, so it has no "
             "stages of its own to run"
         )
+    sources = reuse_sources(stages, variant, declared)
+    owned = [sid for sid in owned if sid not in sources]
     probe = f"{VARIANTS_DIRNAME}/{variant.name}/{VARIANT_FILENAME}"
     if git_ignores(root, probe) is False:
         raise VariantError(
@@ -566,8 +657,17 @@ def build_variant_folder(
     shared_paths = [p for p in dict.fromkeys(shared) if p not in owned_outputs]
 
     folder = root / VARIANTS_DIRNAME / variant.name
-    folder.mkdir(parents=True, exist_ok=True)
     previous = read_variant_manifest(folder)
+    reused = _reused_files(folder, sources, stages)
+    clash = sorted(str(rel) for rel in reused if rel in owned_outputs)
+    if clash:
+        raise VariantError(
+            f"variant {variant.name!r} cannot reuse {', '.join(clash)}: a stage of its "
+            "own writes there too"
+        )
+    _check_sources_built(folder, sources, stages, declared)
+    _release_own_copies(folder, sources, stages, previous)
+    folder.mkdir(parents=True, exist_ok=True)
     kept = _carry_over(folder, previous, variant, stages, owned) if previous else {}
     real_params = set(changed.values())
     owned_params = {
@@ -576,8 +676,10 @@ def build_variant_folder(
         for key in _stage_store_keys(stages.metas[sid]["meta"])[2]
     }
     for rel in shared_paths:
-        if rel not in real_params:
+        if rel not in real_params and rel not in reused:
             _place_shared(root / rel, folder / rel, "copy" if rel in owned_params else mode)
+    for rel, source in reused.items():
+        _place_shared(source, folder / rel, mode)
     for sid, rel in changed.items():
         target = folder / rel
         if target.is_symlink():
@@ -593,10 +695,84 @@ def build_variant_folder(
         "first_changed_stage": first_changed_stage(stages, variant),
         "owned_stages": owned,
         "set": variant.set,
+        **({"reuse": variant.reuse, REUSED_STAGES_KEY: sources} if sources else {}),
         **kept,
     }
     _write_manifest(folder, manifest)
     return folder
+
+
+def _reused_files(
+    folder: Path, sources: Mapping[str, str], stages: StudyStages
+) -> dict[Path, Path]:
+    """``{path in the folder: the file it comes from}`` for declared reuse."""
+    out: dict[Path, Path] = {}
+    for sid, name in sources.items():
+        written, _, params = _stage_store_keys(stages.metas[sid]["meta"])
+        rels = [_mirror_path(folder, key, stage=sid) for key in written + params]
+        rels.append(stage_records_path(folder, sid).relative_to(folder))
+        for rel in rels:
+            if rel is not None:
+                out[rel] = folder.parent / name / rel
+    return out
+
+
+def _check_sources_built(
+    folder: Path, sources: Mapping[str, str], stages: StudyStages, declared: Sequence[Variant]
+) -> None:
+    """Refuse to reuse a folder that is missing or was built with other settings."""
+    by_name = {v.name: v for v in declared}
+    for name in dict.fromkeys(sources.values()):
+        built = read_variant_manifest(folder.parent / name)
+        if built is None:
+            raise VariantError(
+                f"variant {folder.name!r} reuses {name!r}, but {name!r} has not been "
+                "built; run it first"
+            )
+        if _stages_with_new_settings(stages, built.get("set") or {}, by_name[name].set):
+            raise VariantError(
+                f"variant {folder.name!r} reuses {name!r}, but {name!r} was built with "
+                "other settings; run it first"
+            )
+
+
+def _release_own_copies(
+    folder: Path,
+    sources: Mapping[str, str],
+    stages: StudyStages,
+    previous: Mapping[str, Any] | None,
+) -> None:
+    """Make way for reused files, but never by removing results the variant made itself."""
+    if previous is None:
+        return
+    was_reused = previous.get(REUSED_STAGES_KEY) or {}
+    own: list[str] = []
+    release: list[tuple[Path, Path]] = []
+    for sid, name in sources.items():
+        if sid in was_reused:
+            continue  # links, or copies the builder made
+        for path in _result_paths(folder, stages, sid):
+            source = folder.parent / name / path.relative_to(folder)
+            if path.is_symlink() or not path.exists():
+                continue
+            if _content_hash(path) == _content_hash(source):
+                release.append((path, source))
+            elif sid not in own:
+                own.append(sid)
+    if own:
+        raise VariantError(
+            f"variant {folder.name!r} has its own results for {', '.join(own)}, which "
+            "reuse would replace; move them away, or remove the folder with "
+            f"'referia variants clean {folder.name}'"
+        )
+    for path, source in release:
+        _release_shared(path, source)
+    for sid in sources:
+        params = _store_path_key(stages.metas[sid]["meta"].get("parameters"))
+        rel = _mirror_path(folder, params, stage=sid) if params else None
+        # The variant's own parameters file was made by the builder.
+        if rel is not None and sid not in was_reused and (folder / rel).is_file():
+            (folder / rel).unlink()
 
 
 def read_variant_manifest(root: str | Path) -> dict[str, Any] | None:
@@ -691,7 +867,8 @@ def prepare_variants(
     """Build or refresh the folders of the named variants (all when *names* is ``None``).
 
     Every variant is checked before any folder is touched. A folder that
-    already exists keeps the mode (link or copy) it was built with.
+    already exists keeps the mode (link or copy) it was built with. A variant
+    comes after any it reuses, in the order they should run.
     """
     root = Path(study_root).expanduser().resolve()
     _refuse_variant_study(root)
@@ -714,11 +891,33 @@ def prepare_variants(
                 "stages of its own to run"
             )
     folders = []
-    for name in wanted:
+    for name in _sources_first(stages, wanted, declared):
         existing = read_variant_manifest(variant_folder(root, name))
         mode = (existing or {}).get("mode") or "link"
-        folders.append(build_variant_folder(root, by_name[name], stages, mode=mode))
+        folders.append(build_variant_folder(
+            root, by_name[name], stages, mode=mode, declared=declared
+        ))
     return folders
+
+
+def _sources_first(
+    stages: StudyStages, names: Sequence[str], declared: Sequence[Variant]
+) -> list[str]:
+    """*names* in their own order, but with each variant after those it reuses."""
+    by_name = {v.name: v for v in declared}
+    out: list[str] = []
+
+    def add(name: str) -> None:
+        if name in out:
+            return
+        for source in dict.fromkeys(reuse_sources(stages, by_name[name], declared).values()):
+            if source in names:
+                add(source)
+        out.append(name)
+
+    for name in names:
+        add(name)
+    return out
 
 
 def variant_statuses(
@@ -728,7 +927,8 @@ def variant_statuses(
 
     Each entry has ``name``, ``first_changed_stage``, ``mode`` (``None`` until
     built), ``declared``, ``built``, ``last_run``, ``state`` and, from
-    :func:`variant_freshness`, ``status``, ``changed`` and ``rerun_from``.
+    :func:`variant_freshness`, ``status``, ``changed``, ``rerun_from`` and
+    ``reused``.
     """
     from referia.assess.run_record import latest_run_summary
 
@@ -745,6 +945,7 @@ def variant_statuses(
         )
     by_name = {v.name: v for v in declared}
     entries = []
+    seen = _Seen()  # variants share files, and may reuse each other
     for name in names:
         folder = base / name
         manifest = read_variant_manifest(folder) if (folder / VARIANT_FILENAME).is_file() else None
@@ -761,9 +962,9 @@ def variant_statuses(
         else:
             state = str(last.get("state"))
         if manifest is None:
-            fresh = {"status": "not_run", "changed": [], "rerun_from": None}
+            fresh = {"status": "not_run", "changed": [], "rerun_from": None, "reused": {}}
         else:
-            fresh = _against_declaration(variant_freshness(folder), manifest, variant, stages)
+            fresh = _against_declaration(_freshness(folder, seen), manifest, variant, stages)
         entries.append({
             "name": name,
             "first_changed_stage": first,
@@ -779,6 +980,7 @@ def variant_statuses(
             "status": fresh["status"],
             "changed": list(fresh["changed"]),
             "rerun_from": fresh["rerun_from"],
+            "reused": dict(fresh["reused"]),
         })
     return entries
 
@@ -832,8 +1034,42 @@ def remove_variant_folder(study_root: str | Path, name: str) -> Path:
         raise VariantError(
             f"run {lock.get('run_id')!r} is active in {folder}; stop it before removing"
         )
+    users = _used_by(folder)
+    if users:
+        raise VariantError(
+            f"the results in {folder} are reused by {', '.join(users)}; remove "
+            f"{'it' if len(users) == 1 else 'them'} first"
+        )
     shutil.rmtree(folder)
     return folder
+
+
+def _used_by(folder: Path) -> list[str]:
+    """Other variants that link to, or declare that they reuse, results in *folder*."""
+    real = folder.resolve()
+    users = []
+    for other in sorted(p for p in folder.parent.iterdir() if p.is_dir() and p != folder):
+        try:
+            manifest = read_variant_manifest(other) or {}
+        except (VariantError, OSError, yaml.YAMLError):
+            manifest = {}
+        if folder.name in (manifest.get(REUSED_STAGES_KEY) or {}).values() or any(
+            _link_target(Path(where) / name, other, real)
+            for where, dirs, files in os.walk(other)
+            for name in dirs + files
+        ):
+            users.append(other.name)
+    return users
+
+
+def _link_target(path: Path, folder: Path, within: Path) -> bool:
+    """Whether *path* is a link out of *folder* that leads into *within*."""
+    if not path.is_symlink():
+        return False
+    try:
+        return path.resolve().is_relative_to(within)
+    except (OSError, RuntimeError):
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -934,6 +1170,10 @@ def _shared_inputs(
     parameters file is made from the primary's, and Save may reformat it, so
     the primary's is hashed instead unless the variant's was edited to hold
     other values.
+
+    A store reused from another variant is a shared input as well, compared
+    with that variant's file and not the primary's. Its parameters are left to
+    that variant to track.
     """
     primary = Path(manifest["primary_root"])
     owned = [s for s in manifest["owned_stages"] if s in stages.metas]
@@ -945,6 +1185,16 @@ def _shared_inputs(
             rel = _mirror_path(folder, key, stage=sid)
             if rel is not None:
                 owned_files.add(rel)
+    declared_reuse = {
+        sid: name for sid, name in (manifest.get(REUSED_STAGES_KEY) or {}).items()
+        if sid in stages.metas
+    }
+    reused = _reused_files(folder, declared_reuse, stages)
+    reused_params = {
+        _mirror_path(folder, key, stage=sid)
+        for sid in declared_reuse
+        for key in _stage_store_keys(stages.metas[sid]["meta"])[2]
+    }
     out: dict[str, dict[str, tuple[Path, Path]]] = {}
     for sid in owned:
         if only is not None and sid != only:
@@ -957,8 +1207,14 @@ def _shared_inputs(
             if rel is None:
                 absolute = Path(os.path.expandvars(key))
                 entries[str(absolute)] = (absolute, absolute)
+            elif rel in reused_params:
+                continue
+            elif rel in reused:
+                entries[str(rel)] = (folder / rel, reused[rel])
             elif rel not in owned_files:
                 entries[str(rel)] = (folder / rel, primary / rel)
+            elif (target := _linked_result(folder, rel)) is not None:
+                entries[str(rel)] = (folder / rel, target)
         for key in params:
             rel = _mirror_path(folder, key, stage=sid)
             if rel is None:
@@ -968,6 +1224,76 @@ def _shared_inputs(
             entries[str(rel)] = (read_from, primary / rel)
         out[sid] = entries
     return out
+
+
+def _linked_result(folder: Path, rel: Path) -> Path | None:
+    """Where ``folder/rel`` leads when it is, or lies under, a link out of *folder*.
+
+    A link that cannot be followed gives its own path, which has no content.
+    """
+    here = folder
+    for part in rel.parts:
+        here = here / part
+        if here.is_symlink():
+            try:
+                target = (folder / rel).resolve()
+            except (OSError, RuntimeError):  # a link that leads back to itself
+                return folder / rel
+            return None if target.is_relative_to(folder) and target != folder / rel else target
+    return None
+
+
+@dataclass(frozen=True)
+class _Source:
+    """Where the results of a reused stage come from."""
+
+    name: str
+    folder: Path | None = None  # the variant's folder; None when there is none to check
+    problem: str | None = None
+
+
+def _stage_sources(
+    folder: Path, manifest: Mapping[str, Any], stages: StudyStages
+) -> dict[str, list[_Source]]:
+    """The stages whose results come from elsewhere: declared, or linked by hand."""
+    out = {
+        sid: [_variant_source(folder.parent / name)]
+        for sid, name in (manifest.get(REUSED_STAGES_KEY) or {}).items()
+        if sid in stages.metas
+    }
+    study = Path(manifest["primary_root"]).resolve()
+    for sid in manifest["owned_stages"]:
+        if sid not in stages.metas:
+            continue
+        written = _stage_store_keys(stages.metas[sid]["meta"])[0]
+        found: list[_Source] = []
+        for key in written:
+            rel = _mirror_path(folder, key, stage=sid)
+            target = None if rel is None else _linked_result(folder, rel)
+            if target is None:
+                continue
+            if target.is_relative_to(folder.parent) and not target.is_relative_to(folder):
+                source = _variant_source(
+                    folder.parent / target.relative_to(folder.parent).parts[0],
+                    missing=not target.exists(),
+                )
+            elif target.is_relative_to(folder) or not target.exists():
+                source = _Source("", problem="linked to results that are missing")
+            elif target.is_relative_to(study):
+                source = _Source("the primary run")
+            else:
+                source = _Source("outside the study", problem="linked to results outside the study")
+            if source not in found:
+                found.append(source)
+        if found:
+            out[sid] = found
+    return out
+
+
+def _variant_source(folder: Path, *, missing: bool = False) -> _Source:
+    if missing or not (folder / VARIANT_FILENAME).is_file():
+        return _Source(folder.name, problem=f"the results linked from {folder.name} are missing")
+    return _Source(folder.name, folder)
 
 
 def _variant_context(folder: str | Path) -> tuple[Path, dict[str, Any], StudyStages]:
@@ -1082,8 +1408,73 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
     inputs whose primary content differs from what the run read, plus
     ``"<stage>: not run"``, ``"<stage>: <upstream> reran"`` and
     ``"<stage>: has results from earlier settings; ..."`` entries),
-    ``stale_stages`` and ``rerun_from`` (the earliest stale owned stage).
+    ``stale_stages``, ``rerun_from`` (the earliest stale owned stage) and
+    ``reused`` (``{stage: variant its results come from}``).
+
+    A reused stage is judged by the variant that ran it, and only that part of
+    the variant matters. When it is out of date, so are the stages here that
+    follow it.
     """
+    return _freshness(folder, _Seen())
+
+
+@dataclass
+class _Seen:
+    """What has been worked out so far, so that it is done once in a listing."""
+
+    hashes: dict[Path, str | None] = dc_field(default_factory=dict)
+    results: dict[Path, dict[str, Any] | None] = dc_field(default_factory=dict)  # None: started
+
+
+def _freshness(folder: str | Path, seen: _Seen) -> dict[str, Any]:
+    root = Path(folder).expanduser().resolve()
+    done = seen.results.get(root)
+    if done is None:
+        seen.results[root] = None
+        done = seen.results[root] = _work_out_freshness(root, seen)
+    return done
+
+
+def _reuse_notes(
+    sid: str,
+    sources: Sequence[_Source],
+    manifest: Mapping[str, Any],
+    stages: StudyStages,
+    seen: _Seen,
+) -> list[str]:
+    """Why the results reused for *sid* cannot be relied on; empty when they can."""
+    upstream = stages.ancestors(sid) | {sid}
+    notes = []
+    for source in sources:
+        if source.problem is not None:
+            notes.append(f"{sid}: {source.problem}")
+            continue
+        try:
+            built = {} if source.folder is None else read_variant_manifest(source.folder) or {}
+            settings = built.get("set") or {}
+            if upstream & _stages_with_new_settings(stages, manifest.get("set") or {}, settings):
+                notes.append(f"{sid}: settings differ from those of {source.name}")
+            if source.folder is None:
+                continue
+            real = source.folder.resolve()
+            if real in seen.results and seen.results[real] is None:
+                notes.append(f"{sid}: {source.name} reuses this variant in turn")
+                continue
+            if upstream & set(_freshness(real, seen)["stale_stages"]):
+                notes.append(f"{sid}: out of date in {source.name}")
+        except (VariantError, OSError, yaml.YAMLError):
+            notes.append(f"{sid}: the state of {source.name} cannot be read")
+    return notes
+
+
+def _input_label(key: str, path: Path, folder: Path) -> str:
+    """*key*, naming the variant it is reused from if there is one."""
+    if path.is_relative_to(folder.parent) and not path.is_relative_to(folder):
+        return f"{key} (reused from {path.relative_to(folder.parent).parts[0]})"
+    return key
+
+
+def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
     root, manifest, stages = _variant_context(folder)
     records = manifest.get(STAGE_INPUTS_KEY) or {}
     marked = primary_only_stages(stages)
@@ -1091,18 +1482,28 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
     # A manifest built before a stage was marked primary-only still lists it.
     # Rebuilding the folder drops it; until then the variant is out of date.
     retired = [s for s in owned if s in marked]
-    owned = [s for s in owned if s not in marked]
+    sources = _stage_sources(root, manifest, stages)
+    owned = [s for s in owned if s not in marked and s not in sources]
+    reused = {sid: ", ".join(s.name for s in found if s.name) for sid, found in sources.items()}
+    reuse_notes: list[str] = []
+    follows_stale: set[str] = set()
+    for sid in stages.order:
+        notes = _reuse_notes(sid, sources[sid], manifest, stages, seen) if sid in sources else []
+        if notes:
+            reuse_notes += notes
+            follows_stale |= stages.descendants(sid)
     refresh_notes = {
         sid: f"{sid}: has results from earlier settings; rerun with --refresh"
         for sid in owned if sid in (manifest.get(NEEDS_REFRESH_KEY) or [])
     }
     if not any(sid in records for sid in owned):
-        return {"status": "not_run", "changed": list(refresh_notes.values()),
+        return {"status": "not_run", "changed": reuse_notes + list(refresh_notes.values()),
                 "stale_stages": list(owned),
-                "rerun_from": owned[0] if owned else None}
+                "rerun_from": owned[0] if owned else None,
+                "reused": reused}
     inputs = _shared_inputs(root, manifest, stages)
-    hashed: dict[Path, str | None] = {}  # several stages read the same file
-    changed: list[str] = []
+    hashed = seen.hashes  # several stages, and variants, read the same file
+    changed: list[str] = list(reuse_notes)
     stale: list[str] = []
     for sid in owned:
         record = records.get(sid)
@@ -1113,6 +1514,8 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
         if record.get("stale"):
             changed.append(f"{sid}: {record['stale']}")
             stale.append(sid)
+        elif sid in follows_stale:
+            stale.append(sid)
         entries = inputs.get(sid, {})
         now = {}
         for key, (_, path) in entries.items():
@@ -1121,17 +1524,19 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
             now[key] = hashed[path]
         moved = _changed_inputs(root, record, now, entries)
         for key in moved:
-            if key not in changed:
-                changed.append(key)
+            label = _input_label(key, entries[key][1], root) if key in entries else key
+            if label not in changed:
+                changed.append(label)
         if moved and sid not in stale:
             stale.append(sid)
     for sid in retired:
         changed.append(f"{sid}: now primary-only; rebuild the variant folder")
     return {
-        "status": "out_of_date" if stale or retired else "current",
+        "status": "out_of_date" if stale or retired or reuse_notes else "current",
         "changed": changed,
         "stale_stages": stale,
         "rerun_from": stale[0] if stale else None,
+        "reused": reused,
     }
 
 

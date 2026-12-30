@@ -915,7 +915,12 @@ def _run(args):
     from referia.assess.runner import RunAlreadyActiveError
     from referia.assess.snapshots import SnapshotError
     from referia.assess.stage_checks import parse_accept
-    from referia.assess.variants import VariantError, prepare_variants, variant_freshness
+    from referia.assess.variants import (
+        REUSED_STAGES_KEY,
+        VariantError,
+        prepare_variants,
+        variant_freshness,
+    )
 
     if args.candidate_paths and args.compute_profile != "development":
         print("error: --candidate-path requires --compute-profile development.", file=sys.stderr)
@@ -948,18 +953,21 @@ def _run(args):
         roots, names = [args.root], [None]
         freshness = {}
 
+    def _plan(root):
+        return plan_run(
+            root,
+            to=args.to,
+            from_stage=args.from_stage,
+            only=args.only,
+            refresh=args.refresh,
+            compute_profile=args.compute_profile,
+            candidate_paths=args.candidate_paths,
+        )
+
     plans = []
     for root, name in zip(roots, names):
         try:
-            plans.append(plan_run(
-                root,
-                to=args.to,
-                from_stage=args.from_stage,
-                only=args.only,
-                refresh=args.refresh,
-                compute_profile=args.compute_profile,
-                candidate_paths=args.candidate_paths,
-            ))
+            plans.append(_plan(root))
         except PipelineRunError as exc:
             prefix = f"variant {name}: " if name else ""
             print(f"error: {prefix}{exc}", file=sys.stderr)
@@ -978,7 +986,14 @@ def _run(args):
         (f"{name}/{s}" if multi else s)
         for p, name in zip(plans, names) for s in p.uncounted_external_stages
     ]
-    missing = any(p.missing_ancestors for p in plans)
+
+    def _reused_here(plan):
+        """``{stage: variant}`` this plan reuses from variants run earlier in this command."""
+        reused = (plan.variant or {}).get(REUSED_STAGES_KEY) or {}
+        return {sid: source for sid, source in reused.items() if multi and source in names}
+
+    # Results still to come from a variant earlier in this run are not missing.
+    missing = any(set(p.missing_ancestors) - set(_reused_here(p)) for p in plans)
 
     def _freshness_text(name):
         fresh = freshness.get(name)
@@ -992,6 +1007,9 @@ def _run(args):
 
     def _plan_text(plan, name):
         text = _freshness_text(name) + _format_run_plan(plan)
+        sources = sorted(set(_reused_here(plan).values()))
+        if sources:
+            text += f"\nPlanned again after {', '.join(sources)}, whose results it reuses."
         return f"Variant {name}\n{text}" if multi else text
 
     def _freshness_json(name):
@@ -1082,6 +1100,31 @@ def _run(args):
             if multi and args.format == "text":
                 print(f"Variant {name}")
             try:
+                sources = set(_reused_here(plan).values())
+                failed = sorted(
+                    n for n, r in results if n in sources and (r is None or not r.ok)
+                )
+                if failed:
+                    raise PipelineRunError(
+                        f"reuses {', '.join(failed)}, which did not finish"
+                    )
+                if sources:
+                    # Those variants have run since this one was planned.
+                    prepare_variants(args.root, [name], variants_file=args.variants_file)
+                    confirmed, plan = plan, _plan(plan.root)
+                    more = plan.n_external_rows > confirmed.n_external_rows or (
+                        set(plan.uncounted_external_stages)
+                        - set(confirmed.uncounted_external_stages)
+                    )
+                    if more and not args.yes:
+                        what = _external_what(
+                            plan.n_external_rows, plan.uncounted_external_stages
+                        )
+                        raise PipelineRunError(
+                            f"now that {', '.join(sorted(sources))} has run, {what} would "
+                            "call an external service, more than was confirmed; run this "
+                            "variant again to confirm it"
+                        )
                 result = execute_run(
                     plan,
                     allow_partial=args.allow_partial,
@@ -1093,7 +1136,7 @@ def _run(args):
                     accept={k: v for k, v in accept.items() if k in plan.check_names},
                     snapshot=getattr(args, "snapshot", True),
                 )
-            except (PipelineRunError, RunAlreadyActiveError, SnapshotError) as exc:
+            except (PipelineRunError, RunAlreadyActiveError, SnapshotError, VariantError) as exc:
                 prefix = f"variant {name}: " if name else ""
                 print(f"error: {prefix}{exc}", file=sys.stderr)
                 if not multi or not args.allow_partial:
@@ -1196,6 +1239,12 @@ def _variants(args):
             )
             if e["changed"]:
                 print(f"    changed: {', '.join(e['changed'])}")
+            by_source: dict[str, list[str]] = {}
+            for sid, name in e["reused"].items():
+                by_source.setdefault(name, []).append(sid)
+            for name, sids in by_source.items():
+                if name:
+                    print(f"    reused: {', '.join(sids)} from {name}")
         return
 
     if args.variants_command == "clean":
