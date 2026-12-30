@@ -21,7 +21,7 @@ import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 import yaml
 
@@ -61,14 +61,18 @@ def run_summary_path(study_root: str | Path, run_id: str) -> Path:
     return Path(study_root).expanduser().resolve() / RUNS_DIRNAME / safe / RUN_SUMMARY_FILENAME
 
 
-def iter_run_summaries(study_root: str | Path):
-    """Yield each readable ``run.yml`` under *study_root*, with ``_written_ns`` added."""
+def iter_run_summaries(study_root: str | Path, *, read: Callable[[Path], Any] | None = None):
+    """Yield each readable ``run.yml`` under *study_root*, with ``_written_ns`` added.
+
+    *read* parses a file in place of the default, for a caller that keeps
+    what it has already read.
+    """
     runs = Path(study_root) / RUNS_DIRNAME
     if not runs.is_dir():
         return
     for path in runs.glob(f"*/{RUN_SUMMARY_FILENAME}"):
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            data = read(path) if read else yaml.safe_load(path.read_text(encoding="utf-8"))
             written = path.stat().st_mtime_ns
         except (OSError, yaml.YAMLError):
             continue

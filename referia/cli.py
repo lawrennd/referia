@@ -13,6 +13,7 @@ Usage::
 import argparse
 import ipaddress
 import logging
+import shutil
 import signal
 import socket
 import sys
@@ -396,6 +397,29 @@ def _build_parser() -> argparse.ArgumentParser:
     var_clean.add_argument("--yes", action="store_true",
                            help="Do not ask for confirmation.")
 
+    status = subparsers.add_parser(
+        "status",
+        help="Show which results of each stage and branch are ready",
+        description=(
+            "Show the state of every stage in the primary run and in each variant, "
+            "why it is not current, and any run in progress (CIP-0045).  Reads the "
+            "study and changes nothing."
+        ),
+    )
+    status.add_argument("--root", default=".", metavar="DIR",
+                        help="Primary study root (default: .).")
+    status.add_argument("--branch", default=None, metavar="NAME",
+                        help="Show only this variant, or 'primary'.")
+    status.add_argument(
+        "--variants-file",
+        dest="variants_file",
+        default="_data/10_multiverse/variants.yml",
+        metavar="PATH",
+        help="Variant declarations, relative to --root (default: %(default)s).",
+    )
+    status.add_argument("--format", choices=["text", "json"], default="text",
+                        help="Output format (default: %(default)s).")
+
     snap = subparsers.add_parser(
         "snapshot",
         help="Create, list, compare and restore copies of a study's stores",
@@ -492,6 +516,8 @@ def main(argv=None):
         _stop(args)
     elif args.command == "variants":
         _variants(args)
+    elif args.command == "status":
+        _status(args)
     elif args.command == "snapshot":
         _snapshot(args, parser)
     elif args.command == "provenance":
@@ -1271,6 +1297,100 @@ def _variants(args):
 
     print("error: choose a variants command: list, clean", file=sys.stderr)
     sys.exit(2)
+
+
+def _status(args):
+    """Implement ``referia status`` (CIP-0045)."""
+    import json
+
+    import yaml
+
+    from referia.assess.pipeline_state import pipeline_state
+    from referia.assess.variants import VariantError
+
+    try:
+        state = pipeline_state(args.root, variants_file=args.variants_file)
+    except (VariantError, OSError, yaml.YAMLError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if args.branch is not None:
+        names = [b["name"] for b in state["branches"]]
+        if args.branch not in names:
+            print(f"error: no branch {args.branch!r}; there are {', '.join(names)}",
+                  file=sys.stderr)
+            sys.exit(2)
+        for key, field in (("branches", "name"), ("runs", "branch")):
+            state[key] = [x for x in state[key] if x[field] == args.branch]
+    if args.format == "json":
+        print(json.dumps(state, indent=2, default=str))
+    else:
+        print(_format_status(state, shutil.get_terminal_size((200, 24)).columns))
+
+
+def _format_status(state, width) -> str:
+    """The grid of states, then runs in progress and the reasons behind the states."""
+    from referia.assess.pipeline_state import STATE_LABELS
+
+    def label(cell):
+        progress = cell["progress"] or {}
+        if cell["state"] == "running" and progress.get("n_total"):
+            done = progress.get("n_ok", 0) + progress.get("n_fail", 0)
+            return f"{100 * done // progress['n_total']}%"
+        return STATE_LABELS[cell["state"]]
+
+    branches = state["branches"]
+    first = ["Branch", *(b["name"] for b in branches)]
+    blocks: list[list[list[str]]] = [[first]]
+    used = indent = max(map(len, first))
+    for stage in state["stages"]:
+        column = [stage["id"], *(label(b["cells"][stage["id"]]) for b in branches)]
+        size = 2 + max(map(len, column))
+        if used + size > width and len(blocks[-1]) > 1:
+            blocks.append([first])
+            used = indent
+        blocks[-1].append(column)
+        used += size
+    parts = []
+    for block in blocks:
+        sizes = [max(map(len, column)) for column in block]
+        parts.append("\n".join(
+            "  ".join(text.ljust(size) for text, size in zip(row, sizes)).rstrip()
+            for row in zip(*block)
+        ))
+
+    runs = []
+    for run in state["runs"]:
+        ended = run["state"] == "ended_unexpectedly"
+        line = f"{'Ended unexpectedly' if ended else 'Running'}: {run['branch']}"
+        if run["current_stage"]:
+            line += f", {run['current_stage']}"
+        progress = run["progress"] or {}
+        if progress.get("n_total"):
+            done = progress.get("n_ok", 0) + progress.get("n_fail", 0)
+            line += f", {done} of {progress['n_total']} rows"
+        if progress.get("n_fail"):
+            line += f", {progress['n_fail']} failed"
+        runs.append(f"{line}  ({run['run_id']})")
+    problems = [f"Problem: {p}" for p in state["problems"]]
+    problems += [f"Problem in {b['name']}: {b['problem']}" for b in branches if b["problem"]]
+
+    reasons, rerun = [], []
+    for branch in branches:
+        for sid, cell in branch["cells"].items():
+            if cell["reasons"] and cell["state"] != "not_applicable":
+                words = {"upstream_out_of_date": "upstream out of date"}.get(
+                    cell["state"], STATE_LABELS[cell["state"]]
+                )
+                reasons.append(f"{branch['name']}/{sid}  {words}: {'; '.join(cell['reasons'])}")
+        states = {cell["state"] for cell in branch["cells"].values()}
+        if not branch["primary"] and branch["declared"]:
+            command = f"referia run --variant {branch['name']}"
+            if "out_of_date" in states:
+                rerun.append(f"To rerun: {command} --refresh")
+            elif "not_run" in states:
+                rerun.append(f"To run: {command}")
+    parts += ["\n".join(lines) for lines in (runs, problems, reasons, rerun) if lines]
+    return "\n\n".join(parts)
 
 
 def _format_snapshot_diff(diff) -> str:
