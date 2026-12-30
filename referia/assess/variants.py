@@ -36,10 +36,11 @@ import hashlib
 import os
 import re
 import shutil
+import time
 from dataclasses import dataclass, field as dc_field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import yaml
 
@@ -51,6 +52,7 @@ from referia.assess.compute.pipeline import (
     _store_path_key,
     discover_pipeline_edges,
 )
+from referia.assess.file_cache import FileCache
 from referia.assess.row_records import stage_records_path
 from referia.assess.snapshots import git_ignores
 
@@ -91,6 +93,8 @@ VARIANT_FILENAME = "variant.yml"
 STAGE_INPUTS_KEY = "stage_inputs"
 NEEDS_REFRESH_KEY = "needs_refresh"
 REUSED_STAGES_KEY = "reused_stages"
+# What the primary run is called where branches are listed.
+PRIMARY_NAME = "primary"
 PRIMARY_ONLY_KEY = "variants"
 PRIMARY_ONLY = "primary_only"
 
@@ -856,7 +860,7 @@ def variant_folder(study_root: str | Path, name: str) -> Path:
     return Path(study_root).expanduser().resolve() / VARIANTS_DIRNAME / str(name)
 
 
-def _refuse_variant_study(root: Path) -> None:
+def refuse_variant_study(root: Path) -> None:
     if read_variant_manifest(root) is not None:
         raise VariantError(
             f"{root} is a variant folder; give the primary study as --root"
@@ -876,7 +880,7 @@ def prepare_variants(
     comes after any it reuses, in the order they should run.
     """
     root = Path(study_root).expanduser().resolve()
-    _refuse_variant_study(root)
+    refuse_variant_study(root)
     declared = load_variants(root, variants_file)
     if not declared:
         raise VariantError(f"no variants declared in {root / variants_file}")
@@ -938,35 +942,25 @@ def variant_statuses(
     from referia.assess.run_record import latest_run_summary
 
     root = Path(study_root).expanduser().resolve()
-    _refuse_variant_study(root)
+    refuse_variant_study(root)
     declared = load_variants(root, variants_file)
     stages = load_study_stages(root) if declared else None
-    names = [v.name for v in declared]
-    base = root / VARIANTS_DIRNAME
-    if base.is_dir():
-        names += sorted(
-            p.name for p in base.iterdir()
-            if p.name not in names and (p / VARIANT_FILENAME).is_file()
-        )
-    by_name = {v.name: v for v in declared}
     entries = []
     seen = _Seen()  # variants share files, and may reuse each other
-    for name in names:
-        folder = base / name
-        manifest = read_variant_manifest(folder) if (folder / VARIANT_FILENAME).is_file() else None
-        variant = by_name.get(name)
+    for name, variant, folder in declared_and_built(root, declared):
+        manifest = read_variant_manifest(folder) if folder is not None else None
         if variant is not None and stages is not None:
             first = first_changed_stage(stages, variant)
         else:
             first = (manifest or {}).get("first_changed_stage")
-        last = latest_run_summary(folder) if manifest is not None else None
+        last = latest_run_summary(folder) if folder is not None else None
         if manifest is None:
             state = "not built"
         elif last is None:
             state = "not run"
         else:
             state = str(last.get("state"))
-        if manifest is None:
+        if folder is None or manifest is None:
             fresh = {"status": "not_run", "changed": [], "rerun_from": None, "reused": {}}
         else:
             fresh = _against_declaration(_freshness(folder, seen), manifest, variant, stages)
@@ -990,6 +984,32 @@ def variant_statuses(
     return entries
 
 
+def declared_and_built(
+    root: Path, declared: Sequence[Variant]
+) -> list[tuple[str, Variant | None, Path | None]]:
+    """``(name, declaration, folder)`` for each variant: as declared, then other folders.
+
+    The declaration is ``None`` for a folder no longer declared, and the
+    folder is ``None`` until it is built.
+    """
+    by_name = {v.name: v for v in declared}
+    base = root / VARIANTS_DIRNAME
+    built = sorted(
+        p.name for p in base.iterdir() if (p / VARIANT_FILENAME).is_file()
+    ) if base.is_dir() else []
+    return [
+        (name, by_name.get(name), base / name if name in built else None)
+        for name in dict.fromkeys([*by_name, *built])
+    ]
+
+
+def settings_changed_since_build(
+    stages: StudyStages, manifest: Mapping[str, Any], variant: Variant
+) -> set[str]:
+    """Stages whose declared settings differ from those the folder was built with."""
+    return _stages_with_new_settings(stages, manifest.get("set") or {}, variant.set)
+
+
 def _against_declaration(
     fresh: dict[str, Any],
     manifest: Mapping[str, Any],
@@ -1003,7 +1023,7 @@ def _against_declaration(
     """
     if variant is None or stages is None:
         return fresh
-    differ = _stages_with_new_settings(stages, manifest.get("set") or {}, variant.set)
+    differ = settings_changed_since_build(stages, manifest, variant)
     if not differ:
         return fresh
     notes = [
@@ -1028,7 +1048,7 @@ def remove_variant_folder(study_root: str | Path, name: str) -> Path:
     from referia.assess.runner import read_active_run_lock
 
     root = Path(study_root).expanduser().resolve()
-    _refuse_variant_study(root)
+    refuse_variant_study(root)
     folder = variant_folder(root, name)
     if folder.is_symlink():
         raise VariantError(f"{folder} is a link; remove it by hand")
@@ -1092,17 +1112,27 @@ def _file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _content_hash(path: Path) -> str | None:
-    """sha256 of a file; of each file's relative path and hash for a folder; ``None`` if absent."""
+def _content_hash(path: Path, cache: FileCache | None = None) -> str | None:
+    """sha256 of a file; of each file's relative path and hash for a folder; ``None`` if absent.
+
+    With *cache*, only files that have changed are read again.
+    """
+    def digest(file: Path) -> str:
+        return cache.get(file, _hash_file) if cache else _file_sha256(file)
+
     if path.is_dir():
         h = hashlib.sha256()
         for sub in sorted(p for p in path.rglob("*") if p.is_file()):
             h.update(str(sub.relative_to(path)).encode("utf-8") + b"\0")
-            h.update(_file_sha256(sub).encode("ascii") + b"\n")
+            h.update(digest(sub).encode("ascii") + b"\n")
         return "dir:" + h.hexdigest()
     if path.is_file():
-        return _file_sha256(path)
+        return digest(path)
     return None
+
+
+def _hash_file(path: Path) -> str:
+    return _file_sha256(path)
 
 
 def _same_yaml(a: Path, b: Path) -> bool:
@@ -1114,19 +1144,47 @@ def _same_yaml(a: Path, b: Path) -> bool:
     )
 
 
-def _resolved_reads(folder: Path, primary: Path, stage: Mapping[str, Any]) -> list[str]:
+def _resolved_reads(
+    folder: Path, primary: Path, stage: Mapping[str, Any], cache: FileCache | None = None
+) -> list[str]:
     """Store paths the stage reads once ``inherit`` is resolved.
 
     A stage that inherits its input declares no store of its own, so its
     frontmatter alone does not say what it reads. The resolved interface does,
     with ``along`` and ``ignore`` applied, and opening it loads no store. The
     folder's configs may be links into *primary*, so both are allowed roots.
+
+    Opening it parses the config of every stage it inherits from, which takes
+    most of the time of a listing. With *cache*, the answer is kept until one of
+    those files changes, and serves every variant that links to the same ones.
     """
+    path = Path(stage["path"])
+    config = path.resolve()
+    # Absolute paths may differ between folders, so those answers are kept for one.
+    keys = [("reads", config, None), ("reads", config, folder)]
+    if cache is not None:
+        for key in keys:
+            reads, configs = cache.recall(key) or ([], {})
+            if configs and all((folder / rel).resolve() == real for rel, real in configs.items()):
+                return list(reads)
+    started = time.time_ns()
+    interface = _open_interface(folder, primary, stage)
+    reads = _interface_reads(interface, folder)
+    configs = _config_files(interface, stage, folder)
+    if cache is not None and configs:
+        portable = not any(os.path.isabs(os.path.expandvars(key)) for key in reads)
+        cache.remember(
+            keys[0] if portable else keys[1], (reads, configs), configs.values(), started
+        )
+    return list(reads)
+
+
+def _open_interface(folder: Path, primary: Path, stage: Mapping[str, Any]) -> Any:
     from referia.config.interface import Interface
 
     path = Path(stage["path"])
     try:
-        interface = Interface.from_file(
+        return Interface.from_file(
             user_file=path.name,
             directory=str(path.parent),
             allowed_roots=[str(folder), str(primary)],
@@ -1134,6 +1192,25 @@ def _resolved_reads(folder: Path, primary: Path, stage: Mapping[str, Any]) -> li
     except Exception as exc:
         raise VariantError(f"{stage['id']}: cannot read the stage config: {exc}") from exc
 
+
+def _config_files(
+    interface: Any, stage: Mapping[str, Any], folder: Path
+) -> dict[str, Path] | None:
+    """The configs *interface* came from, by path from *folder*; ``None`` if not known."""
+    if (stage.get("meta") or {}).get("inherit") and getattr(interface, "_parent", None) is None:
+        return None
+    out = {}
+    while interface is not None:
+        name, directory = interface.user_file, interface.directory
+        if not isinstance(name, str) or not directory:
+            return None
+        path = Path(os.path.abspath(os.path.join(directory, name)))
+        out[os.path.relpath(path, folder)] = path.resolve()
+        interface = interface._parent
+    return out
+
+
+def _interface_reads(interface: Any, folder: Path) -> list[str]:
     keys: list[str] = []
 
     def collect(block: Any) -> None:
@@ -1165,6 +1242,7 @@ def _shared_inputs(
     stages: StudyStages,
     *,
     only: str | None = None,
+    cache: FileCache | None = None,
 ) -> dict[str, dict[str, tuple[Path, Path]]]:
     """``{stage: {key: (path read by the run, primary path now)}}`` for each owned stage.
 
@@ -1207,7 +1285,7 @@ def _shared_inputs(
         _, _, params = _stage_store_keys(stages.metas[sid]["meta"])
         md = Path(stages.metas[sid]["path"]).relative_to(stages.root)
         entries = {str(md): (folder / md, primary / md)}
-        for key in _resolved_reads(folder, primary, stages.metas[sid]):
+        for key in _resolved_reads(folder, primary, stages.metas[sid], cache):
             rel = _mirror_path(folder, key, stage=sid)
             if rel is None:
                 absolute = Path(os.path.expandvars(key))
@@ -1255,6 +1333,7 @@ class _Source:
     name: str
     folder: Path | None = None  # the variant's folder; None when there is none to check
     problem: str | None = None
+    problem_state: str = "not_run"  # the state that problem gives the stage
 
 
 def _stage_sources(
@@ -1287,7 +1366,11 @@ def _stage_sources(
             elif target.is_relative_to(study):
                 source = _Source("the primary run")
             else:
-                source = _Source("outside the study", problem="linked to results outside the study")
+                source = _Source(
+                    "outside the study",
+                    problem="linked to results outside the study",
+                    problem_state="saved",
+                )
             if source not in found:
                 found.append(source)
         if found:
@@ -1323,8 +1406,10 @@ def _changed_inputs(
     record: Mapping[str, Any],
     hashes: Mapping[str, str | None],
     entries: Mapping[str, tuple[Path, Path]],
-) -> list[str]:
+) -> tuple[list[str], set[str]]:
     """Inputs in *hashes* that differ from those *record* was made with.
+
+    Also gives those of them that are listed only because referia cannot tell.
 
     A record may lack an input the stage reads: those made before inherited
     stores were tracked do. Such an input counts as changed only when the
@@ -1333,17 +1418,22 @@ def _changed_inputs(
     """
     recorded = record.get("inputs") or {}
     changed = []
+    unknown = set()
     for key, value in hashes.items():
         if key in recorded:
             if recorded[key] != value:
                 changed.append(key)
-        elif _modified_since_run(entries[key][1], folder, str(record.get("run_id") or "")):
+            continue
+        modified = _modified_since_run(entries[key][1], folder, str(record.get("run_id") or ""))
+        if modified is None:
+            unknown.add(key)
+        if modified is not False:
             changed.append(key)
-    return sorted(changed) + sorted(k for k in recorded if k not in hashes)
+    return sorted(changed) + sorted(k for k in recorded if k not in hashes), unknown
 
 
-def _modified_since_run(path: Path, folder: Path, run_id: str) -> bool:
-    """Whether *path* changed after the run started; true when that is not known."""
+def _modified_since_run(path: Path, folder: Path, run_id: str) -> bool | None:
+    """Whether *path* changed after the run started; ``None`` when that is not known."""
     from referia.assess.run_record import run_summary_path
 
     if not path.exists():
@@ -1354,7 +1444,7 @@ def _modified_since_run(path: Path, folder: Path, run_id: str) -> bool:
         modified = path.stat().st_mtime
         return modified > started.timestamp()
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError):
-        return True
+        return None
 
 
 def _write_manifest(root: Path, manifest: Mapping[str, Any]) -> None:
@@ -1390,7 +1480,7 @@ def record_stage_inputs(
     previous = records.get(stage_id)
     if previous is not None and not refreshed:
         entries = _shared_inputs(root, manifest, stages, only=stage_id)[stage_id]
-        if previous.get("stale") or _changed_inputs(root, previous, hashes, entries):
+        if previous.get("stale") or _changed_inputs(root, previous, hashes, entries)[0]:
             return False
     records[stage_id] = {"run_id": run_id, "inputs": dict(hashes)}
     owned = set(manifest["owned_stages"])
@@ -1420,7 +1510,39 @@ def variant_freshness(folder: str | Path) -> dict[str, Any]:
     the variant matters. When it is out of date, so are the stages here that
     follow it.
     """
-    return _freshness(folder, _Seen())
+    fresh = _freshness(folder, _Seen())
+    return {key: value for key, value in fresh.items() if key != "stages"}
+
+
+def variant_stage_states(
+    folders: Sequence[Path], cache: FileCache
+) -> dict[Path, dict[str, dict[str, Any]] | VariantError]:
+    """The state of each stage that is a variant's own or reused, for each folder.
+
+    Gives ``{folder: {stage: {"state", "reasons", "source"}}}``, with the
+    states of CIP-0045 that follow from inputs and settings: ``current``,
+    ``out_of_date``, ``upstream_out_of_date``, ``not_run``, ``reused`` and
+    ``saved``. Stages shared with the primary run are left out. A folder that
+    cannot be read has its error instead.
+    """
+    seen = _Seen(cache=cache)
+    out: dict[Path, dict[str, dict[str, Any]] | VariantError] = {}
+    for folder in folders:
+        try:
+            out[folder] = _freshness(folder, seen)["stages"]
+        except (VariantError, OSError, yaml.YAMLError) as exc:
+            out[folder] = exc if isinstance(exc, VariantError) else VariantError(str(exc))
+    return out
+
+
+def stage_result_paths(root: Path, stages: StudyStages, stage_id: str) -> list[Path]:
+    """The stores a stage writes, as they are found under *root*."""
+    keys = _stage_store_keys(stages.metas[stage_id]["meta"])[0]
+    out = []
+    for key in keys:
+        rel = _mirror_path(root, key, stage=stage_id)
+        out.append(Path(os.path.expandvars(key)) if rel is None else root / rel)
+    return out
 
 
 @dataclass
@@ -1429,6 +1551,7 @@ class _Seen:
 
     hashes: dict[Path, str | None] = dc_field(default_factory=dict)
     results: dict[Path, dict[str, Any] | None] = dc_field(default_factory=dict)  # None: started
+    cache: FileCache = dc_field(default_factory=FileCache)
 
 
 def _freshness(folder: str | Path, seen: _Seen) -> dict[str, Any]:
@@ -1446,29 +1569,33 @@ def _reuse_notes(
     manifest: Mapping[str, Any],
     stages: StudyStages,
     seen: _Seen,
-) -> list[str]:
-    """Why the results reused for *sid* cannot be relied on; empty when they can."""
+) -> list[tuple[str, str]]:
+    """Why the results reused for *sid* cannot be relied on; empty when they can.
+
+    Each is the state it gives the stage, and the reason. ``reused`` means that
+    the fault is in the other variant.
+    """
     upstream = stages.ancestors(sid) | {sid}
     notes = []
     for source in sources:
         if source.problem is not None:
-            notes.append(f"{sid}: {source.problem}")
+            notes.append((source.problem_state, source.problem))
             continue
         try:
             built = {} if source.folder is None else read_variant_manifest(source.folder) or {}
             settings = built.get("set") or {}
             if upstream & _stages_with_new_settings(stages, manifest.get("set") or {}, settings):
-                notes.append(f"{sid}: settings differ from those of {source.name}")
+                notes.append(("out_of_date", f"settings differ from those of {source.name}"))
             if source.folder is None:
                 continue
             real = source.folder.resolve()
             if real in seen.results and seen.results[real] is None:
-                notes.append(f"{sid}: {source.name} reuses this variant in turn")
+                notes.append(("saved", f"{source.name} reuses this variant in turn"))
                 continue
             if upstream & set(_freshness(real, seen)["stale_stages"]):
-                notes.append(f"{sid}: out of date in {source.name}")
+                notes.append(("reused", f"out of date in {source.name}"))
         except (VariantError, OSError, yaml.YAMLError):
-            notes.append(f"{sid}: the state of {source.name} cannot be read")
+            notes.append(("saved", f"the state of {source.name} cannot be read"))
     return notes
 
 
@@ -1490,12 +1617,25 @@ def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
     sources = _stage_sources(root, manifest, stages)
     owned = [s for s in owned if s not in marked and s not in sources]
     reused = {sid: ", ".join(s.name for s in found if s.name) for sid, found in sources.items()}
+    states: dict[str, dict[str, Any]] = {}
+
+    def note(sid: str, state: str, reasons: Sequence[str] = ()) -> None:
+        states[sid] = {"state": state, "reasons": list(reasons), "source": reused.get(sid)}
+
     upstream_notes: list[str] = []
     follows_stale: set[str] = set()
     for sid in stages.order:
-        notes = _reuse_notes(sid, sources[sid], manifest, stages, seen) if sid in sources else []
+        if sid not in sources:
+            continue
+        notes = _reuse_notes(sid, sources[sid], manifest, stages, seen)
+        given = {state for state, _ in notes}
+        note(
+            sid,
+            next((s for s in ("not_run", "out_of_date", "saved") if s in given), "reused"),
+            [reason for _, reason in notes],
+        )
         if notes:
-            upstream_notes += notes
+            upstream_notes += [f"{sid}: {reason}" for _, reason in notes]
             follows_stale |= stages.descendants(sid)
     # A stage left to the primary run although the variant changes it: the folder
     # was built before every changed stage was owned, or the primary's value,
@@ -1508,16 +1648,26 @@ def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
                 f"{sid}: its settings were not applied; rebuild the variant folder"
             )
             follows_stale |= stages.descendants(sid)
+            note(sid, "out_of_date", ["its settings were not applied; rebuild the variant folder"])
     refresh_notes = {
         sid: f"{sid}: has results from earlier settings; rerun with --refresh"
         for sid in owned if sid in (manifest.get(NEEDS_REFRESH_KEY) or [])
     }
+    for sid in owned:
+        if not _has_results(root, stages, sid):
+            note(sid, "not_run")
+        elif sid in refresh_notes:
+            note(sid, "out_of_date", ["has results from earlier settings; rerun with --refresh"])
+        elif sid not in records:
+            note(sid, "saved", ["there is no record of what this was made from"])
     if not any(sid in records for sid in owned):
+        _add_upstream_states(states, owned, stages, note)
         return {"status": "not_run", "changed": upstream_notes + list(refresh_notes.values()),
                 "stale_stages": list(owned),
                 "rerun_from": owned[0] if owned else None,
-                "reused": reused}
-    inputs = _shared_inputs(root, manifest, stages)
+                "reused": reused,
+                "stages": states}
+    inputs = _shared_inputs(root, manifest, stages, cache=seen.cache)
     hashed = seen.hashes  # several stages, and variants, read the same file
     changed: list[str] = list(upstream_notes)
     stale: list[str] = []
@@ -1536,17 +1686,29 @@ def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
         now = {}
         for key, (_, path) in entries.items():
             if path not in hashed:
-                hashed[path] = _content_hash(path)
+                hashed[path] = _content_hash(path, seen.cache)
             now[key] = hashed[path]
-        moved = _changed_inputs(root, record, now, entries)
+        moved, unknown = _changed_inputs(root, record, now, entries)
+        reasons = [str(record["stale"])] if record.get("stale") else []
+        unsure = []
         for key in moved:
             label = _input_label(key, entries[key][1], root) if key in entries else key
             if label not in changed:
                 changed.append(label)
+            if key in unknown:
+                unsure.append(f"cannot tell whether {label} has changed since this was made")
+            else:
+                reasons.append(f"{label} has changed")
+        if sid not in states:
+            if reasons:
+                note(sid, "out_of_date", reasons + unsure)
+            else:
+                note(sid, "saved" if unsure else "current", unsure)
         if moved and sid not in stale:
             stale.append(sid)
     for sid in retired:
         changed.append(f"{sid}: now primary-only; rebuild the variant folder")
+    _add_upstream_states(states, owned, stages, note)
     if not_applied:
         stale = [sid for sid in stages.order if sid in not_applied or sid in stale]
     return {
@@ -1555,7 +1717,39 @@ def _work_out_freshness(folder: Path, seen: _Seen) -> dict[str, Any]:
         "stale_stages": stale,
         "rerun_from": stale[0] if stale else None,
         "reused": reused,
+        "stages": states,
     }
+
+
+def _has_results(folder: Path, stages: StudyStages, sid: str) -> bool:
+    return all(path.exists() for path in stage_result_paths(folder, stages, sid))
+
+
+def _add_upstream_states(
+    states: Mapping[str, Mapping[str, Any]],
+    owned: Sequence[str],
+    stages: StudyStages,
+    note: Callable[..., None],
+) -> None:
+    """Correct the stages that look right by themselves, but follow one that is not."""
+    for sid in stages.order:
+        if sid not in owned or states[sid]["state"] not in ("current", "saved"):
+            continue
+        before = [s for s in stages.order if s in states and s in stages.ancestors(sid)]
+        wrong = [
+            s for s in before
+            if states[s]["state"] in ("not_run", "out_of_date")
+            or (states[s]["state"] == "reused" and states[s]["reasons"])
+        ]
+        unsure = [s for s in before if states[s]["state"] == "saved"]
+        if wrong:
+            verb = "is" if len(wrong) == 1 else "are"
+            note(sid, "upstream_out_of_date", [
+                f"may need to be rerun, because {', '.join(wrong)} {verb} out of date"
+            ])
+        elif unsure and states[sid]["state"] == "current":
+            verb = "is" if len(unsure) == 1 else "are"
+            note(sid, "saved", [f"cannot tell whether {', '.join(unsure)} {verb} current"])
 
 
 def variant_status(
