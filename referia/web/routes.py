@@ -3956,7 +3956,10 @@ def _variants_table_html(entries: list[dict]) -> str:
         status = str(e.get("status"))
         last = e.get("last_run") or {}
         finished = last.get("finished_at") or last.get("started_at") or ""
-        notes = "; ".join(str(c) for c in e.get("changed") or [])
+        notes = "; ".join(
+            [str(c) for c in e.get("changed") or []]
+            + [f"{sid} reused from {name}" for sid, name in (e.get("reused") or {}).items() if name]
+        )
         rows.append(
             "<tr>"
             f"<td><code>{_esc(e['name'])}</code>"

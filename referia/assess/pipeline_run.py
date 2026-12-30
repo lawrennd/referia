@@ -39,6 +39,7 @@ from referia.assess.row_records import stage_records_path, write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
 from referia.assess.snapshots import snapshot_before_run
 from referia.assess.variants import (
+    REUSED_STAGES_KEY,
     SharedStoreError,
     assert_writable_store,
     is_primary_only,
@@ -439,10 +440,11 @@ def plan_run(
         variant is not None
         and from_stage is None
         and only is None
-        and variant.get("first_changed_stage") in found["stages"]
+        and variant["owned_stages"][0] in found["stages"]
         and (to is None or to in variant["owned_stages"])
     ):
-        from_stage = variant["first_changed_stage"]
+        # Not always the first changed stage: that one may be reused (CIP-0045).
+        from_stage = variant["owned_stages"][0]
         rerun_from = variant_freshness(root_path)["rerun_from"]
         if rerun_from in found["stages"] and rerun_from in variant["owned_stages"]:
             from_stage = rerun_from
@@ -522,10 +524,16 @@ def _refuse_unowned(variant: Mapping[str, Any], run_ids: Sequence[str]) -> None:
     owned = set(variant["owned_stages"])
     shared = [sid for sid in run_ids if sid not in owned]
     if shared:
+        start = f"start at {variant['owned_stages'][0]!r} or later"
+        reused = variant.get(REUSED_STAGES_KEY) or {}
+        if shared[0] in reused:
+            raise PipelineRunError(
+                f"variant {variant['name']!r} reuses the results of {shared[0]} from "
+                f"variant {reused[shared[0]]!r}; {start}, or run {shared[0]} there"
+            )
         raise PipelineRunError(
             f"variant {variant['name']!r} shares the stores of "
-            f"{', '.join(shared)} with the primary run; start at "
-            f"{variant.get('first_changed_stage')!r} or later"
+            f"{', '.join(shared)} with the primary run; {start}"
         )
 
 
