@@ -59,6 +59,7 @@ Freshness:
 - [ ] Editing a candidate, or a helper it imports, makes the variant stages that use it `out_of_date`, and the reason names the file
 - [ ] Stages that do not use the changed code keep their state, apart from those that follow a stage that is rerun, as now
 - [ ] Candidates named in `function_args` are included
+- [ ] This applies to stages that make external calls too
 - [ ] A stage recorded before this change is not reported `out_of_date` only because it has no digest
 - [ ] `referia variants` text and JSON output, and the web listing, agree
 - [ ] Studies with no candidates report the same states as before
@@ -89,15 +90,18 @@ Freshness:
 - A change to a comment counts as a change.
 - The primary run has no freshness (CIP-0045), so only its record improves.
 
-## To decide
+## Decision
 
-**Should a code change mark a stage that makes external calls as `out_of_date`?** Bringing it up
-to date costs money, even if the edit was cosmetic. CIP-002E proposes that such a stage is
-skipped with a warning unless the function's declared version changes.
+Agreed on 2026-12-30: **a code change marks a stage `out_of_date` even if the stage makes
+external calls**, and even if the edit was cosmetic. This task only reports state and starts
+nothing.
 
-Suggested: report `out_of_date` with the reason, because this task only reports state and starts
-nothing. The rule in CIP-002E would then decide what a run recomputes. CIP-0045's proposed
-`--not-current` would refresh these stages, so it needs to show the cost first.
+Bringing such a stage up to date costs money, so two other plans need to allow for this:
+
+- CIP-002E proposes that a run skips such a stage, with a warning, unless the function's
+  declared version changes. That rule would decide what a run recomputes, not what is reported.
+- CIP-0045's proposed `--not-current` would refresh these stages, so it needs to show the cost
+  first.
 
 ## Related
 
