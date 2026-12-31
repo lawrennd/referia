@@ -1668,7 +1668,41 @@ class TestEvaluateLiquid:
         assert "keep" not in rendered
 
 
+def _iframes_outside_template(html):
+    """Return the iframes that a browser would create on loading *html*."""
+    from html.parser import HTMLParser
+
+    class Finder(HTMLParser):
+        depth = 0
+        found: list = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "template":
+                self.depth += 1
+            elif tag == "iframe" and not self.depth:
+                self.found = self.found + [dict(attrs).get("src")]
+
+        def handle_endtag(self, tag):
+            if tag == "template":
+                self.depth -= 1
+
+    finder = Finder()
+    finder.feed(html)
+    return finder.found
+
+
 class TestRenderDocumentPanel:
+    def test_pdf_frame_held_back_until_opened(self):
+        from referia.web.render import render_document_panel
+
+        html = render_document_panel(
+            [{"kind": "localpdf", "n": n, "label": "cv", "exists": True} for n in range(3)],
+            [],
+            current_index="alice",
+        )
+        assert html.count("<iframe") == 3
+        assert _iframes_outside_template(html) == []
+
     def test_empty_when_no_docs(self):
         from referia.web.render import render_document_panel
 
@@ -2356,6 +2390,27 @@ class TestInlineListing:
         assert "data-doc-key" not in html  # no persisted open state per row
         assert 'src="/stage/record-document/localpdf/0?index=a%20b"' in html
         assert "b.pdf" not in html and "c.pdf" not in html
+
+    def test_long_listing_creates_no_pdf_frames(self):
+        """Browsers stop creating frames after about 1,000 on a page."""
+        from referia.web.render import render_inline_listing
+
+        html = render_inline_listing(
+            [
+                {
+                    "index": f"row{i}",
+                    "data": {"title": f"Row {i}"},
+                    "pdfs": [
+                        {"kind": "localpdf", "n": n, "label": "cv", "exists": True}
+                        for n in range(5)
+                    ],
+                }
+                for i in range(270)
+            ],
+            [],
+        )
+        assert html.count("<iframe") == 1350
+        assert _iframes_outside_template(html) == []
 
     def test_detail_markdown_renders_links(self):
         from referia.web.render import render_inline_listing

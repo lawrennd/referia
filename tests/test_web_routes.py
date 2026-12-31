@@ -3013,6 +3013,11 @@ class TestDocumentRoutes:
         assert 'src="/record-document/localpdf/0?index=alice"' in response.text
         assert "thesis" in response.text
 
+    def test_page_creates_held_pdf_frame_on_toggle(self, client):
+        page = client.get("/").text
+        assert 'template.pdf-frame-template' in page
+        assert "held.content.cloneNode(true)" in page
+
     def test_page_includes_resizable_column_splitter(self, client):
         response = client.get("/")
         assert 'class="two-col"' in response.text
