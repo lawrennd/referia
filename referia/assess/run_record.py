@@ -1,9 +1,9 @@
 """Run summaries: ``_runs/<run_id>/run.yml`` for every run (CIP-0030 Part 1).
 
 A :class:`RunRecord` describes one run: when it started and finished, its
-final state, where it came from (``command``, ``RunButton`` or ``page``), the
-study's git state, the package versions, the options, each stage's
-parameters as loaded, and row counts for each button.
+final state, where it came from (``command``, ``RunButton`` or ``page``), who
+launched it (CIP-0038), the study's git state, the package versions, the
+options, each stage's parameters as loaded, and row counts for each button.
 
 The summary holds counts and settings only. It never holds row values,
 extracted phrases, source text, index keys or API keys.
@@ -21,9 +21,11 @@ import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 import yaml
+
+from referia.identity import local_identity
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +91,21 @@ def run_started_key(data: Mapping[str, Any]) -> tuple[str, int, str]:
         int(data.get("_written_ns") or 0),
         str(data.get("run_id") or ""),
     )
+
+
+def run_launchers(study_root: str | Path, run_ids: Iterable[str]) -> dict[str, str]:
+    """Who launched each of *run_ids*, leaving out runs that do not say.
+
+    Runs made before CIP-0038, and runs whose summary is missing or
+    unreadable, are left out rather than guessed.
+    """
+    out: dict[str, str] = {}
+    for run_id in {str(r) for r in run_ids if r}:
+        record = RunRecord.load(study_root, run_id)
+        launcher = record.data.get("launched_by") if record is not None else None
+        if launcher:
+            out[run_id] = str(launcher)
+    return out
 
 
 def latest_run_summary(study_root: str | Path) -> dict[str, Any] | None:
@@ -217,7 +234,16 @@ def stage_parameters(reviewer: Any) -> dict[str, Any]:
 class RunRecord:
     """Writes and updates ``_runs/<run_id>/run.yml`` for one run."""
 
-    def __init__(self, study_root: str | Path, run_id: str, source: str, *, options: Mapping[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        study_root: str | Path,
+        run_id: str,
+        source: str,
+        *,
+        options: Mapping[str, Any] | None = None,
+        launched_by: str | None = None,
+    ) -> None:
+        """*launched_by* defaults to the local identity of this process."""
         self.study_root = Path(study_root).expanduser().resolve()
         self.run_id = str(run_id)
         self.path = run_summary_path(self.study_root, self.run_id)
@@ -225,6 +251,7 @@ class RunRecord:
         self.data: dict[str, Any] = {
             "run_id": self.run_id,
             "source": str(source),
+            "launched_by": launched_by or local_identity(),
             "state": "running",
             "started_at": _utc_now(),
             "finished_at": None,
@@ -240,8 +267,18 @@ class RunRecord:
         }
 
     @classmethod
-    def start(cls, study_root: str | Path, source: str, run_id: str | None = None, *, options: Mapping[str, Any] | None = None) -> RunRecord:
-        record = cls(study_root, run_id or new_run_id(), source, options=options)
+    def start(
+        cls,
+        study_root: str | Path,
+        source: str,
+        run_id: str | None = None,
+        *,
+        options: Mapping[str, Any] | None = None,
+        launched_by: str | None = None,
+    ) -> RunRecord:
+        record = cls(
+            study_root, run_id or new_run_id(), source, options=options, launched_by=launched_by
+        )
         record.write()
         return record
 

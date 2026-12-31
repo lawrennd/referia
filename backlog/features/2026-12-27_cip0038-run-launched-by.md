@@ -2,12 +2,13 @@
 id: "2026-12-27_cip0038-run-launched-by"
 title: "Record who launched each run"
 category: "features"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-27"
-last_updated: "2026-12-27"
+last_updated: "2026-12-31"
 owner: "Neil Lawrence"
 github_issue: ""
+github_prs: [218]
 dependencies: []
 related_cips:
   - "0038"
@@ -24,10 +25,10 @@ so this is worth doing ahead of the session work.
 
 ## Acceptance Criteria
 
-- [ ] Runs from the command line, `RunButton` and page buttons all record `launched_by`
-- [ ] `RunButton` passes the user to the process it starts
-- [ ] `referia provenance` shows the launcher
-- [ ] Runs without the field show `unknown`
+- [x] Runs from the command line, `RunButton` and page buttons all record `launched_by`
+- [x] `RunButton` passes the user to the process it starts
+- [x] `referia provenance` shows the launcher
+- [x] Runs without the field show `unknown`
 
 ## Implementation Notes
 
@@ -46,3 +47,18 @@ identity of the server. Row records already hold `run_id`, so they need no chang
 ### 2026-12-27
 
 Task created with Proposed status.
+
+### 2026-12-31
+
+Done on branch `cip0038-launched-by`, with tests in `tests/test_cip0038_launched_by.py`.
+
+- The configured name is the environment variable `REFERIA_ACTOR`. If neither it nor the
+  operating system user is known, the run still goes ahead and shows `unknown`.
+- `RunButton` passes the name with a hidden `--launched-by` option. `_request_user` in
+  `referia/web/run_routes.py` is the one place to change when sessions exist.
+- `referia provenance` lists the launchers of each group of rows. The same settings run by
+  two people stay one group, so the mixed-settings warning is unaffected.
+- `launched_by` can reveal a user name if `_runs/` is committed to a public repository.
+  `REFERIA_ACTOR` can give a pseudonym instead, but that is not enough by itself: `run.yml`
+  already held full paths, which often include the user name. See
+  `2026-12-31_run-records-store-full-paths`.

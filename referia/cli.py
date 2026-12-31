@@ -215,7 +215,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "row, save, and move on (CIP-002D).  Stages before the run range "
             "are not run; their saved outputs must already exist.  After "
             "changing parameters, pass --refresh: filled rows are otherwise "
-            "kept."
+            "kept.  Each run's record (_runs/<run_id>/run.yml) names who "
+            "launched it: REFERIA_ACTOR if set, else your user name."
         ),
     )
     run.add_argument(
@@ -296,6 +297,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help=argparse.SUPPRESS,
     )
     run.add_argument("--run-id", dest="run_id", default=None, help=argparse.SUPPRESS)
+    # Set by RunButton, whose process would otherwise report the server's account.
+    run.add_argument("--launched-by", dest="launched_by", default=None, help=argparse.SUPPRESS)
     run.add_argument(
         "--compute-profile",
         dest="compute_profile",
@@ -1156,6 +1159,7 @@ def _run(args):
                     allow_partial=args.allow_partial,
                     entry_point=args.entry_point,
                     run_id=args.run_id,
+                    launched_by=args.launched_by,
                     compute_profile=args.compute_profile,
                     candidate_paths=args.candidate_paths,
                     on_event=_report,

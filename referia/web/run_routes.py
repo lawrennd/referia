@@ -49,6 +49,7 @@ from referia.assess.runner import (
     request_run_stop,
     stop_run_now,
 )
+from referia.identity import local_identity
 from referia.web.check_panel import is_failed, render_check_items
 from referia.web.path_safety import is_path_under_any_root
 from referia.web.render import _url_path_segment, run_button_name
@@ -196,6 +197,11 @@ def _run_log_path(root: Path, run_id: str) -> Path:
     return root / ".referia-run" / f"{run_id}.log"
 
 
+def _request_user(request: Request) -> str | None:
+    """Who is using the page: the server's local identity until sessions exist (CIP-0038)."""
+    return local_identity()
+
+
 def _run_command(request: Request, root: Path, settings: dict, run_id: str) -> list[str]:
     cmd = [
         sys.executable, "-m", "referia.cli", "run",
@@ -204,6 +210,10 @@ def _run_command(request: Request, root: Path, settings: dict, run_id: str) -> l
         "--entry-point", "web",
         "--run-id", run_id,
     ]
+    launcher = _request_user(request)
+    if launcher:
+        # One argument, so that a name starting with "-" is not read as an option.
+        cmd.append(f"--launched-by={launcher}")
     if settings["to"]:
         cmd += ["--to", settings["to"]]
     if settings["from_stage"]:
