@@ -61,6 +61,7 @@ enough for that: the paths are to be corrected, not removed.
 
 ## Related
 
+- Requirement: REQ-0021 (sharing the record)
 - CIP: 0030 (open question 1, whether to commit `_runs/`), 0038 (`launched_by`)
 - Backlog: `2026-12-27_cip0038-run-launched-by`, `2026-12-31_check-run-can-be-recreated`
 

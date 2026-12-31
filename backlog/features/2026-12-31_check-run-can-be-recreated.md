@@ -60,14 +60,15 @@ What the record holds today (checked 2026-12-31):
   separate folder, and it costs money where a stage makes paid calls.
 - **LLM replies** are not reproducible in general (CIP-0030). The most to expect is the same
   prompt, settings and model version, or the same cached reply.
-- **Hashes.** CIP-002E proposes input and output hashes on the same record, to decide what to
-  skip. There should be one set of hashes, so agree the format there first.
-  `stage_input_hashes` in `referia/assess/variants.py` already does this for variants.
+- **Hashes.** Part 1 of CIP-002E designs the file hashes and the comparison that this command
+  needs, shared with variant freshness. Wait for that CIP to be accepted. The hashes in its
+  Part 2 are of values, for each row, and answer a different question.
 - **Snapshots** hold file hashes from before a run, which may supply earlier inputs or outputs.
-- If the design grows beyond a check of the record, it needs a CIP. CIP-0030 is closed.
+- The command is step 5 of Part 1 there, as `referia check-run`.
 
 ## Related
 
+- Requirement: REQ-0021
 - CIP: 0030 (run records), 002E (input and output hashes)
 - Backlog: `2026-12-31_run-records-store-full-paths`, `2026-12-30_study-code-changes-not-noticed`
 
