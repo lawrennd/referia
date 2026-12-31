@@ -68,6 +68,7 @@ What the record holds today (checked 2026-12-31):
 
 ## Related
 
+- Requirement: REQ-0021
 - CIP: 0030 (run records), 002E (input and output hashes)
 - Backlog: `2026-12-31_run-records-store-full-paths`, `2026-12-30_study-code-changes-not-noticed`
 

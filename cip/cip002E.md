@@ -5,7 +5,7 @@ id: "002E"
 last_updated: "2026-12-31"
 status: "Proposed"
 compressed: false
-related_requirements: ["0010", "0011", "001E"]
+related_requirements: ["0010", "0011", "001E", "0021"]
 related_cips: ["002B", "002D", "002F", "0030", "0045"]
 tags:
 - cip
@@ -302,7 +302,6 @@ Interactive use is unchanged. Session hashes change value, which has no lasting 
 
 - Should page buttons record file hashes? A page works on data loaded earlier, so hashing the files at the time of a press could describe the wrong version. Proposed: not at first. Record that they were not hashed, and do not move the pointer.
 - Is one CIP right for both parts? Proposed: yes, while they share a record and are still being designed. If Part 1 is ready well before Part 2, split Part 2 off rather than hold Part 1 back.
-- No requirement says that a run can be checked or recreated. Proposed: add one before this CIP is accepted.
 
 **Part 2**
 
@@ -314,6 +313,7 @@ Interactive use is unchanged. Session hashes change value, which has no lasting 
 - REQ-0010: compute is stateless and stores hold the results
 - REQ-0011: store status is visible to the reviewer
 - REQ-001E: an analyst can see what is out of date, and why
+- REQ-0021: an analyst can tell what a run used, and whether it could be made again (Part 1). Its "Later" criterion, running an old run again, is left to a further CIP
 
 REQ-0010 rules out hidden "already run, skip" state. The record must therefore appear in store status, and deleting it must never lose results.
 
