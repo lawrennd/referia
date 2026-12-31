@@ -20,6 +20,7 @@ Contents
    quickstart
    usage/config_dialect
    usage/catalog_schedule
+   usage/run_records
    modules/assess
    modules/config
    modules/util

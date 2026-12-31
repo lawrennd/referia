@@ -6,7 +6,9 @@ launched it (CIP-0038), the study's git state, the package versions, the
 options, each stage's parameters as loaded, and row counts for each button.
 
 The summary holds counts and settings only. It never holds row values,
-extracted phrases, source text, index keys or API keys.
+extracted phrases, source text, index keys or API keys. The study, stages and
+primary study are named by relative paths, so that a record can be shared and
+still leads to the same files in another copy of the study.
 """
 
 from __future__ import annotations
@@ -141,6 +143,34 @@ def study_git_state(root: str | Path) -> tuple[str | None, bool | None]:
     return head.strip() or None, dirty
 
 
+def study_repo_path(root: str | Path) -> str | None:
+    """Path of *root* within its git repository (``.`` at the top); ``None`` outside git."""
+    prefix = _git(Path(root).expanduser(), "rev-parse", "--show-prefix")
+    if prefix is None:
+        return None
+    return prefix.rstrip("\r\n").rstrip("/") or "."
+
+
+def _path_in_study(path: str | Path, study_root: Path) -> str | None:
+    """*path* relative to the resolved *study_root*, or ``None`` when it is outside.
+
+    Links are not followed: a variant's stage files are links into the
+    primary study, but belong to the variant.
+    """
+    full = Path(os.path.abspath(study_root / Path(path).expanduser()))
+    for parent in full.parents:
+        if parent == study_root or parent.resolve() == study_root:
+            return full.relative_to(parent).as_posix()
+    return None
+
+
+def _folder_pattern(folder: Path) -> re.Pattern[str] | None:
+    """Match *folder* in text, but not a longer name that starts the same way."""
+    if folder == folder.parent:  # the top of the disk is in every path
+        return None
+    return re.compile(re.escape(str(folder)) + r"(?![\w-]|\.\w)(?P<sep>[/\\]?)")
+
+
 def _package_dir(name: str) -> Path | None:
     try:
         module = __import__(name)
@@ -245,6 +275,7 @@ class RunRecord:
     ) -> None:
         """*launched_by* defaults to the local identity of this process."""
         self.study_root = Path(study_root).expanduser().resolve()
+        self.primary_root: Path | None = None
         self.run_id = str(run_id)
         self.path = run_summary_path(self.study_root, self.run_id)
         commit, dirty = study_git_state(self.study_root)
@@ -257,7 +288,11 @@ class RunRecord:
             "finished_at": None,
             "last_updated_at": None,
             "error": None,
-            "study": {"root": str(self.study_root), "commit": commit, "dirty": dirty},
+            "study": {
+                "root": study_repo_path(self.study_root),
+                "commit": commit,
+                "dirty": dirty,
+            },
             "packages": {name: package_info(name) for name in RECORDED_PACKAGES},
             "variant": None,
             "accepted": None,
@@ -294,6 +329,7 @@ class RunRecord:
             return None
         record = cls.__new__(cls)
         record.study_root = Path(study_root).expanduser().resolve()
+        record.primary_root = None
         record.run_id = str(run_id)
         record.path = path
         record.data = data
@@ -302,6 +338,48 @@ class RunRecord:
     @property
     def state(self) -> str:
         return str(self.data.get("state"))
+
+    def set_variant(self, name: str, primary_root: str | Path) -> None:
+        """Say that this is a run of variant *name* of the study at *primary_root*."""
+        primary = Path(primary_root).expanduser().resolve()
+        self.primary_root = primary
+        self.data["variant"] = name
+        self.data["primary_root"] = (
+            Path(os.path.relpath(primary, self.study_root)).as_posix()
+            if self.study_root.is_relative_to(primary)
+            else None
+        )
+
+    def shareable_text(self, text: str) -> str:
+        """*text* without the full paths of the study, its primary or the home folder.
+
+        Paths in the study become relative to it, and the others start with
+        ``<primary>`` or ``~``. Other full paths are left as they are.
+        """
+        folders = {self.study_root: "<study>"}
+        if self.primary_root is not None:
+            folders.setdefault(self.primary_root, "<primary>")
+        try:
+            home = Path.home()
+        except RuntimeError:
+            pass
+        else:
+            folders.setdefault(home, "~")
+            folders.setdefault(home.resolve(), "~")
+        text = str(text)
+        for folder in sorted(folders, key=lambda f: len(str(f)), reverse=True):
+            pattern = _folder_pattern(folder)
+            if pattern is None:
+                continue
+            label = folders[folder]
+
+            def _short(match: re.Match[str], label: str = label) -> str:
+                if label == "<study>" and match["sep"]:
+                    return ""
+                return label + match["sep"]
+
+            text = pattern.sub(_short, text)
+        return text
 
     def _stage(self, stage_id: str) -> dict[str, Any]:
         sid = str(stage_id)
@@ -313,9 +391,13 @@ class RunRecord:
         return entry
 
     def stage_started(self, stage_id: str, path: str | Path | None = None, *, write: bool = True) -> None:
+        """Record the stage's file; one outside the study is recorded by name only."""
         entry = self._stage(stage_id)
         if path is not None:
-            entry["path"] = str(path)
+            relative = _path_in_study(path, self.study_root)
+            entry["path"] = relative or Path(path).name
+            if relative is None:
+                entry["outside_study"] = True
         if write:
             self.write()
 
@@ -364,7 +446,10 @@ class RunRecord:
         if total is not None:
             button["rows_total"] = int(total)
         if errors is not None:
-            button["errors"] = list(errors)
+            button["errors"] = [
+                {**e, "error": self.shareable_text(e["error"])} if "error" in e else e
+                for e in errors
+            ]
         if write:
             self.write()
 
@@ -375,7 +460,11 @@ class RunRecord:
 
     def stage_checks(self, stage_id: str, results: list[Mapping[str, Any]], *, write: bool = True) -> None:
         """Record a stage's check results (CIP-0030 Part 3)."""
-        self._stage(stage_id)["checks"] = [_plain(dict(r)) for r in results]
+        entries = [_plain(dict(r)) for r in results]
+        for entry in entries:
+            if entry.get("problems"):
+                entry["problems"] = [self.shareable_text(p) for p in entry["problems"]]
+        self._stage(stage_id)["checks"] = entries
         if write:
             self.write()
 
@@ -390,7 +479,7 @@ class RunRecord:
         self.data["state"] = str(state)
         self.data["finished_at"] = _utc_now()
         if error:
-            self.data["error"] = str(error)
+            self.data["error"] = self.shareable_text(error)
         self.write()
 
     def write(self) -> None:
