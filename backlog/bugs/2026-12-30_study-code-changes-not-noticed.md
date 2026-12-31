@@ -121,7 +121,7 @@ Found while checking how far results from a study pipeline can be verified. Repr
 `cip0045-reused-results`, at `29bd206`.
 
 Accepted, and fixed on branch `study-code-freshness`. vongole follows the imports, on its branch
-`study-source-digests`, which has to merge first; `uv.lock` here then needs the new vongole.
+`study-source-digests`, merged as its PR 65. `uv.lock` here uses that version.
 
 - A stage's record holds the files that its code came from, so freshness only compares their
   digests. Which files a function uses cannot change unless one of them does.
