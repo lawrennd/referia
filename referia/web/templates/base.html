@@ -653,6 +653,17 @@
         });
       })();
 
+      /* Create a PDF's iframe when its entry is first opened.  Browsers stop
+         creating frames after about 1,000 on a page, so a long inline list
+         cannot hold one for every document.  "toggle" does not bubble, hence
+         the capture; it also fires for entries reopened by the script below. */
+      document.addEventListener("toggle", function (evt) {
+        var d = evt.target;
+        if (!d || !d.open || !d.classList.contains("pdf-entry")) return;
+        var held = d.querySelector("template.pdf-frame-template");
+        if (held) held.replaceWith(held.content.cloneNode(true));
+      }, true);
+
       /* Keep <details> open/closed across HTMX index swaps — PDFs on the
          left (pdf-entry / data-doc-key) and review-form sections on the
          right (review-section / data-section-key). */

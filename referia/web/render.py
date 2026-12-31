@@ -2153,6 +2153,25 @@ def render_listing_window_nav(
     )
 
 
+def _deferred_pdf_frame(src: str, label: str) -> str:
+    """Return the frame for a collapsed PDF, held back until it is opened.
+
+    A closed ``<details>`` does not hold back an iframe inside it, even with
+    ``loading="lazy"``: browsers still create the frame, may fetch the PDF, and
+    stop creating frames after about 1,000 on a page, which leaves the later
+    documents of a long inline list blank.  A ``<template>`` creates nothing;
+    the script in ``base.html`` copies it out when the entry is first opened.
+
+    :param src: Escaped document URL.
+    :param label: Escaped document label, used as the frame's title.
+    """
+    return (
+        f'<template class="pdf-frame-template">'
+        f'<iframe class="pdf-frame" src="{src}" title="{label}" '
+        f'loading="lazy"></iframe></template>'
+    )
+
+
 def _listing_row_documents(
     pdfs: list[dict] | None, data: dict, idx: Any, prefix: str = ""
 ) -> list[str]:
@@ -2175,8 +2194,7 @@ def _listing_row_documents(
             # and a key shared by every row would open all of them at once.
             f'<details class="entry-detail pdf-entry">'
             f"<summary>{label}</summary>"
-            f'<iframe class="pdf-frame" src="{src}" title="{label}" '
-            f'loading="lazy"></iframe>'
+            f'{_deferred_pdf_frame(src, label)}'
             f'<p class="pdf-open"><a href="{src}" target="_blank" '
             f'rel="noopener noreferrer">Open in a new tab</a></p>'
             f"</details>"
@@ -2227,7 +2245,7 @@ def render_inline_listing(
 
     An entry's optional ``pdfs`` (``list_pdf_entries`` for that row) adds
     a closed ``<details>`` per existing, visible ``localpdf``/``editpdf``
-    file; its lazy iframe loads only when opened. *document_prefix* is the
+    file; its iframe is created only when opened. *document_prefix* is the
     root-server config path for the ``/record-document`` URL.
 
     *documents* are per-row Create-document actions (e.g. Email feedback).
@@ -2635,8 +2653,7 @@ def render_document_panel(
         parts.append(f"<summary>{label}</summary>")
         if entry.get("exists"):
             parts.append(
-                f'<iframe class="pdf-frame" src="{src}" title="{label}" '
-                f'loading="lazy"></iframe>'
+                f'{_deferred_pdf_frame(src, label)}'
                 f'<p class="pdf-open"><a href="{src}" target="_blank" '
                 f'rel="noopener noreferrer">Open in a new tab</a></p>'
             )
