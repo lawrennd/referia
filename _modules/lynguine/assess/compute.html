@@ -111,6 +111,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.resolve_arg_types"><code class="docutils literal notranslate"><span class="pre">Compute.resolve_arg_types()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_all"><code class="docutils literal notranslate"><span class="pre">Compute.run_all()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_date"><code class="docutils literal notranslate"><span class="pre">Compute.run_date</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_pipeline"><code class="docutils literal notranslate"><span class="pre">Compute.run_pipeline()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger"><code class="docutils literal notranslate"><span class="pre">Compute.setup_logger()</span></code></a></li>
 </ul>
@@ -893,6 +894,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..config.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Context</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..util.dates</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_run_date</span><span class="p">,</span> <span class="n">current_run_date</span><span class="p">,</span> <span class="n">run_scope</span><span class="p">,</span> <span class="n">today_function</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">extract_full_filename</span><span class="p">,</span> <span class="n">isna</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..util.text</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">audit_extract_anonymisation</span><span class="p">,</span>
@@ -1429,6 +1431,10 @@
 <span class="sd">        _liquid_env: The liquid template environment for rendering templates.</span>
 <span class="sd">        logger: Logger instance for logging messages.</span>
 <span class="sd">    """</span>
+
+    <span class="c1"># The application's run date, and one that the flow being loaded sets (CIP-0044).</span>
+    <span class="n">_run_date</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_flow_run_date</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1439,6 +1445,7 @@
         <span class="n">minimum_evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"L1"</span><span class="p">,</span>
         <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">run_date</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the compute object.</span>
 
@@ -1457,6 +1464,8 @@
 <span class="sd">        :param minimum_evidence: Minimum vongole evidence level for admissions.</span>
 <span class="sd">        :param candidate_paths: Operator-supplied candidate paths (development only).</span>
 <span class="sd">        :param project_root: Project root confining ``candidate_paths``.</span>
+<span class="sd">        :param run_date: The date of the run (CIP-0044). By default, that of the</span>
+<span class="sd">            ``run_scope`` that is open, if any. It is never the current date.</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">.select</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -1476,6 +1485,7 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"candidate_paths is only valid when compute_profile='development'"</span>
             <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_run_date</span> <span class="o">=</span> <span class="n">check_run_date</span><span class="p">(</span><span class="n">run_date</span><span class="p">)</span> <span class="ow">or</span> <span class="n">current_run_date</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_compute_profile</span> <span class="o">=</span> <span class="n">profile</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_minimum_evidence</span> <span class="o">=</span> <span class="n">minimum_evidence</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_compose_registry</span> <span class="o">=</span> <span class="n">profile</span> <span class="ow">in</span> <span class="n">_REGISTRY_PROFILES</span>
@@ -1518,6 +1528,11 @@
         <span class="c1"># Session-local input-hash memo (CIP-001F): keyed by</span>
         <span class="c1"># ``(index, function_name, field_tuple)`` → digest string.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_input_memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run_date</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The date of the run: the flow's own, or else the application's (CIP-0044)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_flow_run_date</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_date</span> <span class="ow">or</span> <span class="n">current_run_date</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_record_candidate_used</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">with</span> <span class="n">_CANDIDATES_LOCK</span><span class="p">:</span>
@@ -2667,23 +2682,30 @@
         
     <span class="k">def</span><span class="w"> </span><span class="nf">_access_compute_functions_list</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Lynguine access-only compute entries (CIP-0021 access namespace)."""</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..util</span><span class="w"> </span><span class="kn">import</span> <span class="n">liquid</span>
+
+        <span class="c1"># Changed settings belong to this engine, so the function must be given it.</span>
+        <span class="n">standard</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_uses_standard_liquid</span><span class="p">()</span>
         <span class="k">return</span> <span class="p">[</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"render_liquid"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">render_liquid</span><span class="p">,</span>
-                <span class="s2">"context"</span> <span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="c1"># compute context required for liquid_env</span>
+                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">liquid</span><span class="o">.</span><span class="n">render_liquid</span> <span class="k">if</span> <span class="n">standard</span> <span class="k">else</span> <span class="n">render_liquid</span><span class="p">,</span>
+                <span class="s2">"context"</span> <span class="p">:</span> <span class="ow">not</span> <span class="n">standard</span><span class="p">,</span>
                 <span class="s2">"default_args"</span> <span class="p">:</span> <span class="p">{</span>
                 <span class="p">},</span>
                 <span class="s2">"docstr"</span><span class="p">:</span> <span class="s2">"Render a liquid template."</span><span class="p">,</span>
             <span class="p">},</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span> <span class="p">:</span> <span class="s2">"today"</span><span class="p">,</span>
-                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">strftime</span><span class="p">,</span>
+                <span class="s2">"function"</span> <span class="p">:</span> <span class="n">today_function</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">run_date</span><span class="p">),</span>
                 <span class="s2">"context"</span> <span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="c1"># no compute context required</span>
                 <span class="s2">"default_args"</span><span class="p">:</span> <span class="p">{</span>
                     <span class="s2">"format"</span><span class="p">:</span> <span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">"</span><span class="p">,</span>
                 <span class="p">},</span>
-                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="s2">"Return today's date as a string."</span><span class="p">,</span>
+                <span class="s2">"docstr"</span> <span class="p">:</span> <span class="p">(</span>
+                    <span class="s2">"Deprecated: use the constant run_date. Returns the run date, "</span>
+                    <span class="s2">"or the current date if the run has none."</span>
+                <span class="p">),</span>
             <span class="p">},</span>
             <span class="p">{</span>
                 <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"document_segment"</span><span class="p">,</span>
@@ -2843,15 +2865,19 @@
 <span class="sd">        the scope themselves; nested scopes reuse the outer snapshot.</span>
 <span class="sd">        Functions registered while the scope is open are not seen until it</span>
 <span class="sd">        closes.</span>
+
+<span class="sd">        This also opens a ``run_scope``, so that stores read during the run have its</span>
+<span class="sd">        date, and a warning about the clock is given once (CIP-0044).</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"_function_list_snapshot"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">yield</span>
             <span class="k">return</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_function_list_snapshot</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="k">yield</span>
-        <span class="k">finally</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_function_list_snapshot</span> <span class="o">=</span> <span class="kc">None</span></div>
+        <span class="k">with</span> <span class="n">run_scope</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">run_date</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_function_list_snapshot</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_functions_list</span><span class="p">()</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">yield</span>
+            <span class="k">finally</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_function_list_snapshot</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_function_list</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
@@ -2910,12 +2936,33 @@
 <span class="sd">        :type interface: lynguine.config.interface.Interface or dict</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">..util.liquid</span><span class="w"> </span><span class="kn">import</span> <span class="n">lax_environment</span><span class="p">,</span> <span class="n">register_liquid_filters</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..util.liquid</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">environment_settings</span><span class="p">,</span>
+            <span class="n">lax_environment</span><span class="p">,</span>
+            <span class="n">register_liquid_filters</span><span class="p">,</span>
+        <span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_liquid_env</span> <span class="o">=</span> <span class="n">lax_environment</span><span class="p">()</span>
-        <span class="n">register_liquid_filters</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_liquid_env</span><span class="p">)</span></div>
+        <span class="n">register_liquid_filters</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_liquid_env</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_standard_liquid</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_liquid_env</span><span class="p">,</span>
+            <span class="n">environment_settings</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_liquid_env</span><span class="p">),</span>
+        <span class="p">)</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_uses_standard_liquid</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether this engine still has lynguine's own Liquid settings (CIP-0044).</span>
+
+<span class="sd">        False if ``add_liquid_filters``, or anything else, has changed them.</span>
+<span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">..util.liquid</span><span class="w"> </span><span class="kn">import</span> <span class="n">environment_settings</span>
+
+        <span class="n">env</span><span class="p">,</span> <span class="n">settings</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_standard_liquid"</span><span class="p">,</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_liquid_env</span> <span class="ow">is</span> <span class="n">env</span>
+            <span class="ow">and</span> <span class="n">environment_settings</span><span class="p">(</span><span class="n">env</span><span class="p">)</span> <span class="o">==</span> <span class="n">settings</span>
+        <span class="p">)</span>
 
 <div class="viewcode-block" id="Compute.add_liquid_filters">
 <a class="viewcode-back" href="../../../modules/assess.html#referia.assess.compute.Compute.add_liquid_filters">[docs]</a>
@@ -2942,6 +2989,7 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">run_date</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Create a Compute instance from an interface.</span>
@@ -2954,19 +3002,22 @@
 <span class="sd">        :param compute_profile: Optional profile override (CIP-0021 / CIP-0025).</span>
 <span class="sd">        :param candidate_paths: Operator-supplied candidate paths (development only).</span>
 <span class="sd">        :param project_root: Project root confining ``candidate_paths``.</span>
+<span class="sd">        :param run_date: The date of the run (CIP-0044).</span>
 <span class="sd">        :return: A new Compute instance.</span>
 <span class="sd">        :rtype: Compute</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Interface</span><span class="p">)):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Interface must be a dictionary or of type Interface."</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">project_root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
-                <span class="n">interface</span><span class="p">,</span>
-                <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
-                <span class="n">candidate_paths</span><span class="o">=</span><span class="n">candidate_paths</span><span class="p">,</span>
-                <span class="n">project_root</span><span class="o">=</span><span class="n">project_root</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span></div>
+        <span class="c1"># The scope gives the date to a subclass whose constructor does not take one.</span>
+        <span class="k">with</span> <span class="n">run_scope</span><span class="p">(</span><span class="n">run_date</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">candidate_paths</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">project_root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
+                    <span class="n">interface</span><span class="p">,</span>
+                    <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">,</span>
+                    <span class="n">candidate_paths</span><span class="o">=</span><span class="n">candidate_paths</span><span class="p">,</span>
+                    <span class="n">project_root</span><span class="o">=</span><span class="n">project_root</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="n">compute_profile</span><span class="o">=</span><span class="n">compute_profile</span><span class="p">)</span></div>
 
        
     <span class="c1"># Render a string output</span>

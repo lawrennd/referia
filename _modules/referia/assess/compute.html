@@ -111,6 +111,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep"><code class="docutils literal notranslate"><span class="pre">Compute.prep()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.resolve_arg_types"><code class="docutils literal notranslate"><span class="pre">Compute.resolve_arg_types()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_all"><code class="docutils literal notranslate"><span class="pre">Compute.run_all()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_date"><code class="docutils literal notranslate"><span class="pre">Compute.run_date</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.run_pipeline"><code class="docutils literal notranslate"><span class="pre">Compute.run_pipeline()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.setup_logger"><code class="docutils literal notranslate"><span class="pre">Compute.setup_logger()</span></code></a></li>
 </ul>
@@ -1077,6 +1078,7 @@
         <span class="n">minimum_evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"L1"</span><span class="p">,</span>
         <span class="n">candidate_paths</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">project_root</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">run_date</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Initialize the compute object.</span>
 
@@ -1099,6 +1101,7 @@
 <span class="sd">        :param minimum_evidence: Minimum vongole evidence level for admissions.</span>
 <span class="sd">        :param candidate_paths: Confined candidate module/package paths (development only).</span>
 <span class="sd">        :param project_root: Confinement root for ``candidate_paths``.</span>
+<span class="sd">        :param run_date: The date of the run, a ``datetime.date`` (lynguine CIP-0044).</span>
 <span class="sd">        :return: None</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span> <span class="o">=</span> <span class="n">interface</span>
@@ -1145,6 +1148,8 @@
         <span class="p">):</span>
             <span class="n">super_kwargs</span><span class="p">[</span><span class="s2">"candidate_paths"</span><span class="p">]</span> <span class="o">=</span> <span class="n">candidate_paths</span>
             <span class="n">super_kwargs</span><span class="p">[</span><span class="s2">"project_root"</span><span class="p">]</span> <span class="o">=</span> <span class="n">project_root</span>
+        <span class="k">if</span> <span class="n">run_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">super_kwargs</span><span class="p">[</span><span class="s2">"run_date"</span><span class="p">]</span> <span class="o">=</span> <span class="n">run_date</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="o">**</span><span class="n">super_kwargs</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_named_store_status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">llm_cache_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
