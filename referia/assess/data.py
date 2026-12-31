@@ -282,6 +282,7 @@ class CustomDataFrame(data.CustomDataFrame):
         *,
         candidate_paths=None,
         project_root=None,
+        run_date=None,
     ):
         """
         Construct a CustomDataFrame from an interface object.
@@ -305,6 +306,7 @@ class CustomDataFrame(data.CustomDataFrame):
         :param compute_profile: Optional profile override.
         :param candidate_paths: Confined candidate paths (development profile only).
         :param project_root: Confinement root for ``candidate_paths``.
+        :param run_date: The date of the run, a ``datetime.date`` (lynguine CIP-0044).
         :return: A CustomDataFrame object.
         :rtype: CustomDataFrame
         """
@@ -321,6 +323,8 @@ class CustomDataFrame(data.CustomDataFrame):
         ):
             flow_kwargs["candidate_paths"] = candidate_paths
             flow_kwargs["project_root"] = project_root
+        if run_date is not None:
+            flow_kwargs["run_date"] = run_date
         cdf = super().from_flow(interface, **flow_kwargs)
 
         # Now augment column names for any columns that don't have explicit mappings
@@ -1602,6 +1606,7 @@ class CustomDataFrame(data.CustomDataFrame):
         *,
         candidate_paths=None,
         project_root=None,
+        run_date=None,
     ) -> Compute:
         """
         Resolve a Compute engine from an instance, config, or interface.
@@ -1618,6 +1623,7 @@ class CustomDataFrame(data.CustomDataFrame):
         :param compute_profile: Optional profile override.
         :param candidate_paths: Confined candidate paths (development profile only).
         :param project_root: Confinement root for ``candidate_paths``.
+        :param run_date: The date of the run, a ``datetime.date`` (lynguine CIP-0044).
         :return: A referia.assess.compute.Compute object (unless overridden).
         """
         flow_kwargs = {
@@ -1632,5 +1638,7 @@ class CustomDataFrame(data.CustomDataFrame):
         ):
             flow_kwargs["candidate_paths"] = candidate_paths
             flow_kwargs["project_root"] = project_root
+        if run_date is not None:
+            flow_kwargs["run_date"] = run_date
         return super().compute_from_flow(interface, **flow_kwargs)
            
