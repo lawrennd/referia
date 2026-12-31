@@ -57,5 +57,7 @@ Done on branch `cip0038-launched-by`, with tests in `tests/test_cip0038_launched
   `referia/web/run_routes.py` is the one place to change when sessions exist.
 - `referia provenance` lists the launchers of each group of rows. The same settings run by
   two people stay one group, so the mixed-settings warning is unaffected.
-- `run.yml` now contains a user name. A study that commits `_runs/` to a public repository
-  will publish it, unless `REFERIA_ACTOR` is set to something else.
+- `launched_by` can reveal a user name if `_runs/` is committed to a public repository.
+  `REFERIA_ACTOR` can give a pseudonym instead, but that is not enough by itself: `run.yml`
+  already held full paths, which often include the user name. See
+  `2026-12-31_run-records-store-full-paths`.
