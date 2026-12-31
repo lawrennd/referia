@@ -209,6 +209,7 @@ class Compute(LynguineCompute):
         minimum_evidence: str = "L1",
         candidate_paths=None,
         project_root=None,
+        run_date=None,
     ):
         """Initialize the compute object.
 
@@ -231,6 +232,7 @@ class Compute(LynguineCompute):
         :param minimum_evidence: Minimum vongole evidence level for admissions.
         :param candidate_paths: Confined candidate module/package paths (development only).
         :param project_root: Confinement root for ``candidate_paths``.
+        :param run_date: The date of the run, a ``datetime.date`` (lynguine CIP-0044).
         :return: None
         """
         self._interface = interface
@@ -277,6 +279,8 @@ class Compute(LynguineCompute):
         ):
             super_kwargs["candidate_paths"] = candidate_paths
             super_kwargs["project_root"] = project_root
+        if run_date is not None:
+            super_kwargs["run_date"] = run_date
         super().__init__(interface, **super_kwargs)
 
     def _named_store_status(self, llm_cache_dir=None, data=None, **kwargs):
