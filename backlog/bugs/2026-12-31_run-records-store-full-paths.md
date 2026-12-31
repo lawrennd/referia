@@ -25,18 +25,21 @@ often include the user's home folder, and so their user name. CIP-0030 proposes 
 
 **Reproduced on 2026-12-31** by running a synthetic study:
 
-| Field in `run.yml` | Holds | Could hold |
+| Field in `run.yml` | Holds | Should hold |
 |---|---|---|
-| `study.root` | Full path of the study | `.`, or nothing |
+| `study.root` | Full path of the study | Its path within the git repository, which locates it together with `commit` |
 | `stages[].path` | Full path of the stage file | Path relative to the study |
 | `primary_root` (variant runs only, seen in the code) | Full path of the primary study | Path relative to the variant |
 
-Full paths also make records from two machines differ when nothing else does.
+Full paths also fail on any other machine, so they cannot be used to check whether the run
+could be recreated (`2026-12-31_check-run-can-be-recreated`). The replacements must be good
+enough for that: the paths are to be corrected, not removed.
 
 ## Acceptance Criteria
 
 - [ ] A new `run.yml` holds no full path in these three fields, for command line, `RunButton`
       and page runs, and for a variant's run
+- [ ] In a copy of the study at another path, the recorded paths lead to the same files
 - [ ] A stage file outside the study root is recorded without its full path
 - [ ] Error messages saved in `error` and in button `errors` do not reveal the study's full path
 - [ ] Records made before this can still be read, and are not rewritten
@@ -47,7 +50,7 @@ Full paths also make records from two machines differ when nothing else does.
 
 - The fields are written in `RunRecord.__init__` and `RunRecord.stage_started`
   (`referia/assess/run_record.py`), and in `execute_run` (`referia/assess/pipeline_run.py`).
-- A search of `referia` found nothing that reads these three fields back from `run.yml`.
+- A search of `referia` found nothing that reads these three fields back from `run.yml` today.
   Check studies' own code before changing them.
 - A variant's own manifest also has a `primary_root`, which is read in several places. Leave
   that one alone: `_variants/` is meant to be ignored by git.
@@ -59,7 +62,7 @@ Full paths also make records from two machines differ when nothing else does.
 ## Related
 
 - CIP: 0030 (open question 1, whether to commit `_runs/`), 0038 (`launched_by`)
-- Backlog: `2026-12-27_cip0038-run-launched-by`
+- Backlog: `2026-12-27_cip0038-run-launched-by`, `2026-12-31_check-run-can-be-recreated`
 
 ## Progress Updates
 
