@@ -2,7 +2,7 @@
 id: "2026-12-31_run-records-store-full-paths"
 title: "Run records store full paths, which can reveal a user name"
 category: "bugs"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-31"
 last_updated: "2026-12-31"
@@ -37,13 +37,13 @@ enough for that: the paths are to be corrected, not removed.
 
 ## Acceptance Criteria
 
-- [ ] A new `run.yml` holds no full path in these three fields, for command line, `RunButton`
+- [x] A new `run.yml` holds no full path in these three fields, for command line, `RunButton`
       and page runs, and for a variant's run
-- [ ] In a copy of the study at another path, the recorded paths lead to the same files
-- [ ] A stage file outside the study root is recorded without its full path
-- [ ] Error messages saved in `error` and in button `errors` do not reveal the study's full path
-- [ ] Records made before this can still be read, and are not rewritten
-- [ ] The documentation says what a committed `run.yml` reveals, including `launched_by`, and
+- [x] In a copy of the study at another path, the recorded paths lead to the same files
+- [x] A stage file outside the study root is recorded without its full path
+- [x] Error messages saved in `error` and in button `errors` do not reveal the study's full path
+- [x] Records made before this can still be read, and are not rewritten
+- [x] The documentation says what a committed `run.yml` reveals, including `launched_by`, and
       how to use `REFERIA_ACTOR` to give a pseudonym
 
 ## Implementation Notes
@@ -70,3 +70,14 @@ enough for that: the paths are to be corrected, not removed.
 ### 2026-12-31
 
 Task created with Proposed status.
+
+Fixed on branch `run-record-paths`:
+
+- `study.root` is the path within the git repository, `.` at its top, or empty outside git.
+- `stages[].path` is relative to the study. A stage file outside it is recorded by name, marked
+  `outside_study: true` as in CIP-002E.
+- `primary_root` is relative to the variant.
+- In `error`, button `errors` and check `problems`, paths in the study become relative, and
+  those in the primary study or home folder start with `<primary>` or `~`. Other full paths in
+  a message are left as they are, and the documentation says so.
+- A search of the other repositories' Python and R code found nothing that reads `run.yml`.

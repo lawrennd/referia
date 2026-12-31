@@ -63,11 +63,11 @@ def test_completed_run_writes_every_field(tmp_path):
     assert summary["finished_at"] and summary["error"] is None
     assert summary["variant"] is None
     assert summary["options"] == {"refresh": False, "allow_partial": False}
-    assert summary["study"]["root"] == str(root.resolve())
+    assert summary["study"]["root"] is None  # the study is not in a git repository
     assert summary["packages"]["referia"]["version"]
     assert [s["id"] for s in summary["stages"]] == ["01_copy", "02_more"]
     first = summary["stages"][0]
-    assert first["saved"] is True and first["path"].endswith("01_copy.md")
+    assert first["saved"] is True and first["path"] == "01_copy.md"
     assert first["parameters"] == {"n_boot": 7, "label": "first"}
     assert first["buttons"] == [{
         "field": "_copy", "rows_total": 2, "rows_run": 2,

@@ -136,8 +136,8 @@ def test_variant_run_record_and_snapshot(study):
 
     run_yml = yaml.safe_load((folder / "_runs" / second.run_id / "run.yml").read_text(encoding="utf-8"))
     assert run_yml["variant"] == "z"
-    assert Path(run_yml["primary_root"]) == study.resolve()
-    assert Path(run_yml["study"]["root"]) == folder.resolve()
+    assert (folder / run_yml["primary_root"]).resolve() == study.resolve()
+    assert run_yml["study"]["root"] is None  # the study is not in a git repository
 
     assert second.snapshot
     assert [s["name"] for s in list_snapshots(folder)] == [second.snapshot]

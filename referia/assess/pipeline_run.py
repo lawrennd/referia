@@ -593,17 +593,22 @@ def _check_linked_unchanged(before: Mapping[str, tuple[int, int]], stage_id: str
 
 
 def failure_causes(
-    failures: Mapping[Any, BaseException], *, limit: int = 3, width: int = 200
+    failures: Mapping[Any, BaseException],
+    *,
+    limit: int = 3,
+    width: int = 200,
+    clean: Callable[[str], str] = str,
 ) -> list[dict[str, Any]]:
     """Group row failures by exception type and message, most common first.
 
     Messages are truncated to *width* characters because provider errors can
-    echo request text.
+    echo request text. *clean* is applied first, so that a path it removes is
+    not cut in two.
     """
     counts: dict[str, int] = {}
     first: dict[str, str] = {}
     for idx, exc in failures.items():
-        text = f"{type(exc).__name__}: {exc}".splitlines()[0][:width]
+        text = clean(f"{type(exc).__name__}: {exc}".splitlines()[0])[:width]
         counts[text] = counts.get(text, 0) + 1
         first.setdefault(text, str(idx))
     ranked = sorted(counts, key=lambda t: -counts[t])[:limit]
@@ -763,8 +768,7 @@ def execute_run(
         launched_by=launched_by,
     )
     if variant is not None:
-        record.data["variant"] = variant["name"]
-        record.data["primary_root"] = str(variant["primary_root"])
+        record.set_variant(variant["name"], variant["primary_root"])
         record.write()
     try:
         if snapshot:
@@ -840,7 +844,11 @@ def execute_run(
                     raise PipelineRunError(
                         f"{stage.id}: button {field!r} has no compute"
                     )
-                causes = failure_causes(out.failures) if out.failures else []
+                causes = (
+                    failure_causes(out.failures, clean=record.shareable_text)
+                    if out.failures
+                    else []
+                )
                 record.button_counts(
                     stage.id,
                     field,
