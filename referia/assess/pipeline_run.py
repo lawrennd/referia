@@ -703,12 +703,16 @@ def execute_run(
     on_event: Callable[[str, Mapping[str, Any]], None] | None = None,
     accept: Mapping[str, str] | None = None,
     snapshot: bool = True,
+    launched_by: str | None = None,
 ) -> RunResult:
     """Run every stage marked ``run`` in *plan*, holding the study-root lock.
 
     With *snapshot*, run stages that already have output are copied to
     ``_snapshots/`` first (CIP-0030); if that fails the run stops before any
     stage opens.
+
+    *launched_by* names who started the run, and defaults to the local
+    identity of this process (CIP-0038).
 
     Raises :class:`PipelineRunError` before taking the lock when a stage
     outside the run range lacks its saved output, or when *accept* names a
@@ -756,6 +760,7 @@ def execute_run(
         source_for_entry_point(entry_point),
         lock.run_id,
         options={"refresh": bool(plan.refresh), "allow_partial": bool(allow_partial)},
+        launched_by=launched_by,
     )
     if variant is not None:
         record.data["variant"] = variant["name"]

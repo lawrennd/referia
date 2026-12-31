@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .row_records import UNKNOWN, _is_missing_scalar, read_stage_records, stage_records_path
+from .run_record import run_launchers
 
 COMBINATION_KEYS = ("function", "version", "model_version", "prompt_hash")
 
@@ -41,6 +42,10 @@ class SettingsGroup:
     rows: int = 0
     first: str = ""
     last: str = ""
+    run_ids: set[str] = dc_field(default_factory=set)
+    # Who launched the runs that made these rows; ``None`` until looked up.
+    # Not part of the combination: the same settings give the same group.
+    launched_by: list[str] | None = None
 
     def label(self) -> str:
         parts = [self.function]
@@ -54,6 +59,8 @@ class SettingsGroup:
         first, last = self.first[:10], self.last[:10]
         if first:
             parts.append(first if first == last else f"{first} to {last}")
+        if self.launched_by is not None:
+            parts.append("launched by " + " and ".join(self.launched_by))
         return ", ".join(parts)
 
     def to_dict(self) -> dict[str, Any]:
@@ -66,6 +73,7 @@ class SettingsGroup:
             "rows": self.rows,
             "first": self.first,
             "last": self.last,
+            "launched_by": self.launched_by,
         }
 
 
@@ -166,6 +174,7 @@ def _group_records(records) -> list[SettingsGroup]:
         if group is None:
             group = groups[key] = SettingsGroup(settings=settings, **parts)
         group.rows += 1
+        group.run_ids.add(_str_or_empty(row.get("run_id")))
         finished = _str_or_empty(row.get("finished"))
         if finished:
             group.first = min(group.first or finished, finished)
@@ -315,6 +324,16 @@ def read_output_stores(stage_path: Path, meta: Mapping[str, Any]) -> list:
     return frames
 
 
+def _add_launchers(study_root: Path, results: list[FieldProvenance]) -> None:
+    """Name who launched the runs behind each group; ``unknown`` where a run does not say."""
+    groups = [g for r in results for g in r.groups]
+    launchers = run_launchers(study_root, set().union(*(g.run_ids for g in groups)))
+    for group in groups:
+        names = {launchers.get(rid, UNKNOWN) for rid in group.run_ids}
+        # Known names first, then unknown.
+        group.launched_by = sorted(names, key=lambda n: (n == UNKNOWN, n))
+
+
 def stage_provenance(
     study_root: str | Path, stage_id: str, fields: Iterable[str] | None = None
 ) -> list[FieldProvenance]:
@@ -349,6 +368,7 @@ def stage_provenance(
     for name in fields:
         store = next((df for df in stores if name in df.columns), None)
         out.append(field_provenance(records, name, store))
+    _add_launchers(root, out)
     return out
 
 
@@ -364,9 +384,11 @@ def index_records(
     mine = records[records["index"].astype(str) == str(index)]
     if field is not None:
         mine = _records_for_field(mine, field)
+    launchers = run_launchers(root, map(_str_or_empty, mine["run_id"]))
     out = []
     for _, row in mine.iterrows():
         entry = {k: _str_or_empty(v) for k, v in row.items()}
+        entry["launched_by"] = launchers.get(entry.get("run_id", ""), UNKNOWN)
         entry["settings"] = _load_settings(row.get("settings"))
         out.append(entry)
     return out
@@ -392,7 +414,7 @@ def format_index_records(index: str, records: list[dict[str, Any]]) -> str:
     lines = []
     for rec in records:
         lines.append(f"{index} / {rec.get('fields', '')}:")
-        for key in ("function", "version", "model_version", "reply_source", "prompt_hash", "finished", "run_id"):
+        for key in ("function", "version", "model_version", "reply_source", "prompt_hash", "finished", "run_id", "launched_by"):
             lines.append(f"  {key}: {rec.get(key, '') or UNKNOWN}")
         for key, value in sorted(rec.get("settings", {}).items()):
             lines.append(f"  settings.{key}: {_short(value)}")
