@@ -100,6 +100,7 @@ stages:
     _data/03_cluster/parameters.yml: {role: parameters, values_sha256: 90ab…}
     _data/corpus/embeds.parquet: {role: store, sha256: 77de…}
     $CORPUS_DIR/index.csv: {role: store, sha256: 0c42…}
+    reference.csv: {role: store, outside_study: true, sha256: e67d…}
   outputs:
     _data/corpus/codebook.parquet: {sha256: b813…}
 ```
@@ -107,7 +108,9 @@ stages:
 - **Inputs** are hashed before the stage opens, and include those reached through `inherit`. This is what variants do now.
 - **Outputs** are hashed after the stage saves.
 - **The study's own code** is a third kind of input. `2026-12-30_study-code-changes-not-noticed` adds a `code` block for it, which the comparison should read as it does the others.
-- **Paths** are relative to the study. A path outside it is recorded as the config writes it, with any environment variable left unexpanded. This agrees with `2026-12-31_run-records-store-full-paths`.
+- **Paths** are relative to the study. No full path is recorded, so that the record can be shared (REQ-0021). This agrees with `2026-12-31_run-records-store-full-paths`. For a file outside the study:
+  - If the config writes its path relative to the study, or starting with an environment variable, it is recorded as written. The variable is not expanded.
+  - If the config writes a full path, or one starting with `~`, only the file's name and hash are recorded, marked `outside_study`. To compare it later, the file is found through the study's config as it is then. If the config no longer names such a file, it is `missing`. If a stage reads two such files with the same name, the entry holds both hashes.
 - **Parameters** are hashed by value, not by file. Save can reformat the file, and a variant's copy is made from the primary's. The expected value for a variant is the primary's parameters with the variant's `set` applied.
 - **A missing file** is recorded as missing, not left out.
 - **Options not recorded today** are added: compute profile, candidate paths, accepted checks, and the first and last stage asked for.
@@ -281,6 +284,7 @@ Interactive use is unchanged. Session hashes change value, which has no lasting 
 - Reformatting a parameters file changes nothing.
 - A run that fills only missing rows after an input changed does not make the stage current.
 - A copy of the study at another path gives the same comparison.
+- A config that names a file by its full path, or with `~`, leaves neither that path nor the user's name in the `inputs` and `outputs` of `run.yml`. A change to the file is still noticed.
 - `check-run` never reports something as the same if it was not recorded, or if its file is gone.
 - Deleting `_runs/` loses no results, and no stage is then shown as current.
 
