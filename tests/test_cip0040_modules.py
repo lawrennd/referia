@@ -16,6 +16,7 @@ _PACKAGE = Path(referia.__file__).parent
 MOVED = {
     "referia.web.responses": "referia.web.routes",
     "referia.web.reviewers": "referia.web.routes",
+    "referia.web.directory": "referia.web.routes",
 }
 
 
