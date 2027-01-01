@@ -92,7 +92,8 @@ class StateWorker:
         if self._connection is not None:
             self._connection.close()
         if self._process is not None:
-            self._process.join(timeout=1)
+            # Ending takes about half a second, and longer on a busy machine.
+            self._process.join(timeout=10)
             if self._process.is_alive():
                 self._process.terminate()
                 self._process.join(timeout=5)
