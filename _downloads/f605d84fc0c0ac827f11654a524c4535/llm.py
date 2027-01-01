@@ -42,8 +42,9 @@ import threading
 import zlib
 import contextlib
 import contextvars
+from collections.abc import Generator
 from dataclasses import dataclass
-from typing import Optional, Dict, Any, List, Iterator
+from typing import Optional, Dict, Any, List
 from functools import lru_cache
 
 _EMBED_RETRY_WAIT_RE = re.compile(
@@ -102,11 +103,11 @@ try:
     LANGCHAIN_AVAILABLE = True
 except ImportError:
     LANGCHAIN_AVAILABLE = False
-    ChatOpenAI = None
-    ChatAnthropic = None
-    HumanMessage = None
-    SystemMessage = None
-    AIMessage = None
+    ChatOpenAI: Any = None
+    ChatAnthropic: Any = None
+    HumanMessage: Any = None
+    SystemMessage: Any = None
+    AIMessage: Any = None
 
 try:
     from tenacity import (
@@ -118,10 +119,10 @@ try:
     TENACITY_AVAILABLE = True
 except ImportError:
     TENACITY_AVAILABLE = False
-    retry = None
-    stop_after_attempt = None
-    wait_exponential = None
-    retry_if_exception_type = None
+    retry: Any = None
+    stop_after_attempt: Any = None
+    wait_exponential: Any = None
+    retry_if_exception_type: Any = None
 
 try:
     import diskcache
@@ -184,7 +185,7 @@ _reply_sink: contextvars.ContextVar[Optional[List[LLMReply]]] = contextvars.Cont
 
 
 @contextlib.contextmanager
-def collect_llm_replies() -> Iterator[List[LLMReply]]:
+def collect_llm_replies() -> Generator[List[LLMReply], None, None]:
     """Collect every :meth:`LLMManager.call` reply made inside the block.
 
     The collector is per thread and per context, so open it on the thread that
@@ -377,7 +378,7 @@ class LLMManager:
         
         # Cache setup
         self.cache_enabled = self.config.get("cache_enabled", True)
-        if self.cache_enabled and DISKCACHE_AVAILABLE:
+        if self.cache_enabled and DISKCACHE_AVAILABLE and diskcache is not None:
             # Absolutise once: diskcache keeps the path string and later
             # threads open SQLite against it. Variant populate chdirs, so a
             # relative path would retarget after the first cache open (CIP-0033).
@@ -757,7 +758,7 @@ class LLMManager:
         # Implement manual retry if tenacity not available
         if not TENACITY_AVAILABLE:
             import time
-            last_error = None
+            last_error: Exception | None = None
             for attempt in range(self.retry_attempts):
                 try:
                     return client.invoke(messages, **call_kwargs)
@@ -770,6 +771,8 @@ class LLMManager:
                             f"retrying in {wait_time}s: {e}"
                         )
                         time.sleep(wait_time)
+            if last_error is None:
+                raise LLMProviderError("LLM call not made: retry_attempts is less than 1")
             raise last_error
         else:
             # Use tenacity for retry with exponential backoff

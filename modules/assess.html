@@ -152,7 +152,6 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.compute_post"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.compute_post()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.get_subindex"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.get_subindex()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.reset_subindex"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.reset_subindex()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.generate_subindex"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.generate_subindex()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_series_value"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_series_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.set_value"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.set_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.data.CustomDataFrame.writable_store_types"><code class="docutils literal notranslate"><span class="pre">CustomDataFrame.writable_store_types()</span></code></a></li>
@@ -324,6 +323,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.compute_onchange"><code class="docutils literal notranslate"><span class="pre">Reviewer.compute_onchange()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.value_updated"><code class="docutils literal notranslate"><span class="pre">Reviewer.value_updated()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.populate_display"><code class="docutils literal notranslate"><span class="pre">Reviewer.populate_display()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.view_series"><code class="docutils literal notranslate"><span class="pre">Reviewer.view_series()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.add_downstream_display"><code class="docutils literal notranslate"><span class="pre">Reviewer.add_downstream_display()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.get_column"><code class="docutils literal notranslate"><span class="pre">Reviewer.get_column()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.get_index"><code class="docutils literal notranslate"><span class="pre">Reviewer.get_index()</span></code></a></li>
@@ -337,7 +337,6 @@
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.set_index"><code class="docutils literal notranslate"><span class="pre">Reviewer.set_index()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.set_value"><code class="docutils literal notranslate"><span class="pre">Reviewer.set_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.set_value_by_element"><code class="docutils literal notranslate"><span class="pre">Reviewer.set_value_by_element()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#referia.assess.review.Reviewer.view_series"><code class="docutils literal notranslate"><span class="pre">Reviewer.view_series()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#id1">Key Features</a></li>
@@ -759,64 +758,18 @@
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.name"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.name</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.refresh"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.refresh()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.to_markdown"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.to_markdown()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.get_value"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.get_value()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.set_value"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.set_value()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.has_trait"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.has_trait()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.close"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.close()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.description"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.description</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.display"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.display()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.get_value"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.get_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.null"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.null()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.on_click"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.on_click()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.widget"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.widget</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.set_value"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.set_value()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.PlotlyFigureViewer.has_trait"><code class="docutils literal notranslate"><span class="pre">PlotlyFigureViewer.has_trait()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.BoundedFloatText"><code class="docutils literal notranslate"><span class="pre">BoundedFloatText()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Checkbox"><code class="docutils literal notranslate"><span class="pre">Checkbox()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Combobox"><code class="docutils literal notranslate"><span class="pre">Combobox()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.DatePicker"><code class="docutils literal notranslate"><span class="pre">DatePicker()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Dropdown"><code class="docutils literal notranslate"><span class="pre">Dropdown()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementBoundedFloatText"><code class="docutils literal notranslate"><span class="pre">ElementBoundedFloatText()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementCheckbox"><code class="docutils literal notranslate"><span class="pre">ElementCheckbox()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementCombobox"><code class="docutils literal notranslate"><span class="pre">ElementCombobox()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementDatePicker"><code class="docutils literal notranslate"><span class="pre">ElementDatePicker()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementDropdown"><code class="docutils literal notranslate"><span class="pre">ElementDropdown()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementFlag"><code class="docutils literal notranslate"><span class="pre">ElementFlag()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementFloatSlider"><code class="docutils literal notranslate"><span class="pre">ElementFloatSlider()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementHTML"><code class="docutils literal notranslate"><span class="pre">ElementHTML()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementHTMLMath"><code class="docutils literal notranslate"><span class="pre">ElementHTMLMath()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementIntSlider"><code class="docutils literal notranslate"><span class="pre">ElementIntSlider()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementIntText"><code class="docutils literal notranslate"><span class="pre">ElementIntText()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementLabel"><code class="docutils literal notranslate"><span class="pre">ElementLabel()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementLayout"><code class="docutils literal notranslate"><span class="pre">ElementLayout()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementMarkdown"><code class="docutils literal notranslate"><span class="pre">ElementMarkdown()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementPngImageFile"><code class="docutils literal notranslate"><span class="pre">ElementPngImageFile()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementRadioButtons"><code class="docutils literal notranslate"><span class="pre">ElementRadioButtons()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementSelect"><code class="docutils literal notranslate"><span class="pre">ElementSelect()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementSelectMultiple"><code class="docutils literal notranslate"><span class="pre">ElementSelectMultiple()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementText"><code class="docutils literal notranslate"><span class="pre">ElementText()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementTextarea"><code class="docutils literal notranslate"><span class="pre">ElementTextarea()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Flag"><code class="docutils literal notranslate"><span class="pre">Flag()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.FloatSlider"><code class="docutils literal notranslate"><span class="pre">FloatSlider()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.HTML"><code class="docutils literal notranslate"><span class="pre">HTML()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.HTMLMath"><code class="docutils literal notranslate"><span class="pre">HTMLMath()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.IntSlider"><code class="docutils literal notranslate"><span class="pre">IntSlider()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.IntText"><code class="docutils literal notranslate"><span class="pre">IntText()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Label"><code class="docutils literal notranslate"><span class="pre">Label()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Layout"><code class="docutils literal notranslate"><span class="pre">Layout()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Markdown"><code class="docutils literal notranslate"><span class="pre">Markdown()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.PngImageFile"><code class="docutils literal notranslate"><span class="pre">PngImageFile()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.RadioButtons"><code class="docutils literal notranslate"><span class="pre">RadioButtons()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Select"><code class="docutils literal notranslate"><span class="pre">Select()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.SelectMultiple"><code class="docutils literal notranslate"><span class="pre">SelectMultiple()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Text"><code class="docutils literal notranslate"><span class="pre">Text()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Textarea"><code class="docutils literal notranslate"><span class="pre">Textarea()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.close"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.close()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.description"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.description</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.display"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.display()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.null"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.null()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.on_click"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.on_click()</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.widget"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.widget</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.private"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.private</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.name"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.name</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.refresh"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.refresh()</span></code></a></li>
@@ -824,8 +777,54 @@
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.get_value"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.get_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.set_value"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.set_value()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.has_trait"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.has_trait()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.close"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.close()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.description"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.description</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.display"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.display()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.null"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.null()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.on_click"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.on_click()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="util.html#referia.util.widgets.StaticImageViewer.widget"><code class="docutils literal notranslate"><span class="pre">StaticImageViewer.widget</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.IntSlider"><code class="docutils literal notranslate"><span class="pre">IntSlider()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.FloatSlider"><code class="docutils literal notranslate"><span class="pre">FloatSlider()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Checkbox"><code class="docutils literal notranslate"><span class="pre">Checkbox()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Flag"><code class="docutils literal notranslate"><span class="pre">Flag()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.PngImageFile"><code class="docutils literal notranslate"><span class="pre">PngImageFile()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Text"><code class="docutils literal notranslate"><span class="pre">Text()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Textarea"><code class="docutils literal notranslate"><span class="pre">Textarea()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.IntText"><code class="docutils literal notranslate"><span class="pre">IntText()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.BoundedFloatText"><code class="docutils literal notranslate"><span class="pre">BoundedFloatText()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Combobox"><code class="docutils literal notranslate"><span class="pre">Combobox()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Dropdown"><code class="docutils literal notranslate"><span class="pre">Dropdown()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Label"><code class="docutils literal notranslate"><span class="pre">Label()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Layout"><code class="docutils literal notranslate"><span class="pre">Layout()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.HTML"><code class="docutils literal notranslate"><span class="pre">HTML()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.RadioButtons"><code class="docutils literal notranslate"><span class="pre">RadioButtons()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Select"><code class="docutils literal notranslate"><span class="pre">Select()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.SelectMultiple"><code class="docutils literal notranslate"><span class="pre">SelectMultiple()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.HTMLMath"><code class="docutils literal notranslate"><span class="pre">HTMLMath()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.Markdown"><code class="docutils literal notranslate"><span class="pre">Markdown()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.DatePicker"><code class="docutils literal notranslate"><span class="pre">DatePicker()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementIntSlider"><code class="docutils literal notranslate"><span class="pre">ElementIntSlider()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementFloatSlider"><code class="docutils literal notranslate"><span class="pre">ElementFloatSlider()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementCheckbox"><code class="docutils literal notranslate"><span class="pre">ElementCheckbox()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementFlag"><code class="docutils literal notranslate"><span class="pre">ElementFlag()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementPngImageFile"><code class="docutils literal notranslate"><span class="pre">ElementPngImageFile()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementText"><code class="docutils literal notranslate"><span class="pre">ElementText()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementTextarea"><code class="docutils literal notranslate"><span class="pre">ElementTextarea()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementIntText"><code class="docutils literal notranslate"><span class="pre">ElementIntText()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementBoundedFloatText"><code class="docutils literal notranslate"><span class="pre">ElementBoundedFloatText()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementCombobox"><code class="docutils literal notranslate"><span class="pre">ElementCombobox()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementDropdown"><code class="docutils literal notranslate"><span class="pre">ElementDropdown()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementLabel"><code class="docutils literal notranslate"><span class="pre">ElementLabel()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementLayout"><code class="docutils literal notranslate"><span class="pre">ElementLayout()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementHTML"><code class="docutils literal notranslate"><span class="pre">ElementHTML()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementRadioButtons"><code class="docutils literal notranslate"><span class="pre">ElementRadioButtons()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementSelect"><code class="docutils literal notranslate"><span class="pre">ElementSelect()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementSelectMultiple"><code class="docutils literal notranslate"><span class="pre">ElementSelectMultiple()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementHTMLMath"><code class="docutils literal notranslate"><span class="pre">ElementHTMLMath()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementMarkdown"><code class="docutils literal notranslate"><span class="pre">ElementMarkdown()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="util.html#referia.util.widgets.ElementDatePicker"><code class="docutils literal notranslate"><span class="pre">ElementDatePicker()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="util.html#relationship-with-lynguine-utilities">Relationship with Lynguine Utilities</a></li>
@@ -1025,14 +1024,15 @@ unrestricted, or development.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.compute.Compute.preprocess">
-<span class="sig-name descname"><span class="pre">preprocess</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.preprocess"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.preprocess" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">preprocess</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/compute.html#Compute.preprocess"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.compute.Compute.preprocess" title="Link to this definition"></a></dt>
 <dd><p>Run all preprocess computations.</p>
 <p>This method extends the parent class functionality for preprocessing data.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<em>lynguine.assess.data.CustomDataFrame</em>) – The data to be processed.</p></li>
-<li><p><strong>interface</strong> (<em>lynguine.config.interface.Interface</em>) – The interface to be used.</p></li>
+<li><p><strong>interface</strong> (<em>lynguine.config.interface.Interface</em>) – The interface to be used. Without one, only the parent’s
+stored operations run.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -3642,7 +3642,7 @@ Default engine is referia’s <code class="docutils literal notranslate"><span c
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.set_index">
-<span class="sig-name descname"><span class="pre">set_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.set_index"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.set_index" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">set_index</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.set_index"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.set_index" title="Link to this definition"></a></dt>
 <dd><p>Set the current index and trigger associated computations.</p>
 <p>This method sets the active index for the data frame and triggers a series of
 operations that ensure the data is properly initialized and processed for the
@@ -3657,7 +3657,7 @@ new index. When the index changes, this method:</p>
 data consistency and implementing review workflows.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>value</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – The index value to set as current</p>
+<dd class="field-odd"><p><strong>index</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – The index value to set as current</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
@@ -3755,12 +3755,6 @@ the focus.</p>
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.reset_subindex">
 <span class="sig-name descname"><span class="pre">reset_subindex</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.reset_subindex"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.reset_subindex" title="Link to this definition"></a></dt>
 <dd></dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.generate_subindex">
-<span class="sig-name descname"><span class="pre">generate_subindex</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/data.html#CustomDataFrame.generate_subindex"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.data.CustomDataFrame.generate_subindex" title="Link to this definition"></a></dt>
-<dd><p>Generate a new subindex for use.</p>
-</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.data.CustomDataFrame.set_series_value">
@@ -5614,10 +5608,10 @@ the stacked decorators return a bound method under Python 3.13+, so
 <dd><p>Return the number of scored entries in the data frame.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The number of scored entries.</p>
+<dd class="field-odd"><p>The number of scored entries, or None if the interface has no <code class="docutils literal notranslate"><span class="pre">scored</span></code>.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a> or None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -6249,6 +6243,24 @@ and typically should not be called directly by users.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="referia.assess.review.Reviewer.view_series">
+<span class="sig-name descname"><span class="pre">view_series</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/review.html#Reviewer.view_series"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.review.Reviewer.view_series" title="Link to this definition"></a></dt>
+<dd><p>Display files, URLs and editable files for the current data.</p>
+<p>This method triggers the system to:
+1. Clear any temporary files
+2. Display files associated with the current data
+3. Display URLs referenced in the data
+4. Open editors for editable files</p>
+<p>This is typically called as part of the run method to initialize
+the full review interface.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="referia.assess.review.Reviewer.add_downstream_display">
 <span class="sig-name descname"><span class="pre">add_downstream_display</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">display</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#referia.assess.review.Reviewer.add_downstream_display" title="Link to this definition"></a></dt>
 <dd><p>Add a downstream display to update when this display updates.</p>
@@ -6418,24 +6430,6 @@ and typically should not be called directly by users.</p>
 <li><p><strong>element</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – The element to update</p></li>
 <li><p><strong>trigger_update</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether to trigger an update after setting the value, defaults to True</p></li>
 </ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="referia.assess.review.Reviewer.view_series">
-<span class="sig-name descname"><span class="pre">view_series</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/referia/assess/review.html#Reviewer.view_series"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#referia.assess.review.Reviewer.view_series" title="Link to this definition"></a></dt>
-<dd><p>Display files, URLs and editable files for the current data.</p>
-<p>This method triggers the system to:
-1. Clear any temporary files
-2. Display files associated with the current data
-3. Display URLs referenced in the data
-4. Open editors for editable files</p>
-<p>This is typically called as part of the run method to initialize
-the full review interface.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
