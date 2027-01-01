@@ -53,7 +53,8 @@ def test_completed_run_writes_every_field(tmp_path):
     assert result.state == "completed"
     summary = _only_summary(root)
     assert list(summary) == [
-        "run_id", "source", "launched_by", "state", "started_at", "finished_at", "last_updated_at",
+        "run_id", "source", "launched_by", "state", "started_at", "run_date",
+        "finished_at", "last_updated_at",
         "error", "study", "packages", "variant", "accepted", "snapshot", "options", "stages",
     ]
     assert summary["snapshot"] is None  # the first run has no output to snapshot

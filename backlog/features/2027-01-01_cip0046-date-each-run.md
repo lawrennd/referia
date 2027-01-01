@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0046-date-each-run"
 title: "Give each run a date, and record it"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -27,15 +27,16 @@ that reason.
 
 ## Acceptance Criteria
 
-- [ ] One function gives today's date in UTC, and tests can replace it
-- [ ] `referia run` takes the date once, when the command starts, and uses it for the plan, every stage and every variant, even if the run passes midnight
-- [ ] `--run-date YYYY-MM-DD` gives the run another date. One that is not valid is refused before the run lock is taken
-- [ ] `--dry-run` shows the date
-- [ ] The date reaches main computes, store computes and `today`
-- [ ] `run.yml` has `run_date` next to `started_at`. A stage whose flow sets its own `run_date` records that date in its own entry
-- [ ] An older `run.yml` with no date still loads, and the date shows as not recorded
-- [ ] A new day does not change a stage's freshness
-- [ ] A run started from a `RunButton` has a date, recorded in the same way
+- [x] One function gives today's date in UTC, and tests can replace it
+- [x] `referia run` takes the date once, when the command starts, and uses it for the plan, every stage and every variant, even if the run passes midnight
+- [x] `--run-date YYYY-MM-DD` gives the run another date. One that is not valid is refused before the run lock is taken
+- [x] `--dry-run` shows the date
+- [x] The date reaches main computes, store computes and `today`
+- [x] `run.yml` has `run_date` next to `started_at`. A stage whose flow sets its own `run_date` records that date in its own entry
+- [x] An older `run.yml` with no date still loads, and the date shows as not recorded
+- [x] A new day does not change a stage's freshness
+- [x] A run started from a `RunButton` has a date, recorded in the same way
+- [ ] `uv.lock` uses a lynguine that gives the date to computes inside buttons
 
 ## Implementation Notes
 
@@ -57,3 +58,10 @@ which passes it to `CustomDataFrame.from_flow` when it loads and when it reloads
 ### 2027-01-01
 
 Task created with Proposed status.
+
+The code and tests are done. `referia provenance STAGE --index ROW` also shows the date, or that it
+was not recorded.
+
+The tests found a fault in lynguine: a compute inside a `PopulateButton` did not get `run_date`
+(lynguine task `2027-01-01_run-date-in-application-args`). Seven tests here fail until `uv.lock`
+includes its fix, and all pass with it.

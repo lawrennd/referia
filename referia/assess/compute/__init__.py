@@ -283,6 +283,11 @@ class Compute(LynguineCompute):
             super_kwargs["run_date"] = run_date
         super().__init__(interface, **super_kwargs)
 
+    @property
+    def flow_run_date(self):
+        """The flow's own ``run_date``, used instead of the run's, or ``None`` (CIP-0046)."""
+        return self._flow_run_date
+
     def _named_store_status(self, llm_cache_dir=None, data=None, **kwargs):
         """CIP-0017 / CIP-002A: file facts for named stores, LLM cache, and candidates used.
 

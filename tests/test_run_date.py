@@ -59,7 +59,8 @@ def test_each_entry_point_passes_it_on():
     assert CustomDataFrame.compute_from_flow({}, run_date=DAY).run_date == DAY
 
 
-def test_referia_does_not_fill_it_in_yet(tmp_path):
+def test_from_flow_does_not_choose_a_date(tmp_path):
+    """Commands and pages choose it, so that a missing date is not hidden (CIP-0046)."""
     assert Compute({}).run_date is None
     with pytest.raises(ValueError, match="the run has no date"):
         CustomDataFrame.from_flow(flow(tmp_path))

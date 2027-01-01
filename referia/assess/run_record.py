@@ -1,7 +1,7 @@
 """Run summaries: ``_runs/<run_id>/run.yml`` for every run (CIP-0030 Part 1).
 
 A :class:`RunRecord` describes one run: when it started and finished, its
-final state, where it came from (``command``, ``RunButton`` or ``page``), who
+final state, the date its flows were given (CIP-0046), where it came from (``command``, ``RunButton`` or ``page``), who
 launched it (CIP-0038), the study's git state, the package versions, the
 options, each stage's parameters as loaded, and row counts for each button.
 
@@ -21,7 +21,7 @@ import re
 import secrets
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
@@ -107,6 +107,27 @@ def run_launchers(study_root: str | Path, run_ids: Iterable[str]) -> dict[str, s
         launcher = record.data.get("launched_by") if record is not None else None
         if launcher:
             out[run_id] = str(launcher)
+    return out
+
+
+def stage_run_dates(
+    study_root: str | Path, stage_id: str, run_ids: Iterable[str]
+) -> dict[str, str]:
+    """The date *stage_id* used in each of *run_ids*, leaving out runs that do not say.
+
+    That is the stage's own date if its flow sets one, or else the run's. It is
+    not guessed from when the run started.
+    """
+    out: dict[str, str] = {}
+    for run_id in {str(r) for r in run_ids if r}:
+        record = RunRecord.load(study_root, run_id)
+        if record is None:
+            continue
+        stages = record.data.get("stages") or []
+        own = next((s.get("run_date") for s in stages if s.get("id") == stage_id), None)
+        used = own or record.data.get("run_date")
+        if used:
+            out[run_id] = str(used)
     return out
 
 
@@ -272,8 +293,12 @@ class RunRecord:
         *,
         options: Mapping[str, Any] | None = None,
         launched_by: str | None = None,
+        run_date: date | None = None,
     ) -> None:
-        """*launched_by* defaults to the local identity of this process."""
+        """*launched_by* defaults to the local identity of this process.
+
+        *run_date* is the date that the flows were given (CIP-0046).
+        """
         self.study_root = Path(study_root).expanduser().resolve()
         self.primary_root: Path | None = None
         self.run_id = str(run_id)
@@ -285,6 +310,7 @@ class RunRecord:
             "launched_by": launched_by or local_identity(),
             "state": "running",
             "started_at": _utc_now(),
+            "run_date": run_date.isoformat() if run_date is not None else None,
             "finished_at": None,
             "last_updated_at": None,
             "error": None,
@@ -310,9 +336,11 @@ class RunRecord:
         *,
         options: Mapping[str, Any] | None = None,
         launched_by: str | None = None,
+        run_date: date | None = None,
     ) -> RunRecord:
         record = cls(
-            study_root, run_id or new_run_id(), source, options=options, launched_by=launched_by
+            study_root, run_id or new_run_id(), source, options=options, launched_by=launched_by,
+            run_date=run_date,
         )
         record.write()
         return record
@@ -405,6 +433,15 @@ class RunRecord:
         self._stage(stage_id)["parameters"] = stage_parameters(reviewer)
         if write:
             self.write()
+
+    def stage_run_date(self, stage_id: str, reviewer: Any, *, write: bool = True) -> None:
+        """Record the stage's own date, if its flow sets one in place of the run's."""
+        compute = getattr(getattr(reviewer, "_data", None), "compute", None)
+        own = getattr(compute, "flow_run_date", None)
+        if own is not None:
+            self._stage(stage_id)["run_date"] = own.isoformat()
+            if write:
+                self.write()
 
     def stage_code(self, stage_id: str, reviewer: Any, *, write: bool = True) -> dict[str, str]:
         """Record the study's own code behind the stage; return its files' digests."""
