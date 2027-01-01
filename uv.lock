@@ -2368,8 +2368,8 @@ wheels = [
 
 [[package]]
 name = "lynguine"
-version = "0.1.2"
-source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#1e4033f0cdbc6d2f501e1f010421b24927c72d19" }
+version = "0.2.0"
+source = { git = "https://github.com/lawrennd/lynguine.git?branch=main#0fb5ee570f05876b2eb659086394049fca4aa470" }
 dependencies = [
     { name = "anyascii" },
     { name = "bibtexparser" },
@@ -4107,11 +4107,10 @@ wheels = [
 name = "referia"
 version = "0.2.0"
 source = { editable = "." }
-default-groups = ["dev", "orjson-fork"]
+default-groups = ["dev", "orjson-fork", "spacy-model"]
 dependencies = [
     { name = "aiofiles" },
     { name = "appscript", marker = "sys_platform == 'darwin'" },
-    { name = "en-core-web-sm" },
     { name = "fastapi" },
     { name = "google-auth-oauthlib" },
     { name = "gspread-pandas", marker = "sys_platform == 'darwin'" },
@@ -4172,6 +4171,9 @@ docs = [
 orjson-fork = [
     { name = "meteorjson", extra = ["orjson"] },
 ]
+spacy-model = [
+    { name = "en-core-web-sm" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -4179,7 +4181,6 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'llm'", specifier = ">=0.96.0,<1.0.0" },
     { name = "appscript", marker = "sys_platform == 'darwin'" },
     { name = "diskcache", marker = "extra == 'llm'", specifier = ">=5.6.0,<6" },
-    { name = "en-core-web-sm", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0.tar.gz" },
     { name = "fastapi" },
     { name = "google-auth-oauthlib" },
     { name = "gspread-pandas", marker = "sys_platform == 'darwin'" },
@@ -4231,6 +4232,7 @@ docs = [
     { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'", specifier = ">=3.1.1,<4" },
 ]
 orjson-fork = [{ name = "meteorjson", extras = ["orjson"], specifier = ">=3.13.0,<4" }]
+spacy-model = [{ name = "en-core-web-sm", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0.tar.gz" }]
 
 [[package]]
 name = "regex"
@@ -5554,8 +5556,8 @@ wheels = [
 
 [[package]]
 name = "vongole"
-version = "0.1.0a12"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#89a5b47c1cd69ee598af34943aa5250cdd415e2e" }
+version = "0.1.0a13"
+source = { git = "https://github.com/lawrennd/vongole.git?branch=main#c8386e6aeaa562fe9ae3c81fdf9d55409d190979" }
 dependencies = [
     { name = "numpy" },
 ]
