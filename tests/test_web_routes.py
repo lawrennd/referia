@@ -2995,6 +2995,62 @@ class TestDocumentRoutes:
                 )
         assert response.status_code == 404
 
+    @staticmethod
+    def _get_record_document(tmp_path, name, *, kind="localpdf", root_mode=False):
+        """Serve a file called *name* as record document 0 and return the response."""
+        doc = tmp_path / name
+        doc.write_bytes(b"<script>1</script>")
+        reviewer = _build_mock_reviewer()
+        reviewer._directory = str(tmp_path)
+        reviewer.get_record_document.return_value = doc
+        reviewer.allowed_roots_for_document.return_value = [tmp_path]
+        prefix = ""
+        if root_mode:
+            (tmp_path / "study").mkdir()
+            (tmp_path / "study" / "_referia.yml").write_text("title: Study\n")
+            prefix = "/study"
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            if root_mode:
+                app = create_app(root=str(tmp_path))
+            else:
+                app = create_app(user_file="_referia.yml", directory=str(tmp_path))
+            with TestClient(app) as c:
+                return c.get(f"{prefix}/record-document/{kind}/0")
+
+    @pytest.mark.parametrize("root_mode", [False, True])
+    @pytest.mark.parametrize("kind", ["localpdf", "editpdf", "redactpdf"])
+    @pytest.mark.parametrize(
+        "name", ["a.html", "a.HTM", "a.xhtml", "a.svg", "a.xml", "a.unknowntype"]
+    )
+    def test_record_document_sandboxes_non_pdf(self, tmp_path, name, kind, root_mode):
+        """A script in a served file must not run with the review app's origin."""
+        response = self._get_record_document(
+            tmp_path, name, kind=kind, root_mode=root_mode
+        )
+        assert response.status_code == 200
+        assert response.headers["content-security-policy"] == "sandbox"
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+    @pytest.mark.parametrize("name", ["a.pdf", "a.PDF"])
+    def test_record_document_pdf_is_not_sandboxed(self, tmp_path, name):
+        """Chromium's PDF viewer does not work in a sandboxed document."""
+        response = self._get_record_document(tmp_path, name)
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "application/pdf"
+        assert "content-security-policy" not in response.headers
+        assert response.headers["x-content-type-options"] == "nosniff"
+
+    def test_document_download_has_nosniff(self, tmp_path):
+        (tmp_path / "letter.html").write_text("<p>hi</p>")
+        reviewer = _build_mock_reviewer()
+        reviewer._directory = str(tmp_path)
+        with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
+            app = create_app(user_file="_referia.yml", directory=str(tmp_path))
+            with TestClient(app) as c:
+                response = c.get("/document/letter.html")
+        assert response.headers["content-disposition"].startswith("attachment")
+        assert response.headers["x-content-type-options"] == "nosniff"
+
     def test_record_document_unknown_kind_404(self, client):
         response = client.get("/record-document/nope/0")
         assert response.status_code == 404
