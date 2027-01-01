@@ -2,10 +2,10 @@
 id: "2026-12-27_cip0040-split-reviewer-cache"
 title: "Move the reviewer cache and shared web helpers out of routes.py"
 category: "infrastructure"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2026-12-27"
-last_updated: "2026-12-27"
+last_updated: "2027-01-01"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -25,12 +25,12 @@ helpers (CIP-0040, step 2).
 
 ## Acceptance Criteria
 
-- [ ] The move check passes
-- [ ] Existing imports from `referia.web.routes` still work
-- [ ] Patch targets in the tests point at the new module
-- [ ] The new module does not import `referia.web.routes`
-- [ ] The full test suite passes
-- [ ] `run_routes.py` imports these helpers from the new modules
+- [x] The move check passes
+- [x] Existing imports from `referia.web.routes` still work
+- [x] Patch targets in the tests point at the new module
+- [x] The new module does not import `referia.web.routes`
+- [x] The full test suite passes
+- [x] `run_routes.py` imports these helpers from the new modules
 
 ## Implementation Notes
 
@@ -51,3 +51,10 @@ call goes through.
 ### 2026-12-27
 
 Task created with Proposed status.
+
+### 2027-01-01
+
+Added `web/responses.py` and `web/reviewers.py`. No patch target changed in this step:
+the patched names are still looked up by functions in `routes.py`
+(`_save_with_run_guard` and `_page_run_target`). `_page_run_target` moves in step 4, and
+its patches move with it.
