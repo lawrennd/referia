@@ -125,22 +125,14 @@ from referia.assess.runner import (
     build_populate_compute_spec as _build_populate_compute_spec,
     clear_empty_input_result as _clear_empty_input_result,
     clear_refresh_if as _clear_refresh_if,
-    column_series as _column_series,
     compute_output_fields as _compute_output_fields,
-    count_empty_inputs as _count_empty_inputs,
-    count_filled_target as _count_filled_target,
     find_empty_input_results as _find_empty_input_results,
-    is_persisted_cache_target as _is_persisted_cache_target,
     is_stage_unfinished_in_run,
     populate_all_question,
-    populate_batch_size as _populate_batch_size,
-    populate_concurrency as _populate_concurrency,
     read_active_run_lock,
     read_run_marker_token,
     refresh_if_checked as _refresh_if_checked,
-    refresh_ticked_indices as _refresh_ticked_indices,
     run_populate_step_batch,
-    unfilled_working as _unfilled_working,
     value_is_filled as _value_is_filled,
 )
 from referia.assess.web_review import (
@@ -154,7 +146,6 @@ from referia.web.path_safety import PathOutsideRootError, safe_path_under_root, 
 from referia.web.render import (
     render_widget,
     render_form,
-    render_viewer,
     render_document_panel,
     render_document_actions,
     render_filter_bar,
@@ -174,44 +165,29 @@ from referia.web.render import (
     _populate_skip_empty_field,
     _populate_input_nonempty,
     _populate_refresh_if_field,
-    _populate_target_filled,
-    _populate_button_filled,
     _populate_filled_label,
-    _checkbox_checked,
 )
 from referia.web.directory import (
-    _PARSE_FAIL_TOOLTIP,
     _configs_under,
     _current_only_from_param,
     _filter_configs,
-    _inherit_depth,
-    _list_permalink_configs,
     _list_sub_configs,
     _pipeline_link,
-    _read_config_meta,
     _render_directory_listing,
-    _topo_sort_group,
 )
 from referia.web.populate import (
     _KEPT_RESULT_REASON,
     _empty_input_notes_html,
     _find_populate_spec,
-    _flush_after_populate_batch,
     _is_singleton_output_reviewer,
-    _new_page_record,
-    _page_date_text,
-    _page_run_target,
-    _populate_button_route_key,
     _populate_button_target,
     _populate_empty_counts,
     _populate_filled_counts,
-    _populate_paused_fields,
     _populate_progress,
     _populate_status_html,
     _queue_page_row_records,
     _record_page_populate,
     _record_page_populate_all,
-    _records_stage_id,
     _remember_populate_progress,
     _set_populate_paused,
     _working_index_list,
@@ -219,34 +195,63 @@ from referia.web.populate import (
 )
 from referia.web.responses import (
     _BROWSER_ERROR_HINT,
-    _LOAD_FAIL_GENERIC,
-    _LOAD_FAIL_PATH_ESCAPE,
     _esc,
-    _load_failure_detail,
     _load_failure_hint_for_type,
     _log_route_error,
     _user_error_html,
 )
 from referia.web.reviewers import (
-    _REVIEWER_BUILD_LOCK,
-    _build_reviewer,
     _candidate_study_roots,
     _config_path_prefix,
-    _current_run_marker,
     _get_cached_reviewer,
-    _refresh_stale_reviewer,
-    _resolve_config_path,
     _resolve_root_config_file,
     _reviewer,
     _reviewer_config_file,
     _root_reviewer,
-    _variant_link_roots,
 )
 from referia.config.inherit_view import (
     inherited_readonly_fields,
     interface_has_parent,
     toggle_html,
     view_options_for_interface,
+)
+
+# Not used below: kept so that code importing these names from here still works (CIP-0040).
+from referia.assess.runner import (  # noqa: F401
+    count_empty_inputs as _count_empty_inputs,
+    count_filled_target as _count_filled_target,
+    is_persisted_cache_target as _is_persisted_cache_target,
+    populate_batch_size as _populate_batch_size,
+    populate_concurrency as _populate_concurrency,
+)
+from referia.web.directory import (  # noqa: F401
+    _PARSE_FAIL_TOOLTIP,
+    _inherit_depth,
+    _list_permalink_configs,
+    _read_config_meta,
+    _topo_sort_group,
+)
+from referia.web.populate import (  # noqa: F401
+    _flush_after_populate_batch,
+    _new_page_record,
+    _page_date_text,
+    _page_run_target,
+    _populate_button_route_key,
+    _populate_paused_fields,
+    _records_stage_id,
+)
+from referia.web.responses import (  # noqa: F401
+    _LOAD_FAIL_GENERIC,
+    _LOAD_FAIL_PATH_ESCAPE,
+    _load_failure_detail,
+)
+from referia.web.reviewers import (  # noqa: F401
+    _REVIEWER_BUILD_LOCK,
+    _build_reviewer,
+    _current_run_marker,
+    _refresh_stale_reviewer,
+    _resolve_config_path,
+    _variant_link_roots,
 )
 
 log = logging.getLogger(__name__)
@@ -684,7 +689,6 @@ def _panel_context(
     listing_html = ""
     form_html = ""
     filter_bar_html = ""
-    working = indices
     row_data: dict = {}
     if layout == "inline_list":
         window = _window_for_reviewer(reviewer, request)

@@ -9,9 +9,7 @@ Created as part of backlog item: 2025-12-21_test-global-consts-loading.md
 
 import pytest
 import tempfile
-import os
 import yaml
-import pandas as pd
 from referia.config.interface import Interface
 from referia.assess.data import CustomDataFrame
 
@@ -472,7 +470,7 @@ input:
             
             # Should raise clear error about missing file
             with pytest.raises((FileNotFoundError, ValueError)) as exc_info:
-                cdf = CustomDataFrame.from_flow(interface)
+                CustomDataFrame.from_flow(interface)
             
             error_msg = str(exc_info.value).lower()
             assert 'nonexistent.yml' in error_msg or 'file' in error_msg or 'not found' in error_msg
@@ -492,7 +490,7 @@ input:
         try:
             config_file = f"{tmpdir}/_referia.yml"
             with open(config_file, 'w') as f:
-                f.write(f"""global_consts:
+                f.write("""global_consts:
   type: invalid_type
   index: index
 """)
@@ -503,7 +501,7 @@ input:
                     user_file="_referia.yml",
                     directory=tmpdir
                 )
-                cdf = CustomDataFrame.from_flow(interface)
+                CustomDataFrame.from_flow(interface)
             
             error_msg = str(exc_info.value).lower()
             assert 'type' in error_msg or 'invalid' in error_msg

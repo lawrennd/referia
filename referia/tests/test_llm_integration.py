@@ -5,14 +5,14 @@ These tests use mocking to avoid requiring actual API keys or making real API ca
 """
 
 import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 import sys
 
 # Test if LLM dependencies are available
 try:
     from referia.util.llm import (
         LLMManager, CostTracker, get_llm_manager, reset_llm_manager,
-        LLMError, LLMConfigError, LLMProviderError, LLMBudgetError,
+        LLMError, LLMConfigError, LLMBudgetError,
         LANGCHAIN_AVAILABLE
     )
     LLM_AVAILABLE = True
@@ -598,7 +598,7 @@ class TestLLMComputeFunctions:
         )
         
         # Call function with page range
-        result = custom_query_func(
+        custom_query_func(
             custom_prompt='Summarize this section',
             filename='chapter.pdf',
             start_page=5,

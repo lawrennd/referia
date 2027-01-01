@@ -53,10 +53,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from lynguine import log as _lynguine_log
 from referia.assess import record_documents
-from referia.assess.record_documents import (
-    DOCUMENT_KINDS,
+from referia.assess.record_documents import DOCUMENT_KINDS
+
+# Not used below: kept so that code importing these names from here still works (CIP-0040).
+from referia.assess.record_documents import (  # noqa: F401
     LOCAL_FILE_KINDS,
     _pdf_page_count,
 )

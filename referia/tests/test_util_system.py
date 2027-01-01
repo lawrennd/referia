@@ -1,4 +1,3 @@
-import pytest
 
 from referia.util.system import most_recent_screen_shot  
 

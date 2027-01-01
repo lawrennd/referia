@@ -9,7 +9,7 @@ from lynguine.config.context import Context
 from lynguine.log import Logger
 
 # Re-exports for callers / unittest.mock patch paths (not YAML-callable).
-from ...config.interface import Interface
+from ...config.interface import Interface  # noqa: F401
 from ...util.system import most_recent_screen_shot
 from ...util.text import pdf_extract_text
 from .mppca import subject_grain_propose_split
@@ -639,8 +639,6 @@ class Compute(LynguineCompute):
 
     def _study_root(self):
         """Directory of referia stage markdown (study / repo root)."""
-        from pathlib import Path
-
         iface = getattr(self, "_interface", None)
         base = getattr(iface, "directory", None) if iface else None
         return study_root_from_info_dir(

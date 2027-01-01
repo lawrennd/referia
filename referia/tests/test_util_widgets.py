@@ -1,12 +1,9 @@
 import pytest
-import sys
-import os
-import glob
 import referia
 
 from unittest.mock import MagicMock
 
-from referia.util.widgets import list_stateful_widgets, ReferiaWidget, ReferiaStatefulWidget, FieldWidget, ElementWidget, IndexSelector, ReferiaMultiWidget, ScreenCapture, FullSelector, IndexSubIndexSelectorSelect, ReferiaButtonWidget, CreateDocButton, CreateSummaryDocButton, CreateSummaryButton, SaveButton, ReloadButton, PopulateButton, gocf_, gsv_, gwc_, gwu_, gwf_, gwef_, populate_widgets, populate_element_widgets, MyFileChooser
+from referia.util.widgets import list_stateful_widgets, ReferiaWidget, ReferiaStatefulWidget, FieldWidget, ElementWidget, IndexSelector, ReferiaMultiWidget, ScreenCapture, FullSelector, IndexSubIndexSelectorSelect, ReferiaButtonWidget, CreateDocButton, CreateSummaryDocButton, CreateSummaryButton, SaveButton, ReloadButton, PopulateButton, gsv_, gwu_, gwf_, gwef_, populate_widgets, populate_element_widgets, MyFileChooser
 import ipywidgets as ipyw
 
 def test_button_widget_initialization_with_default_function(mocker):
@@ -115,7 +112,7 @@ def test_stateful_widget_converts_value_on_set(mocker):
     # Mock the unobserve and observe methods
     mock_widget_instance.unobserve = mocker.Mock()
     mock_widget_instance.observe = mocker.Mock()    
-    mock_widget = mocker.patch('ipywidgets.Textarea', return_value=mock_widget_instance)
+    mocker.patch('ipywidgets.Textarea', return_value=mock_widget_instance)
 
     widget = ReferiaStatefulWidget(conversion=mock_conversion)
     widget.set_value(test_value)
@@ -381,7 +378,7 @@ def test_add_stateless(mocker):
 # Test display Method
 def test_display(mocker):
     mocker.patch('IPython.display.display')
-    mock_vbox = mocker.patch('ipywidgets.VBox')
+    mocker.patch('ipywidgets.VBox')
     parent_mock = mocker.Mock()
     widget = ReferiaMultiWidget(parent=parent_mock, stateful_args={}, stateless_args={})
 
@@ -491,7 +488,7 @@ def test_index_subindex_selector_select_set_index(mocker):
     mock_set_value_function = mocker.Mock()
 
     # Mock gsv_ to return our mock_set_value_function
-    gsv_mock = mocker.patch('referia.util.widgets.gsv_', return_value=mock_set_value_function)
+    mocker.patch('referia.util.widgets.gsv_', return_value=mock_set_value_function)
    
     mocker.patch.object(ipyw, 'Dropdown', return_value=mocker.Mock())
     mocker.patch.object(ipyw, 'Checkbox', return_value=mocker.Mock())
@@ -629,7 +626,7 @@ def test_gwf_(mocker):
     widget_function = gwf_('test_widget', function_mock, default_args={'arg1': 'default1'})
 
     assert callable(widget_function)
-    widget = widget_function(arg1='value1')
+    widget_function(arg1='value1')
 
     field_widget_mock.assert_called_once_with(
         function=function_mock,
@@ -640,7 +637,7 @@ def test_gwf_(mocker):
 
     # Check default argument
     field_widget_mock2 = mocker.patch('referia.util.widgets.FieldWidget', return_value=mocker.Mock())
-    widget = widget_function()
+    widget_function()
 
     field_widget_mock2.assert_called_once_with(
         function=function_mock,
@@ -658,7 +655,7 @@ def test_gwef_(mocker):
     widget_function = gwef_('test_element_widget', function_mock, default_args={'arg1': 'default1'})
     
     assert callable(widget_function)
-    widget = widget_function(arg1='value1')
+    widget_function(arg1='value1')
     
     # Check if ElementWidget was called with the correct arguments including the default ones
     element_widget_mock.assert_called_once_with(
@@ -670,7 +667,7 @@ def test_gwef_(mocker):
 
     element_widget_mock2 = mocker.patch('referia.util.widgets.ElementWidget', return_value=mocker.Mock())
     
-    widget = widget_function()
+    widget_function()
     
     # Check if ElementWidget was called with the correct default argument
     element_widget_mock2.assert_called_once_with(

@@ -5,7 +5,6 @@ import pytest
 
 from referia.assess.compute.agglomerative import fit_agglomerative
 from referia.assess.compute.grain_catalogue import (
-    as_embedding_matrix,
     format_topic_tree_markdown,
     one_hot_from_labels,
     phrase_list,

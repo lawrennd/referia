@@ -187,7 +187,7 @@ def test_pivot_table():
 # Edge Cases and Error Handling
 def test_invalid_data_creation():
     with pytest.raises(ValueError):
-        df = referia.assess.data.CustomDataFrame({'A': [1, 2], 'B': [3, 4, 5]})
+        referia.assess.data.CustomDataFrame({'A': [1, 2], 'B': [3, 4, 5]})
 
 # Test get_selectors()
 def test_get_selectors():
@@ -343,7 +343,7 @@ def test_drop_duplicates():
 @pytest.mark.slow
 def test_large_dataframe_performance():
     large_df = referia.assess.data.CustomDataFrame({'A': range(1000000)})
-    result = large_df.sum()
+    large_df.sum()
     # Include some form of performance assertion or benchmarking here
 
 # Compatibility with Pandas

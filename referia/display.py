@@ -2,12 +2,11 @@
 
 from .assess.data import CustomDataFrame
 from .config.interface import Interface
-from .assess.compute import Compute
 from .assess.review import Reviewer
 from . import system
 
 from .util import dates
-from .util.jupyter import expand_cell
+from .util.jupyter import expand_cell  # noqa: F401 - notebooks call rf.display.expand_cell
 
 def Scorer(index=None, data=None, user_file="_referia.yml", directory=".", run_date=None):
     """

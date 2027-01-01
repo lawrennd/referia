@@ -7,7 +7,6 @@ exercise WebReviewer's logic in isolation.
 
 from __future__ import annotations
 
-import types
 import shutil
 from pathlib import Path
 from unittest.mock import MagicMock, patch, PropertyMock
@@ -447,7 +446,7 @@ class TestPersistence:
     def test_save_flows_chdirs_to_review_directory(self):
         """save_flows must chdir to _directory so relative file paths resolve."""
         import os
-        from unittest.mock import patch, call
+        from unittest.mock import patch
 
         reviewer, data, _ = _build_reviewer()
         reviewer._directory = "/fake/review/dir"
@@ -455,7 +454,7 @@ class TestPersistence:
         chdir_calls = []
         orig_getcwd = os.getcwd()
 
-        with patch("os.chdir", side_effect=lambda p: chdir_calls.append(p)) as mock_chdir:
+        with patch("os.chdir", side_effect=lambda p: chdir_calls.append(p)):
             with patch("os.getcwd", return_value=orig_getcwd):
                 reviewer.save_flows()
 
@@ -518,7 +517,7 @@ class TestPersistence:
         layer resolve against the review directory.
         """
         import os
-        from unittest.mock import patch, call
+        from unittest.mock import patch
 
         reviewer, data, _ = _build_reviewer()
         reviewer._directory = "/fake/review/dir"
@@ -1212,7 +1211,6 @@ class TestGetRowData:
 
     def test_nan_values_normalised_to_none(self):
         """NaN (unset float columns) must be normalised to None."""
-        import math
 
         reviewer, _, _ = _build_reviewer(
             col_vals={"score": float("nan")},
