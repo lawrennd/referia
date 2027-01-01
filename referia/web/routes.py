@@ -107,6 +107,7 @@ import html
 import logging
 import os
 import threading
+from datetime import date
 from pathlib import Path
 from collections.abc import Sequence
 from typing import Any
@@ -148,6 +149,7 @@ from referia.assess.web_review import (
     listing_row_fields,
     listing_window,
 )
+from referia.util import dates
 from referia.web.path_safety import PathOutsideRootError, safe_path_under_root, is_path_under_any_root
 from referia.web.render import (
     render_widget,
@@ -1938,14 +1940,14 @@ def _save_status_html(report: Any) -> str:
 
 
 def _refresh_stale_reviewer(reviewer: Any) -> None:
-    """Reload *reviewer* if its store files changed on disk (no unsaved edits)."""
+    """Reload *reviewer* on a new day or if its store files changed (no unsaved edits)."""
     refresh = getattr(reviewer, "refresh_if_stale", None)
     if not callable(refresh):
         return
     try:
         refresh()
     except Exception:
-        log.exception("Failed to reload reviewer after its data files changed on disk")
+        log.exception("Failed to reload reviewer for a new day, or after its data files changed on disk")
 
 
 @router.post("/save", response_class=HTMLResponse)
@@ -1971,7 +1973,7 @@ async def reload_data(request: Request):
     templates = _templates(request)
 
     try:
-        reviewer.load_flows(reload=True)
+        reviewer.load_flows(reload=True, run_date=dates.utc_today())
     except Exception as exc:
         _log_route_error("Reload", exc)
         return HTMLResponse(_user_error_html("Reload"))
@@ -2355,6 +2357,7 @@ def _build_reviewer(app_state, config_file: Path, user_file: str):
                 if project_root
                 else str(root) if root else str(config_file.parent)
             ),
+            run_date=dates.utc_today(),
         )
     except Exception as exc:
         log.exception("Failed to load config %s", config_file)
@@ -3153,6 +3156,24 @@ def _write_page_row_records(request, reviewer, records: Sequence = (), run_id: s
         log.warning("Could not write page row records: %s", exc)
 
 
+def _page_date_text(reviewer) -> str | None:
+    """The page's date as ``run.yml`` holds it, or ``None`` if it has none."""
+    page_date = getattr(reviewer, "run_date", None)
+    return page_date.isoformat() if isinstance(page_date, date) else None
+
+
+def _new_page_record(root, stage_id, path, reviewer) -> RunRecord:
+    """A record, not yet written, of a run started from this page with its date."""
+    text = _page_date_text(reviewer)
+    record = RunRecord(
+        root, new_run_id(), SOURCE_PAGE, run_date=reviewer.run_date if text else None
+    )
+    record.stage_started(stage_id, path, write=False)
+    record.stage_parameters(stage_id, reviewer, write=False)
+    record.stage_run_date(stage_id, reviewer, write=False)
+    return record
+
+
 def _record_page_populate(
     request, reviewer, field: str, *, ok: bool, error: str | None = None
 ) -> str | None:
@@ -3162,9 +3183,7 @@ def _record_page_populate(
         if target is None:
             return None
         root, stage_id, path = target
-        record = RunRecord(root, new_run_id(), SOURCE_PAGE)
-        record.stage_started(stage_id, path, write=False)
-        record.stage_parameters(stage_id, reviewer, write=False)
+        record = _new_page_record(root, stage_id, path, reviewer)
         record.stage_code(stage_id, reviewer, write=False)
         record.button_counts(
             stage_id, field, total=1, ok=int(ok), failed=int(not ok), write=False
@@ -3211,11 +3230,13 @@ def _record_page_populate_all(
                 record.finish("stopped")
             keys["run_open"] = False
             return keys
+        if record is not None and record.data.get("run_date") != _page_date_text(reviewer):
+            # The page was reloaded on a new day part-way. A run has one date.
+            record.finish("stopped", "the page's date changed; continued as a new run")
+            record = None
         if record is None:
             keys["run_ok"] = keys["run_fail"] = 0
-            record = RunRecord(root, new_run_id(), SOURCE_PAGE)
-            record.stage_started(stage_id, path, write=False)
-            record.stage_parameters(stage_id, reviewer, write=False)
+            record = _new_page_record(root, stage_id, path, reviewer)
         record.stage_code(stage_id, reviewer, write=False)
         prior_ok = keys["run_ok"]
         keys["run_id"] = record.run_id
@@ -3817,7 +3838,7 @@ async def root_reload(request: Request, config_path: str):
     reviewer = _root_reviewer(request, config_path)
     templates = _templates(request)
     try:
-        reviewer.load_flows(reload=True)
+        reviewer.load_flows(reload=True, run_date=dates.utc_today())
     except Exception as exc:
         _log_route_error("Reload", exc)
         return HTMLResponse(_user_error_html("Reload"))
