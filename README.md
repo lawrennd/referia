@@ -170,7 +170,7 @@ localfile:
 
 ### `localpdf`
 
-Like `localfile`, but for PDFs only. Other files are still shown, with a warning, but a later release will stop showing them. Move those entries to `localfile`.
+Like `localfile`, but for PDFs only. Other files are still shown, with a warning, but a later release will stop showing them. Move those entries to `localfile`, except any with a `fetch` block, which only `localpdf` supports.
 
 ### `editpdf`
 

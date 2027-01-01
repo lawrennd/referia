@@ -62,6 +62,10 @@ An entry can also have:
 ``temp_file``
    Set to ``true`` to open a temporary copy. Notebook only.
 
+``fetch``
+   A compute that gets the file if it is missing when the document is opened. Web pages and
+   ``localpdf`` only.
+
 If a column holds a list of files, the notebook opens all of them. Web pages show "File not
 found", so use an entry for each file.
 
@@ -100,7 +104,10 @@ Moving from ``localpdf`` to ``localfile``
 ``localpdf`` used to show any type of file. It is now for PDFs only. Other files are still shown,
 with a warning on the page and in the log, but a later release will stop showing them.
 
-To move an entry, put it under ``localfile`` and change nothing else:
+Leave an entry that has a ``fetch`` block under ``localpdf``. ``localfile`` ignores ``fetch`` and
+gives no message, so missing files would no longer be fetched.
+
+To move any other entry, put it under ``localfile`` and change nothing else:
 
 .. code-block:: yaml
 
@@ -115,7 +122,7 @@ To move an entry, put it under ``localfile`` and change nothing else:
      file: guidance.html
 
 Entries for PDFs can stay where they are. If a column names PDFs for some records and other types
-for the rest, use ``localfile``, which also shows PDFs.
+for the rest, use ``localfile``, which also shows PDFs, unless the entry has a ``fetch`` block.
 
 ``referia check`` lists the ``localpdf`` entries that have a fixed ``file`` of another type. It
 cannot check a name that comes from a column or a template, so look for the warning on the page.
