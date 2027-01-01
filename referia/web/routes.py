@@ -2117,6 +2117,11 @@ def _file_response(path: Path, *, as_attachment: bool = False):
 
     When *as_attachment* is true, set ``Content-Disposition: attachment`` so
     the browser downloads rather than navigating/previewing inline.
+
+    Everything but a PDF is sandboxed, so that a script in an HTML or SVG file
+    does not run with the review app's origin. The header is on the response,
+    not the iframe, so that it also covers "Open in a new tab". PDFs are left
+    out because Chromium's viewer does not work in a sandboxed document.
     """
     import mimetypes
 
@@ -2125,9 +2130,13 @@ def _file_response(path: Path, *, as_attachment: bool = False):
     media, _ = mimetypes.guess_type(path.name)
     if path.suffix.lower() == ".pdf":
         media = "application/pdf"
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if media != "application/pdf":
+        headers["Content-Security-Policy"] = "sandbox"
     kwargs: dict = {
         "path": str(path),
         "media_type": media or "application/octet-stream",
+        "headers": headers,
     }
     if as_attachment:
         kwargs["filename"] = path.name
