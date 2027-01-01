@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from referia.web.app import create_app
-from referia.web.file_types import FILE_TYPES, UNKNOWN_TYPE, file_type, has_pdf_marker
+from referia.util.file_types import FILE_TYPES, UNKNOWN_TYPE, file_type, has_pdf_marker
 from test_web_routes import _build_mock_reviewer
 
 PDF = b"%PDF-1.4\n%%EOF\n"

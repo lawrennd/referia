@@ -2127,7 +2127,7 @@ def _file_response(path: Path, *, as_attachment: bool = False):
     """
     from fastapi.responses import FileResponse
 
-    from referia.web.file_types import PDF_MEDIA_TYPE, file_type
+    from referia.util.file_types import PDF_MEDIA_TYPE, file_type
 
     media, in_panel = file_type(path)
     headers = {"X-Content-Type-Options": "nosniff"}
@@ -2183,7 +2183,7 @@ def _serve_record_document(
     from fastapi.responses import PlainTextResponse
 
     from referia.assess.web_review import DOCUMENT_KINDS
-    from referia.web.file_types import PDF_MEDIA_TYPE, file_type, has_pdf_marker
+    from referia.util.file_types import has_pdf_marker, is_pdf_name
 
     if kind not in DOCUMENT_KINDS:
         raise HTTPException(status_code=404, detail="Unknown document kind")
@@ -2201,7 +2201,7 @@ def _serve_record_document(
     if not os.access(path, os.R_OK):
         log.warning("Cannot read %s[%s]: %s", kind, n, path)
         raise HTTPException(status_code=404, detail="File cannot be read")
-    if file_type(path).media_type == PDF_MEDIA_TYPE and not has_pdf_marker(path):
+    if is_pdf_name(path) and not has_pdf_marker(path):
         log.warning("%s[%s] is not a PDF: %s", kind, n, path)
         return PlainTextResponse(
             "This file is not a PDF, although its name ends in .pdf.",

@@ -2179,10 +2179,16 @@ def _document_body(entry: dict, src: str, label: str) -> str:
     :param src: Escaped document URL.
     :param label: Escaped document label.
     """
+    notice = ""
+    if entry.get("use_localfile"):
+        notice = (
+            '<p class="pdf-missing">This is not a PDF. Use localfile for it: '
+            "localpdf will stop showing it in a later release.</p>"
+        )
     if not entry.get("in_panel", True):
-        return f'<p class="pdf-open"><a href="{src}">Download {label}</a></p>'
+        return f'{notice}<p class="pdf-open"><a href="{src}">Download {label}</a></p>'
     return (
-        f'{_deferred_pdf_frame(src, label)}'
+        f'{notice}{_deferred_pdf_frame(src, label)}'
         f'<p class="pdf-open"><a href="{src}" target="_blank" '
         f'rel="noopener noreferrer">Open in a new tab</a></p>'
     )

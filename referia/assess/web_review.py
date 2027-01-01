@@ -2099,9 +2099,11 @@ class WebReviewer:
         offered as a download.  It comes from the file's name: no file is read
         here, because reading one in a cloud folder downloads it.
 
+        ``use_localfile`` is set on a ``localpdf`` entry whose file is not a PDF.
+
         :return: List of ``kind``, ``n``, ``label``, ``exists``, ``in_panel`` dicts.
         """
-        from referia.web.file_types import file_type
+        from referia.util.file_types import file_type, is_pdf_name
 
         self._warn_localdirectory_unsupported()
         entries: list[dict] = []
@@ -2119,6 +2121,9 @@ class WebReviewer:
                     "exists": bool(path is not None and path.is_file()),
                     "in_panel": path is None or file_type(path).in_panel,
                 }
+                if kind == "localpdf" and entry["exists"] and not is_pdf_name(path):
+                    entry["use_localfile"] = True
+                    self._warn_localpdf_other_type(n, str(label))
                 if "visible_if" in view:
                     entry["visible_if"] = view["visible_if"]
                 if kind == "editpdf":
@@ -2144,6 +2149,18 @@ class WebReviewer:
         if self._interface_section("localdirectory"):
             self._localdirectory_warned = True
             log.warning("localdirectory is not supported on web pages; ignoring it.")
+
+    def _warn_localpdf_other_type(self, n: int, label: str) -> None:
+        """Log, once for each entry, that ``localpdf[n]`` is not a PDF."""
+        warned = self.__dict__.setdefault("_localpdf_warned", set())
+        if n in warned:
+            return
+        warned.add(n)
+        log.warning(
+            "localpdf[%s] (%s) names a file that is not a PDF. Use localfile for it: "
+            "localpdf will stop showing it in a later release.",
+            n, label,
+        )
 
     def pdf_entry_columns(self) -> set[str]:
         """Columns whose value changes what the document panel shows.

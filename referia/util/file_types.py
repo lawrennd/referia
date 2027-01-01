@@ -63,6 +63,11 @@ def file_type(path: Path | str) -> FileType:
     return FILE_TYPES.get(Path(path).suffix.lower(), UNKNOWN_TYPE)
 
 
+def is_pdf_name(path: Path | str) -> bool:
+    """Return True if the name of *path* says that it is a PDF."""
+    return file_type(path).media_type == PDF_MEDIA_TYPE
+
+
 def has_pdf_marker(path: Path | str) -> bool:
     """Return True if the start of *path* has the ``%PDF-`` marker.
 
