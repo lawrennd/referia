@@ -844,6 +844,7 @@ def _format_run_plan(plan) -> str:
                 lines.append("    may call an external service  [external]")
             for field, names in stage.unknown_effects.items():
                 lines.append(f"    {field}: effect unknown: {', '.join(names)}")
+        lines += [f"    WARNING: {warning}" for warning in stage.compute_warnings]
         for btn in stage.buttons:
             ext = "  [external]" if btn.has_external_effect else ""
             if btn.unknown_effects:
@@ -897,6 +898,7 @@ def _run_plan_json(plan) -> dict:
                 "execute": s.execute,
                 "missing_outputs": s.missing_outputs,
                 "error": s.error,
+                "compute_warnings": s.compute_warnings,
                 "buttons": [
                     {
                         "field": b.field,

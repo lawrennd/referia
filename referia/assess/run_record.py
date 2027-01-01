@@ -454,6 +454,28 @@ class RunRecord:
                 self.write()
         return all_files(code)
 
+    def stage_compute(
+        self,
+        stage_id: str,
+        *,
+        failed: int = 0,
+        emptied: int = 0,
+        errors: Sequence[Mapping[str, Any]] = (),
+        left_out: Sequence[str] = (),
+    ) -> None:
+        """Record what the top-level ``compute:`` could not do before the first button.
+
+        *failed* records raised an error, and *emptied* ones stored an empty
+        value instead. *left_out* are functions not run for every record.
+        """
+        entry = self._stage(stage_id).setdefault("compute", {})
+        found = {
+            "rows_failed": int(failed), "rows_emptied": int(emptied),
+            "errors": [_plain(dict(e)) for e in errors], "left_out": [str(n) for n in left_out],
+        }
+        entry.update({key: value for key, value in found.items() if value})
+        self.write()
+
     def button_counts(
         self,
         stage_id: str,
