@@ -55,14 +55,8 @@ from referia.web.check_panel import is_failed, render_check_items
 from referia.web.page_token import require_page_token
 from referia.web.path_safety import is_path_under_any_root
 from referia.web.render import _url_path_segment, run_button_name
-from referia.web.routes import (
-    _esc,
-    _log_route_error,
-    _reviewer,
-    _reviewer_config_file,
-    _root_reviewer,
-    _user_error_html,
-)
+from referia.web.responses import _esc, _log_route_error, _user_error_html
+from referia.web.reviewers import _reviewer, _reviewer_config_file, _root_reviewer
 
 router = APIRouter()
 root_router = APIRouter()
