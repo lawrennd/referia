@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0041-clear-ty-exceptions"
 title: "CIP-0041: Clear the ty exceptions list"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -75,3 +75,7 @@ new test fails on the old code. Full suite, on `main` at `57ad8bf`: 3,313 passed
 PR 253 passes CI. Tests added for the changed lines that Codecov reported as uncovered.
 `_load_allocation` and `_remove_index_duplicates` are removed: nothing calls them, and
 they set a read-only property. Full suite with `main` at `bff28c3`: 3,343 passed.
+
+### 2027-01-01 (merged)
+
+PR 253 is merged.
