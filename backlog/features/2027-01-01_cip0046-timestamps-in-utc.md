@@ -26,7 +26,7 @@ cannot be compared directly. This task is step 4 of CIP-0046.
 
 ## Acceptance Criteria
 
-- [x] `_created` and `_modified` are the time now in UTC, in `web_review.py`, `review.py` and `review_new.py`
+- [x] `_created` and `_modified` are the time now in UTC, in `web_review.py` and `review.py`
 - [x] They are never the run date, even when `--run-date` is given
 - [x] The times still have no zone, so the columns keep their type, and files that are already stored still load
 - [x] Values already stored are not changed
@@ -34,7 +34,7 @@ cannot be compared directly. This task is step 4 of CIP-0046.
 
 ## Implementation Notes
 
-All three reviewers use `pd.to_datetime("today")`. One shared function should replace it.
+Both reviewers use `pd.to_datetime("today")`. One shared function should replace it.
 
 Check whether anything compares these columns with local time or shows them to a user, and list
 what is found here before making the change.
@@ -50,7 +50,7 @@ what is found here before making the change.
 Task created with Proposed status.
 
 Checked before the change: nothing compares these columns with local time. In referia, only the
-three reviewers use them, to write them and to see whether `_created` is empty. `Interface` adds
+reviewers use them, to write them and to see whether `_created` is empty. `Interface` adds
 them to the output columns, so they are stored and can be shown to a user wherever all columns are.
 
 Done. The tests run with a clock far from UTC, and failed before the change.

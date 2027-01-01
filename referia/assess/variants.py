@@ -47,6 +47,7 @@ import yaml
 from referia.assess.compute.pipeline import (
     READ_STORE_ROLES,
     WRITE_STORE_ROLES,
+    _iter_nested_reads,
     _iter_role_stores,
     _load_referia_stage_metas,
     _store_path_key,
@@ -73,6 +74,7 @@ __all__ = [
     "load_study_stages",
     "load_variants",
     "is_primary_only",
+    "is_safe_name",
     "owned_stages",
     "prepare_variants",
     "primary_only_stages",
@@ -100,6 +102,11 @@ PRIMARY_ONLY_KEY = "variants"
 PRIMARY_ONLY = "primary_only"
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def is_safe_name(name: str) -> bool:
+    """Whether *name* can be a variant's name, and so a folder's."""
+    return bool(_SAFE_NAME.match(name))
 
 
 class VariantError(ValueError):
@@ -283,7 +290,7 @@ def check_variants(stages: StudyStages, variants: Sequence[Variant]) -> None:
     marked = primary_only_stages(stages)
     seen: set[str] = set()
     for v in variants:
-        if not _SAFE_NAME.match(v.name):
+        if not is_safe_name(v.name):
             raise VariantError(
                 f"variant name {v.name!r} must be letters, digits, '.', '_' or '-' "
                 "and start with a letter or digit"
@@ -437,6 +444,7 @@ def _stage_store_keys(
     """``(written, read, parameters)`` store path keys declared by a stage."""
     written = [k for _, k in _iter_role_stores(meta, WRITE_STORE_ROLES)]
     read = [k for _, k in _iter_role_stores(meta, READ_STORE_ROLES)]
+    read += [path for _, path, is_pattern in _iter_nested_reads(meta) if not is_pattern]
     params = _store_path_key(meta.get("parameters"))
     return written, read, [params] if params else []
 
