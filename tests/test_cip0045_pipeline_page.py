@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import os
@@ -11,6 +12,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -494,6 +496,22 @@ def test_worker_gives_the_same_state_and_is_replaced_if_it_dies(study, tmp_path)
         last = worker._process
         worker.close()
     assert worker._process is None
+    assert last.exitcode == 0
+
+
+def _serve_and_end_slowly(connection):
+    """Stands in for the worker on a busy machine, where ending takes seconds."""
+    with contextlib.suppress(EOFError):
+        connection.recv()
+    time.sleep(2)
+
+
+def test_worker_that_is_slow_to_end_is_not_killed(monkeypatch):
+    monkeypatch.setattr("referia.web.state_worker._serve", _serve_and_end_slowly)
+    worker = StateWorker()
+    worker._start()
+    last = worker._process
+    worker.close()
     assert last.exitcode == 0
 
 
