@@ -43,7 +43,7 @@ from referia.assess.row_records import (
 )
 from referia.util import llm as llm_mod
 from referia.util.llm import LLMManager, LLMReply
-from referia.web import routes as web_routes
+from referia.web import populate as web_populate, routes as web_routes
 from referia.web.app import create_app
 
 from test_cip002d_pipeline_run import _make_study
@@ -776,7 +776,7 @@ def test_page_press_record_matches_run_record(tmp_path):
     rec = record_from_plan(plan, ReferiaComputeOutcome(ok=True, value="a"))
     reviewer = MagicMock()
     reviewer._pending_row_records = []
-    with patch.object(web_routes, "_page_run_target", return_value=(tmp_path / "page", "embed.md", None)):
+    with patch.object(web_populate, "_page_run_target", return_value=(tmp_path / "page", "embed.md", None)):
         web_routes._write_page_row_records(None, reviewer, [rec], "page-run")
     write_stage_records(tmp_path / "run", "embed", [rec], "pipe-run")
     page = read_stage_records(tmp_path / "page", "embed").drop(columns="run_id")
@@ -787,10 +787,10 @@ def test_page_press_record_matches_run_record(tmp_path):
 def test_page_record_write_errors_are_logged(tmp_path, caplog):
     reviewer = MagicMock()
     reviewer._pending_row_records = [("r", [_record()])]
-    with patch.object(web_routes, "_page_run_target", side_effect=RuntimeError("no root")):
+    with patch.object(web_populate, "_page_run_target", side_effect=RuntimeError("no root")):
         web_routes._write_page_row_records(None, reviewer)
     assert "Could not write page row records" in caplog.text
-    with patch.object(web_routes, "_page_run_target", return_value=None):
+    with patch.object(web_populate, "_page_run_target", return_value=None):
         web_routes._write_page_row_records(None, reviewer, [_record()], "r")
 
 
@@ -817,13 +817,13 @@ def test_pending_records_tolerate_read_only_reviewer(tmp_path):
     reviewer = _FrozenPending([])
     web_routes._queue_page_row_records(reviewer, [_record()], "r")
     assert len(reviewer._pending_row_records) == 1
-    with patch.object(web_routes, "_page_run_target", return_value=(tmp_path, "embed.md", None)):
+    with patch.object(web_populate, "_page_run_target", return_value=(tmp_path, "embed.md", None)):
         web_routes._write_page_row_records(None, reviewer)
     assert list(read_stage_records(tmp_path, "embed")["index"]) == ["r1"]
 
 
 def test_record_page_populate_logs_target_failure(caplog):
-    with patch.object(web_routes, "_page_run_target", side_effect=RuntimeError("no root")):
+    with patch.object(web_populate, "_page_run_target", side_effect=RuntimeError("no root")):
         assert web_routes._record_page_populate(None, MagicMock(), "_a", ok=True) is None
     assert "Could not record page populate run" in caplog.text
 
@@ -838,7 +838,7 @@ def test_save_after_run_reload_drops_pending_records(tmp_path):
             patch.object(web_routes, "read_active_run_lock", return_value={"run_id": "pipe"}), \
             patch.object(web_routes, "is_stage_unfinished_in_run", return_value=False), \
             patch.object(web_routes, "read_run_marker_token", return_value="new"), \
-            patch.object(web_routes, "_page_run_target", return_value=(tmp_path, "embed.md", None)):
+            patch.object(web_populate, "_page_run_target", return_value=(tmp_path, "embed.md", None)):
         resp = web_routes._save_with_run_guard(request, reviewer, config_file=tmp_path / "embed.md")
     assert "Saved" in resp.body.decode()
     reviewer.load_flows.assert_called_once_with(reload=True)

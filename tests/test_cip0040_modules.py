@@ -17,6 +17,7 @@ MOVED = {
     "referia.web.responses": "referia.web.routes",
     "referia.web.reviewers": "referia.web.routes",
     "referia.web.directory": "referia.web.routes",
+    "referia.web.populate": "referia.web.routes",
 }
 
 
@@ -66,6 +67,7 @@ def test_does_not_import_the_module_it_came_from(module, origin):
             assert not (node.module == parent and name in [a.name for a in node.names])
 
 
+@pytest.mark.page_run_records  # its fixture replaces one of the names compared
 @pytest.mark.parametrize("module, origin", MOVED.items())
 def test_old_imports_give_the_same_objects(module, origin):
     new, old = importlib.import_module(module), importlib.import_module(origin)
