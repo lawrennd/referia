@@ -87,6 +87,7 @@
 </ul>
 </li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Run Records</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#dates-and-times">Dates and times</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#paths">Paths</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#before-sharing-a-record">Before sharing a record</a></li>
 </ul>
@@ -94,6 +95,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../modules/assess.html">Assess Module</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../modules/assess.html#compute-class">Compute Class</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../modules/assess.html#referia.assess.compute.Compute"><code class="docutils literal notranslate"><span class="pre">Compute</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.compute.Compute.flow_run_date"><code class="docutils literal notranslate"><span class="pre">Compute.flow_run_date</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.compute.Compute.prep_all"><code class="docutils literal notranslate"><span class="pre">Compute.prep_all()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.compute.Compute.copy_screen_capture"><code class="docutils literal notranslate"><span class="pre">Compute.copy_screen_capture()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../modules/assess.html#referia.assess.compute.Compute.preprocess"><code class="docutils literal notranslate"><span class="pre">Compute.preprocess()</span></code></a></li>
@@ -878,6 +880,25 @@
 with <code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">run</span></code>, a <code class="docutils literal notranslate"><span class="pre">RunButton</span></code> or a button on a page. It says when the run started and
 finished, how it ended, which commit and package versions it used, and how many rows each
 button filled.</p>
+<section id="dates-and-times">
+<h2>Dates and times<a class="headerlink" href="#dates-and-times" title="Link to this heading"></a></h2>
+<dl>
+<dt><code class="docutils literal notranslate"><span class="pre">started_at</span></code>, <code class="docutils literal notranslate"><span class="pre">finished_at</span></code></dt><dd><p>When the run happened, in UTC.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">run_date</span></code></dt><dd><p>The date that the flows were given. This is the date in UTC when the command started, or the
+one given with <code class="docutils literal notranslate"><span class="pre">--run-date</span></code>. A run has one date, even if it passes midnight. To repeat a
+run, give its date:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>referia<span class="w"> </span>run<span class="w"> </span>--run-date<span class="w"> </span><span class="m">2026</span>-10-01
+</pre></div>
+</div>
+<p>It is empty for runs started from a button on a page, and missing from records made by
+earlier versions. In both cases the date was not recorded.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">stages[].run_date</span></code></dt><dd><p>Only for a stage whose flow sets its own <code class="docutils literal notranslate"><span class="pre">run_date</span></code>, which is used instead.</p>
+</dd>
+</dl>
+<p><code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">provenance</span> <span class="pre">--index</span></code> shows the date behind each row.</p>
+</section>
 <section id="paths">
 <h2>Paths<a class="headerlink" href="#paths" title="Link to this heading"></a></h2>
 <p>Paths are recorded so that they still work in another copy of the study:</p>

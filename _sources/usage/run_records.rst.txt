@@ -6,6 +6,29 @@ with ``referia run``, a ``RunButton`` or a button on a page. It says when the ru
 finished, how it ended, which commit and package versions it used, and how many rows each
 button filled.
 
+Dates and times
+---------------
+
+``started_at``, ``finished_at``
+   When the run happened, in UTC.
+
+``run_date``
+   The date that the flows were given. This is the date in UTC when the command started, or the
+   one given with ``--run-date``. A run has one date, even if it passes midnight. To repeat a
+   run, give its date:
+
+   .. code-block:: bash
+
+      referia run --run-date 2026-10-01
+
+   It is empty for runs started from a button on a page, and missing from records made by
+   earlier versions. In both cases the date was not recorded.
+
+``stages[].run_date``
+   Only for a stage whose flow sets its own ``run_date``, which is used instead.
+
+``referia provenance --index`` shows the date behind each row.
+
 Paths
 -----
 

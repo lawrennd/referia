@@ -84,6 +84,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../../../usage/run_records.html">Run Records</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage/run_records.html#dates-and-times">Dates and times</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/run_records.html#paths">Paths</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../../usage/run_records.html#before-sharing-a-record">Before sharing a record</a></li>
 </ul>
@@ -91,6 +92,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../modules/assess.html">Assess Module</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="../../../modules/assess.html#compute-class">Compute Class</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute"><code class="docutils literal notranslate"><span class="pre">Compute</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.flow_run_date"><code class="docutils literal notranslate"><span class="pre">Compute.flow_run_date</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.prep_all"><code class="docutils literal notranslate"><span class="pre">Compute.prep_all()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.copy_screen_capture"><code class="docutils literal notranslate"><span class="pre">Compute.copy_screen_capture()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../modules/assess.html#referia.assess.compute.Compute.preprocess"><code class="docutils literal notranslate"><span class="pre">Compute.preprocess()</span></code></a></li>
@@ -1156,6 +1158,11 @@
         <span class="k">if</span> <span class="n">run_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">super_kwargs</span><span class="p">[</span><span class="s2">"run_date"</span><span class="p">]</span> <span class="o">=</span> <span class="n">run_date</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">interface</span><span class="p">,</span> <span class="o">**</span><span class="n">super_kwargs</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">flow_run_date</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The flow's own ``run_date``, used instead of the run's, or ``None`` (CIP-0046)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_flow_run_date</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_named_store_status</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">llm_cache_dir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""CIP-0017 / CIP-002A: file facts for named stores, LLM cache, and candidates used.</span>
