@@ -889,7 +889,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
 
 <span class="c1"># Re-exports for callers / unittest.mock patch paths (not YAML-callable).</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">...config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>  <span class="c1"># noqa: F401</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.system</span><span class="w"> </span><span class="kn">import</span> <span class="n">most_recent_screen_shot</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">pdf_extract_text</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.mppca</span><span class="w"> </span><span class="kn">import</span> <span class="n">subject_grain_propose_split</span>
@@ -1521,8 +1521,6 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_study_root</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Directory of referia stage markdown (study / repo root)."""</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-
         <span class="n">iface</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_interface"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">base</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">iface</span><span class="p">,</span> <span class="s2">"directory"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">iface</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">study_root_from_info_dir</span><span class="p">(</span>

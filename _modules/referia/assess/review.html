@@ -908,8 +908,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
@@ -917,13 +915,9 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">traceback</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">markdown</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">display</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">ipywidgets</span><span class="w"> </span><span class="kn">import</span> <span class="n">jslink</span><span class="p">,</span> <span class="n">jsdlink</span><span class="p">,</span> <span class="n">Layout</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">ipywidgets</span><span class="w"> </span><span class="kn">import</span> <span class="n">Layout</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Logger</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_valid_var</span>
@@ -932,7 +926,9 @@
 
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..util</span><span class="w"> </span><span class="kn">import</span> <span class="n">dates</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..util.widgets</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+<span class="c1"># ``extract_widget`` finds a config's widget type by name in this module, so each of these</span>
+<span class="c1"># is used even where its name does not appear below.</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..util.widgets</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: F401</span>
     <span class="n">IntSlider</span><span class="p">,</span> <span class="n">FloatSlider</span><span class="p">,</span> <span class="n">Checkbox</span><span class="p">,</span> <span class="n">RadioButtons</span><span class="p">,</span> <span class="n">Text</span><span class="p">,</span> <span class="n">Textarea</span><span class="p">,</span> <span class="n">IntText</span><span class="p">,</span>
     <span class="n">Combobox</span><span class="p">,</span> <span class="n">Dropdown</span><span class="p">,</span> <span class="n">Label</span><span class="p">,</span> <span class="n">HTML</span><span class="p">,</span> <span class="n">HTMLMath</span><span class="p">,</span> <span class="n">DatePicker</span><span class="p">,</span> <span class="n">Markdown</span><span class="p">,</span> <span class="n">Flag</span><span class="p">,</span>
     <span class="n">Select</span><span class="p">,</span> <span class="n">SelectMultiple</span><span class="p">,</span> <span class="n">IndexSelector</span><span class="p">,</span> <span class="n">IndexSubIndexSelectorSelect</span><span class="p">,</span>
@@ -1088,7 +1084,7 @@
     <span class="n">refresh_display</span> <span class="o">=</span> <span class="n">details</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"refresh_display"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">refresh_display</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">refresh_display</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\"</span><span class="s2">refresh_display</span><span class="se">\"</span><span class="s2"> entry should be either True or False."</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"</span><span class="se">\"</span><span class="s2">refresh_display</span><span class="se">\"</span><span class="s2"> entry should be either True or False."</span><span class="p">)</span>
         <span class="n">args</span><span class="p">[</span><span class="s2">"refresh_display"</span><span class="p">]</span> <span class="o">=</span> <span class="n">refresh_display</span>
 
     <span class="c1"># Process element if present</span>
@@ -1125,7 +1121,7 @@
             <span class="n">field_name</span> <span class="o">=</span> <span class="n">condition</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"field"</span><span class="p">)</span>
             <span class="n">expected_value</span> <span class="o">=</span> <span class="n">condition</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"equals"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">field_name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"visible_if condition must specify 'field' parameter"</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"visible_if condition must specify 'field' parameter"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"visible_if must be a string (field name) or dict (condition), got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">condition</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">condition</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         
@@ -1503,13 +1499,6 @@
 <span class="sd">        """</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">interface</span><span class="p">,</span> <span class="n">system</span><span class="p">)</span>        
         
-        <span class="k">if</span> <span class="n">viewer_inherit</span><span class="p">:</span>
-            <span class="n">append</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"viewer"</span><span class="p">]</span>
-            <span class="n">ignore</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">append</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="n">ignore</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"viewer"</span><span class="p">]</span>
-
         <span class="c1"># Store the map between valid python variable names and data column name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_column_names_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"_"</span><span class="p">:</span> <span class="s2">"_"</span><span class="p">}</span> <span class="c1"># This initialisation handles case where a function gives no output.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_view_list</span> <span class="o">=</span> <span class="p">[]</span>
@@ -2117,7 +2106,7 @@
 <span class="sd">        :param reload: Whether to reload the flows.</span>
 <span class="sd">        :type reload: bool</span>
 <span class="sd">        """</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Reload of flows requested."</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Reload of flows requested."</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">reload</span><span class="p">:</span>
             <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span>
             <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_selector</span><span class="p">()</span>
@@ -2125,7 +2114,7 @@
             <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Storing index: </span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2"> selector: </span><span class="se">\"</span><span class="si">{</span><span class="n">selector</span><span class="si">}</span><span class="se">\"</span><span class="s2"> subindex: </span><span class="se">\"</span><span class="si">{</span><span class="n">subindex</span><span class="si">}</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">load_flows</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">reload</span><span class="p">:</span>
-            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Resetting index."</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Resetting index."</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">index</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">selector</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -2206,7 +2195,7 @@
                                 <span class="n">args</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">template_to_value</span><span class="p">(</span><span class="n">document</span><span class="p">[</span><span class="n">field</span><span class="p">])</span>
         <span class="k">if</span> <span class="s2">"body"</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
             <span class="k">if</span> <span class="s2">"content"</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
-                <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Contents field being overwritten by body in create_document"</span><span class="p">)</span>       
+                <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Contents field being overwritten by body in create_document"</span><span class="p">)</span>       
             <span class="n">args</span><span class="p">[</span><span class="s2">"content"</span><span class="p">]</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]</span>
         <span class="k">if</span> <span class="s2">"header"</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
             <span class="n">args</span><span class="p">[</span><span class="s2">"content"</span><span class="p">]</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="s2">"header"</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">args</span><span class="p">[</span><span class="s2">"content"</span><span class="p">]</span>
@@ -2329,13 +2318,13 @@
         <span class="n">column</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_column</span><span class="p">()</span>
         <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Value updated. Index is </span><span class="se">\"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span><span class="si">}</span><span class="se">\"</span><span class="s2"> and column is </span><span class="se">\"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">compute_onchange</span><span class="p">()</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"On change computes complete."</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"On change computes complete."</span><span class="p">)</span>
 
         <span class="c1"># TK Create a new compute type "onchange" or similar and place these within.</span>
         <span class="c1"># Need to determine if these should update series or data.</span>
 
         <span class="c1"># Update timestamp field.</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Updating timestamp field."</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Updating timestamp field."</span><span class="p">)</span>
         <span class="n">now</span> <span class="o">=</span> <span class="n">dates</span><span class="o">.</span><span class="n">utc_timestamp</span><span class="p">()</span>
 
         <span class="c1"># Set the modified field</span>
@@ -2346,7 +2335,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">trigger_update</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
         <span class="c1"># Set the created field</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Setting created field."</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Setting created field."</span><span class="p">)</span>
         <span class="n">created_suffix</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span><span class="p">[</span><span class="s2">"created_suffix"</span><span class="p">]</span>
         <span class="n">created_field</span> <span class="o">=</span> <span class="n">column</span> <span class="o">+</span> <span class="s2">"_"</span> <span class="o">+</span> <span class="n">created_suffix</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">set_dtype</span><span class="p">(</span><span class="n">created_field</span><span class="p">,</span> <span class="s2">"datetime64[ns]"</span><span class="p">)</span>
@@ -2357,7 +2346,7 @@
         
         <span class="c1"># Combinator is a combined field based on others</span>
         <span class="k">if</span> <span class="s2">"combinator"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span><span class="p">:</span>
-            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Updating combinator field."</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Updating combinator field."</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">view</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span><span class="p">[</span><span class="s2">"combinator"</span><span class="p">]:</span>
                 <span class="k">if</span> <span class="s2">"field"</span> <span class="ow">in</span> <span class="n">view</span><span class="p">:</span>
                     <span class="n">col</span> <span class="o">=</span> <span class="n">view</span><span class="p">[</span><span class="s2">"field"</span><span class="p">]</span>

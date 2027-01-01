@@ -1159,7 +1159,6 @@
     <span class="n">doc</span> <span class="o">=</span> <span class="n">_spacy_model</span><span class="p">()(</span><span class="n">text</span><span class="p">)</span>
     
     <span class="c1">## The score of each word is kept in a frequency table</span>
-    <span class="n">tokens</span><span class="o">=</span><span class="p">[</span><span class="n">token</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">doc</span><span class="p">]</span>
     <span class="n">freq_of_word</span><span class="o">=</span><span class="nb">dict</span><span class="p">()</span>
     
     <span class="c1"># Text cleaning and vectorization </span>
@@ -1257,8 +1256,6 @@
         <span class="n">page_numbers</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">start_page</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">end_page</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">page_numbers</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-            <span class="n">start</span> <span class="o">=</span> <span class="p">(</span><span class="n">start_page</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">start_page</span> <span class="k">else</span> <span class="mi">0</span>
-            <span class="n">end</span> <span class="o">=</span> <span class="n">end_page</span> <span class="k">if</span> <span class="n">end_page</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s1">'inf'</span><span class="p">)</span>
             
             <span class="c1"># We'll extract and filter after since pdfminer wants a set</span>
             <span class="c1"># For simplicity, just extract all and truncate</span>
@@ -1335,7 +1332,7 @@
         <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Highlight"</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">comment_types</span><span class="p">:</span>
-                    <span class="n">val</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"* "</span>
+                    <span class="n">val</span> <span class="o">+=</span> <span class="s2">"* "</span>
                     <span class="k">if</span> <span class="s2">"page"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">:</span>
                         <span class="n">page</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="o">+</span> <span class="n">start_page</span> <span class="o">-</span> <span class="mi">1</span>
                         <span class="n">val</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"Page </span><span class="si">{</span><span class="n">page</span><span class="si">}</span><span class="s2">:</span><span class="se">\n\n</span><span class="s2">"</span>

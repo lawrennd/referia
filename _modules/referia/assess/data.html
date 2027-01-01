@@ -878,11 +878,9 @@
            <div itemprop="articleBody">
              
   <h1>Source code for referia.assess.data</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-
+<span></span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
@@ -901,7 +899,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess</span><span class="w"> </span><span class="kn">import</span> <span class="n">data</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_camel_case</span><span class="p">,</span> <span class="n">remove_nan</span><span class="p">,</span> <span class="n">is_valid_var</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">..config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..assess.compute</span><span class="w"> </span><span class="kn">import</span> <span class="n">Compute</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">renderable</span>
@@ -1337,7 +1334,7 @@
                             <span class="k">if</span> <span class="n">is_valid_var</span><span class="p">(</span><span class="n">cname</span><span class="p">):</span>
                                 <span class="bp">self</span><span class="o">.</span><span class="n">update_name_column_map</span><span class="p">(</span><span class="n">column</span><span class="o">=</span><span class="n">cname</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">cname</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"In global_consts a </span><span class="se">\"</span><span class="s2">local</span><span class="se">\"</span><span class="s2"> specification must contain a dictionary of fields and values."</span>
+                    <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"In global_consts a </span><span class="se">\"</span><span class="s2">local</span><span class="se">\"</span><span class="s2"> specification must contain a dictionary of fields and values."</span>
                     <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
@@ -1467,7 +1464,7 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_load_series</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""Load in the series data to data frames."""</span>
         <span class="k">if</span> <span class="s2">"selector"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]:</span>
-            <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"A series entry must have a </span><span class="se">\"</span><span class="s2">selector</span><span class="se">\"</span><span class="s2"> column."</span>
+            <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"A series entry must have a </span><span class="se">\"</span><span class="s2">selector</span><span class="se">\"</span><span class="s2"> column."</span>
             <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_writeseries</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_finalize_df</span><span class="p">(</span><span class="o">*</span><span class="n">access</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">series</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">[</span><span class="s2">"series"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">))</span>
@@ -1625,7 +1622,7 @@
         <span class="k">try</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">check_or_set_subseries</span><span class="p">()</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error in check_or_set_subseries."</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"Error in check_or_set_subseries."</span><span class="p">)</span>
             <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
             <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Full traceback:</span><span class="se">\n</span><span class="si">{</span><span class="s1">''</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_tb</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">__traceback__</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="k">raise</span> <span class="n">e</span></div>
@@ -1671,7 +1668,7 @@
 <span class="sd">        """</span>
         <span class="n">_index</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">get_index</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">_index</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">)</span><span class="o">&gt;</span><span class="mi">0</span><span class="p">:</span>
-            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No index set, using first index of data."</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"No index set, using first index of data."</span><span class="p">)</span>
             <span class="n">_index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="n">_index</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_index</span></div>
@@ -1803,7 +1800,7 @@
             <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No subindex set, using first entry of portion of Data._writeseries indexed by </span><span class="se">\"</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">set_subindex</span><span class="p">(</span><span class="n">subindices</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No subindex available."</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"No subindex available."</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">add_series_row</span><span class="p">()</span></div>
 
 
@@ -2168,10 +2165,10 @@
                 <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Adding row to series </span><span class="se">\"</span><span class="si">{</span><span class="n">typ</span><span class="si">}</span><span class="se">\"</span><span class="s2"> in data frame."</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="n">typ</span><span class="p">]</span> <span class="o">=</span> <span class="n">concat_preserving_dtypes</span><span class="p">(</span><span class="n">series_df</span><span class="p">,</span> <span class="n">new_row</span><span class="p">)</span>
         <span class="c1"># Set the subindex to None so that last row is now selected.</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Set subindex to None to select added row."</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Set subindex to None to select added row."</span><span class="p">)</span>
         <span class="c1"># lynguine annotates this as int, but documents None as the last row.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">set_subindex</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>  <span class="c1"># ty: ignore[invalid-argument-type]</span>
-        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Triggering pre-computation on this row."</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Triggering pre-computation on this row."</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">compute_pre</span><span class="p">()</span></div>
 
 
@@ -2281,7 +2278,7 @@
             <span class="c1"># TK: This should happen when interface is loaded and converted</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"index"</span><span class="p">],</span><span class="nb">dict</span><span class="p">):</span> <span class="c1"># Legacy: Index is built through constructing a column</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="s2">"name"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]:</span>
-                    <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Missing name in index dictionary."</span>
+                    <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Missing name in index dictionary."</span>
                     <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                 <span class="k">if</span> <span class="s2">"field"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>
@@ -2290,7 +2287,7 @@
                     <span class="n">interface</span><span class="p">[</span><span class="s2">"field"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">interface</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]]</span>
                 <span class="n">interface</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"index"</span><span class="p">][</span><span class="s2">"name"</span><span class="p">]</span>
             <span class="k">elif</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">interface</span><span class="p">[</span><span class="s2">"index"</span><span class="p">],</span><span class="nb">str</span><span class="p">):</span>
-                <span class="n">errmsg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Incorrect form of index."</span>
+                <span class="n">errmsg</span> <span class="o">=</span> <span class="s2">"Incorrect form of index."</span>
                 <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
         <span class="c1"># Annotated as a CustomDataFrame, but pandas data comes back as pandas.</span>
@@ -2332,7 +2329,7 @@
                             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_selector</span> <span class="o">=</span> <span class="n">cname</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No </span><span class="se">\"</span><span class="s2">name</span><span class="se">\"</span><span class="s2"> associated with selector entry."</span><span class="p">)</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"No </span><span class="se">\"</span><span class="s2">name</span><span class="se">\"</span><span class="s2"> associated with selector entry."</span><span class="p">)</span>
         <span class="k">if</span> <span class="s2">"index"</span> <span class="ow">in</span> <span class="n">interface</span><span class="p">:</span>            
             <span class="n">field</span> <span class="o">=</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"index"</span><span class="p">]</span>
             <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">field</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">str</span><span class="p">:</span>
@@ -2376,7 +2373,7 @@
                     <span class="k">elif</span> <span class="s2">"value"</span> <span class="ow">in</span> <span class="n">field</span><span class="p">:</span>
                         <span class="n">column</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_series_from_value</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="o">**</span><span class="n">field</span><span class="p">)</span>
                     <span class="k">else</span><span class="p">:</span>
-                        <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Missing </span><span class="se">\"</span><span class="s2">source</span><span class="se">\"</span><span class="s2"> or </span><span class="se">\"</span><span class="s2">regexp</span><span class="se">\"</span><span class="s2"> (for regular expression derived fields) or </span><span class="se">\"</span><span class="s2">value</span><span class="se">\"</span><span class="s2">, </span><span class="se">\"</span><span class="s2">liquid</span><span class="se">\"</span><span class="s2">, </span><span class="se">\"</span><span class="s2">display</span><span class="se">\"</span><span class="s2">, (for renderable fields) in fields."</span><span class="p">)</span>
+                        <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Missing </span><span class="se">\"</span><span class="s2">source</span><span class="se">\"</span><span class="s2"> or </span><span class="se">\"</span><span class="s2">regexp</span><span class="se">\"</span><span class="s2"> (for regular expression derived fields) or </span><span class="se">\"</span><span class="s2">value</span><span class="se">\"</span><span class="s2">, </span><span class="se">\"</span><span class="s2">liquid</span><span class="se">\"</span><span class="s2">, </span><span class="se">\"</span><span class="s2">display</span><span class="se">\"</span><span class="s2">, (for renderable fields) in fields."</span><span class="p">)</span>
                         
                     <span class="n">cname</span> <span class="o">=</span> <span class="n">field</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
                     <span class="n">df</span><span class="p">[</span><span class="n">cname</span><span class="p">]</span> <span class="o">=</span> <span class="n">column</span>
@@ -2389,7 +2386,7 @@
                             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">)</span>
                     
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No </span><span class="se">\"</span><span class="s2">name</span><span class="se">\"</span><span class="s2"> associated with field entry."</span><span class="p">)</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"No </span><span class="se">\"</span><span class="s2">name</span><span class="se">\"</span><span class="s2"> associated with field entry."</span><span class="p">)</span>
 
         <span class="c1"># If it's a series post-process by creating entries field.</span>
         <span class="k">if</span> <span class="s2">"series"</span> <span class="ow">in</span> <span class="n">interface</span> <span class="ow">and</span> <span class="n">interface</span><span class="p">[</span><span class="s2">"series"</span><span class="p">]:</span>
@@ -2399,9 +2396,9 @@
             <span class="k">if</span> <span class="s2">"entries"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mapping</span><span class="p">:</span>
                 <span class="n">mapping</span><span class="p">[</span><span class="s2">"entries"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"entries"</span> <span class="c1"># Covers series entries.</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Existing </span><span class="se">\"</span><span class="s2">entries</span><span class="se">\"</span><span class="s2"> field in default mapping when incorporating a series."</span><span class="p">)</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Existing </span><span class="se">\"</span><span class="s2">entries</span><span class="se">\"</span><span class="s2"> field in default mapping when incorporating a series."</span><span class="p">)</span>
                 
-            <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Augmenting default mapping with an </span><span class="se">\"</span><span class="s2">entries</span><span class="se">\"</span><span class="s2"> field for accessing series."</span><span class="p">)</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Augmenting default mapping with an </span><span class="se">\"</span><span class="s2">entries</span><span class="se">\"</span><span class="s2"> field for accessing series."</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">[</span><span class="s2">"mapping"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapping</span>
             
             <span class="n">df</span><span class="p">[</span><span class="n">index_column_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">index</span>
@@ -2481,7 +2478,7 @@
                 <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">[</span><span class="s2">"output"</span><span class="p">][</span><span class="bp">self</span><span class="o">.</span><span class="n">interface</span><span class="p">[</span><span class="s2">"scored"</span><span class="p">][</span><span class="s2">"field"</span><span class="p">]]</span><span class="o">.</span><span class="n">count</span><span class="p">()</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">if</span> <span class="s2">"output"</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="p">:</span>
-                    <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No </span><span class="se">\"</span><span class="s2">scored:field</span><span class="se">\"</span><span class="s2"> in output flow."</span><span class="p">)</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"No </span><span class="se">\"</span><span class="s2">scored:field</span><span class="se">\"</span><span class="s2"> in output flow."</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No output flow in interface types are </span><span class="se">\"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_d</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="se">\"</span><span class="s2">."</span><span class="p">)</span>
                 <span class="k">return</span> <span class="mi">0</span>
