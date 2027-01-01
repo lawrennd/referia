@@ -887,6 +887,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">wordcloud</span><span class="w"> </span><span class="kn">import</span> <span class="n">WordCloud</span><span class="p">,</span> <span class="n">STOPWORDS</span>
 
@@ -897,7 +898,26 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComputeError</span>
 
-<span class="n">nlp</span> <span class="o">=</span> <span class="n">spacy</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"en_core_web_sm"</span><span class="p">)</span>
+<span class="n">SPACY_MODEL</span> <span class="o">=</span> <span class="s2">"en_core_web_sm"</span>
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_spacy_model</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Return the spaCy language model, loading it the first time it is needed.</span>
+
+<span class="sd">    PyPI does not allow referia to depend on the model, so it may not be installed.</span>
+
+<span class="sd">    :raises ImportError: If the model is not installed.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">spacy</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">SPACY_MODEL</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">spacy</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">is_package</span><span class="p">(</span><span class="n">SPACY_MODEL</span><span class="p">):</span>
+            <span class="k">raise</span>
+        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"The spaCy model </span><span class="si">{</span><span class="n">SPACY_MODEL</span><span class="si">}</span><span class="s2"> is not installed. Install it with: "</span>
+            <span class="sa">f</span><span class="s2">"python -m spacy download </span><span class="si">{</span><span class="n">SPACY_MODEL</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">err</span>
 
 <span class="c1"># -*- coding: utf-8 -*-</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
@@ -1028,7 +1048,7 @@
 <span class="sd">    :return: The number of words.</span>
 <span class="sd">    :rtype: int</span>
 <span class="sd">    """</span>
-    <span class="n">doc</span> <span class="o">=</span> <span class="n">nlp</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">doc</span> <span class="o">=</span> <span class="n">_spacy_model</span><span class="p">()(</span><span class="n">text</span><span class="p">)</span>
     <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="n">token</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">doc</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">token</span><span class="o">.</span><span class="n">is_punct</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">token</span><span class="o">.</span><span class="n">is_space</span><span class="p">]</span>
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span></div>
 
@@ -1082,7 +1102,7 @@
 <span class="sd">    :return: The split text.</span>
 <span class="sd">    :rtype: list of str</span>
 <span class="sd">    """</span>
-    <span class="n">doc</span> <span class="o">=</span> <span class="n">nlp</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">doc</span> <span class="o">=</span> <span class="n">_spacy_model</span><span class="p">()(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">sent</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">sent</span> <span class="ow">in</span> <span class="n">doc</span><span class="o">.</span><span class="n">sents</span><span class="p">]</span></div>
 
 
@@ -1116,7 +1136,7 @@
 <span class="sd">    :rtype: list</span>
 <span class="sd">    """</span>
     
-    <span class="n">spacy_parser</span> <span class="o">=</span> <span class="n">nlp</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">spacy_parser</span> <span class="o">=</span> <span class="n">_spacy_model</span><span class="p">()(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">entity</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">entity</span> <span class="ow">in</span> <span class="n">spacy_parser</span><span class="o">.</span><span class="n">ents</span> <span class="k">if</span> <span class="n">entity</span><span class="o">.</span><span class="n">label_</span><span class="o">==</span><span class="n">ent_type</span><span class="p">]</span></div>
 
 
@@ -1135,8 +1155,8 @@
 <span class="sd">    """</span>
     <span class="c1"># based on https://www.kaggle.com/code/itsmohammadshahid/nlp-text-summarizer-using-spacy</span>
     
-    <span class="c1"># pass the text into the nlp function</span>
-    <span class="n">doc</span> <span class="o">=</span> <span class="n">nlp</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="c1"># pass the text into the spaCy model</span>
+    <span class="n">doc</span> <span class="o">=</span> <span class="n">_spacy_model</span><span class="p">()(</span><span class="n">text</span><span class="p">)</span>
     
     <span class="c1">## The score of each word is kept in a frequency table</span>
     <span class="n">tokens</span><span class="o">=</span><span class="p">[</span><span class="n">token</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">doc</span><span class="p">]</span>

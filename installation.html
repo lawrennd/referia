@@ -923,6 +923,17 @@ only for a docs-only or non-LLM checkout. From another venv:</p>
 </pre></div>
 </div>
 <p>This will automatically install lynguine and other dependencies.</p>
+<p>Four functions in <code class="docutils literal notranslate"><span class="pre">referia.util.text</span></code> also need a spaCy language model, which PyPI
+does not allow referia to install for you: <code class="docutils literal notranslate"><span class="pre">word_count</span></code>, <code class="docutils literal notranslate"><span class="pre">sentence_split</span></code>,
+<code class="docutils literal notranslate"><span class="pre">named_entities</span></code> and <code class="docutils literal notranslate"><span class="pre">text_summarizer</span></code>. To use them, install the model:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>spacy<span class="w"> </span>download<span class="w"> </span>en_core_web_sm
+</pre></div>
+</div>
+<p>That command needs <code class="docutils literal notranslate"><span class="pre">pip</span></code>. In an environment made by uv, which has none, use:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> in a clone of referia installs the model as well.</p>
 </section>
 <section id="development-installation">
 <h2>Development Installation<a class="headerlink" href="#development-installation" title="Link to this heading"></a></h2>
