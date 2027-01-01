@@ -3483,9 +3483,8 @@ class WebReviewer:
         created_field = f"{column}_{created_suffix}"
         try:
             self._data.set_dtype(created_field, "datetime64[ns]")
-            created_col_val = self._data.get_value_column(created_field)
-            current_created = self._data.at[self._data.get_index(), created_col_val] if created_col_val in self._data.columns else None
-            if current_created is None or pd.isna(current_created):
+            current_created = self._data.get_value_column(created_field)
+            if pd.isna(current_created) or current_created == "":
                 self._data.set_column(created_field)
                 self._data.set_value(today_val)
         except Exception as exc:
