@@ -2,12 +2,13 @@
 id: "2026-12-27_cip0040-retire-review-new"
 title: "Decide whether to remove review_new.py"
 category: "infrastructure"
-status: "In Progress"
+status: "Completed"
 priority: "Low"
 created: "2026-12-27"
 last_updated: "2027-01-01"
 owner: "Neil Lawrence"
 github_issue: ""
+github_prs: [237]
 dependencies: []
 related_cips:
   - "0040"
@@ -48,4 +49,4 @@ Task created with Proposed status.
 ### 2027-01-01
 
 Removed, with its two tests. A search of the local checkouts and notebooks found no other
-import. The equivalent tests for `review.py` remain.
+import. The equivalent tests for `review.py` remain. Merged in PR 237.
