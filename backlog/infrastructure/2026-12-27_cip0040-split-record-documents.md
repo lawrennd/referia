@@ -2,10 +2,10 @@
 id: "2026-12-27_cip0040-split-record-documents"
 title: "Move PDF and URL lookup out of WebReviewer"
 category: "infrastructure"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-27"
-last_updated: "2026-12-27"
+last_updated: "2027-01-01"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -24,12 +24,12 @@ PDFs and URL entries. `WebReviewer` keeps its public methods as wrappers
 
 ## Acceptance Criteria
 
-- [ ] The functions take the frame, directory and index as arguments and store none of them
-- [ ] After a reload, the next lookup reads the new data
-- [ ] Public `WebReviewer` methods keep their signatures
-- [ ] Path checks on served documents are unchanged
-- [ ] No comment is lost
-- [ ] The full test suite passes
+- [x] The functions take the frame, directory and index as arguments and store none of them
+- [x] After a reload, the next lookup reads the new data
+- [x] Public `WebReviewer` methods keep their signatures
+- [x] Path checks on served documents are unchanged
+- [x] No comment is lost
+- [x] The full test suite passes
 
 ## Implementation Notes
 
@@ -49,3 +49,15 @@ those patches with it. `_system` is also used by document generation, which stay
 ### 2026-12-27
 
 Task created with Proposed status.
+
+### 2027-01-01
+
+Added `assess/record_documents.py`. `fetch_record_document`, added after this task was
+written, moved too.
+
+The index is read only for `editpdf` and `redactpdf`, whose file names include it. With no
+record chosen, `get_index` chooses one and runs its computes, so reading it on every lookup
+would have changed what opening a page does.
+
+The functions are given the index, but `get_value` and the frame's view functions still
+read the frame's current record. CIP-0035 changes that.
