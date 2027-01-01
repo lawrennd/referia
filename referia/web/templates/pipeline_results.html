@@ -1,0 +1,59 @@
+{% if error %}
+<p class="problem">Could not check the results: {{ error }}</p>
+{% else %}
+{% for problem in state.problems %}<p class="problem">{{ problem }}</p>{% endfor %}
+{% for branch in state.branches if branch.problem %}<p class="problem">{{ branch.name }}: {{ branch.problem }}</p>{% endfor %}
+
+<h2 id="grid">Which results are ready</h2>
+<p class="small">Select a cell to see the reason for its state.</p>
+<div class="wide">
+<table class="grid">
+  <thead><tr><th scope="col">Branch</th>
+  {% for stage in state.stages %}<th scope="col">{% if stage.id in urls %}<a href="{{ urls[stage.id] }}">{{ stage.id }}</a>{% else %}{{ stage.id }}{% endif %}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for branch in state.branches %}{% set row = loop.index0 %}
+  <tr><th scope="row">{{ branch.name }}{% if not branch.declared %} <em>(not declared)</em>{% endif %}</th>
+  {% for stage in state.stages %}{% set cell = branch.cells[stage.id] %}
+  <td><button type="button" class="cell state-{{ cell.state }}" data-key="{{ row }}-{{ loop.index0 }}" aria-pressed="false" aria-label="{{ branch.name }}, {{ stage.id }}: {{ labels[cell.state] }}">{{ labels[cell.state] }}</button></td>
+  {% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div id="cell-details" aria-live="polite">
+{% for branch in state.branches %}{% set row = loop.index0 %}
+{% for stage in state.stages %}{% set cell = branch.cells[stage.id] %}
+<div class="cell-detail" id="detail-{{ row }}-{{ loop.index0 }}" hidden>
+  <h3>{{ branch.name }}, {{ stage.id }}: {{ "upstream out of date" if cell.state == "upstream_out_of_date" else labels[cell.state] }}</h3>
+  <p>{{ meanings[cell.state] }}{% if cell.source %} It comes from <strong>{{ cell.source }}</strong>{% if cell.source_state %}, where it is {{ labels[cell.source_state] }}{% endif %}.{% endif %}</p>
+  {% if cell.reasons %}<ul>{% for reason in cell.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+  {% for check in cell.checks if check.accepted %}<p>{{ check.name }} was accepted: {{ check.accepted.reason if check.accepted is mapping else check.accepted }}</p>{% endfor %}
+  {% if cell.saved_at %}<p class="small">Saved {{ cell.saved_at }}.</p>{% endif %}
+  {% if cell.last_run %}<p class="small">Last run: {{ cell.last_run.run_id }}, {{ cell.last_run.state }}{% if cell.last_run.finished_at %}, finished {{ cell.last_run.finished_at }}{% endif %}.</p>{% endif %}
+  {% if branch.set.get(stage.id) %}<p class="small">Settings: {% for key, value in branch.set[stage.id].items() %}{{ key }} = {{ value }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if advice[branch.name] and cell.state in ("out_of_date", "upstream_out_of_date", "not_run", "failed", "stopped") %}<p>{{ advice[branch.name][0] }} this branch, in the study's folder: <code>{{ advice[branch.name][1] }}</code></p>{% endif %}
+</div>
+{% endfor %}{% endfor %}
+</div>
+
+<h2 id="graph">Where the branches divide</h2>
+<p class="small">Each box is a separate set of results. Work that several branches share is drawn once.
+Select a box to see the reason for its state, above.</p>
+<div class="wide">
+<svg class="graph" width="{{ graph.width }}" height="{{ graph.height }}" viewBox="0 0 {{ graph.width }} {{ graph.height }}" role="group" aria-label="Graph of the study's branches. The table above has the same information.">
+  {% for head in graph.heads %}<text class="head" x="{{ head.x }}" y="12">{{ head.text }}{% if head.more %}<tspan x="{{ head.x }}" dy="15">{{ head.more }}</tspan>{% endif %}</text>{% endfor %}
+  {% for line in graph.lines %}<path class="line" d="{{ line }}"/>{% endfor %}
+  {% for node in graph.nodes %}
+  <a class="node state-{{ node.state }}"{% if node.target %} href="#cell-details" data-key="{{ node.target }}"{% endif %} aria-label="{{ node.full }}">
+    <title>{{ node.full }}</title>
+    <rect x="{{ node.x }}" y="{{ node.y }}" width="{{ graph.node_w }}" height="{{ graph.node_h }}" rx="6"/>
+    <text class="name" x="{{ node.x + 10 }}" y="{{ node.y + 18 }}">{{ node.name }}</text>
+    {% if node.settings %}<text class="setting" x="{{ node.x + 10 }}" y="{{ node.y + 34 }}">{{ node.settings }}</text>{% endif %}
+    <text class="words" x="{{ node.x + 10 }}" y="{{ node.y + 51 }}">{{ node.words }}</text>
+  </a>
+  {% endfor %}
+</svg>
+</div>
+{% endif %}

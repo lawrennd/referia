@@ -214,6 +214,15 @@
         bar.innerHTML = '<span class="status-error">Request failed.</span>';
       });
 
+      /* A page from before the server was restarted has an old token (CIP-0045). */
+      document.addEventListener("htmx:responseError", function (evt) {
+        var bar = document.getElementById("status-bar");
+        if (!bar || evt.detail.xhr.status !== 403) return;
+        bar.classList.remove("status-busy");
+        bar.classList.add("visible");
+        bar.innerHTML = '<span class="status-error">The server refused. Reload the page and try again.</span>';
+      });
+
       /* PopulateButton loading state: dim the button and target textarea while
          the LLM request is in-flight.  JS is more reliable than CSS selectors
          that depend on HTMX internals (hx-disabled-elt, htmx-request class). */
@@ -804,7 +813,7 @@
       })();
     </script>
 </head>
-<body>
+<body hx-headers='{"X-Referia-Token": "{{ page_token }}"}'>
     <header class="site-header">
         <h1 class="site-title">{{ title }}{% if github_edit_url %}
             <span class="editsection">[<a href="{{ github_edit_url }}" target="_blank" rel="noopener noreferrer" title="Edit this referia on GitHub">edit</a>]</span>

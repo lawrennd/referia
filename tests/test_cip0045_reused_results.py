@@ -31,7 +31,6 @@ from referia.assess.variants import (
     variant_statuses,
 )
 from referia.cli import main as cli_main
-from referia.web.routes import _variants_table_html
 
 from test_cip002f_inherited_inputs import _inherit_input
 from test_cip002f_runner_write_guard import _column
@@ -212,8 +211,6 @@ def test_listings_agree(study, make, capsys):
     cli_main(["variants", "--root", str(study), "--format", "json", "list"])
     data = {e["name"]: e for e in json.loads(capsys.readouterr().out)}
     assert data["zt"]["changed"] == entry["changed"]
-    page = _variants_table_html(variant_statuses(study))
-    assert "b.csv (reused from z)" in page and "02_more reused from z" in page
 
 
 def test_a_chain_of_links_is_followed(study):

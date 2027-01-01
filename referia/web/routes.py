@@ -1491,7 +1491,7 @@ async def index(
                 )
                 return _render_directory_listing(
                     "", configs, after=after, before=before, current_only=current_only,
-                    variants_link=_study_has_variants(request.app.state.root),
+                    pipeline_link=_pipeline_link(request, ""),
                 )
             raise
 
@@ -2678,14 +2678,15 @@ def _filter_configs(
     return result
 
 
-def _study_has_variants(root) -> bool:
-    """True when *root* is a study with declared or built variants (CIP-0032)."""
-    from referia.assess.variants import VariantError, variant_statuses
+def _pipeline_link(request: Request, url_path: str) -> str | None:
+    """Address of the pipeline page of the study at *url_path*, if it is one (CIP-0045)."""
+    from referia.web.pipeline_routes import has_pipeline, pipeline_url
 
     try:
-        return bool(variant_statuses(root))
-    except (VariantError, OSError, ValueError):
-        return False
+        folder = safe_path_under_root(request.app.state.root, url_path)
+    except PathOutsideRootError:
+        return None
+    return pipeline_url(url_path) if has_pipeline(folder) else None
 
 
 def _render_directory_listing(
@@ -2695,7 +2696,7 @@ def _render_directory_listing(
     after: str | None = None,
     before: str | None = None,
     current_only: bool = False,
-    variants_link: bool = False,
+    pipeline_link: str | None = None,
 ) -> HTMLResponse:
     """Return an HTML directory-listing page with sections grouped by subdirectory.
 
@@ -2836,8 +2837,11 @@ def _render_directory_listing(
         sections.append(f"<section>{heading}<ul>{items_html}</ul></section>")
 
     body = "\n".join(sections) if sections else "<p>No reviews found.</p>"
-    if variants_link:
-        body += '\n<p class="variants-link"><a href="/variants">Variants &rarr;</a></p>'
+    if pipeline_link:
+        body += (
+            f'\n<p class="pipeline-link"><a href="{html.escape(pipeline_link, quote=True)}">'
+            "Pipeline &rarr;</a></p>"
+        )
     # Escape at the HTML sink so CodeQL sees html.escape (CIP-000E alert #12).
     label = f"/{html.escape(breadcrumb)}" if breadcrumb else "root"
     page_html = f"""<!DOCTYPE html>
@@ -3976,78 +3980,6 @@ async def root_get_document(request: Request, config_path: str, path: str):
 
 # ── Catch-all full page — MUST be registered last ────────────────────────────
 
-def _variants_table_html(entries: list[dict]) -> str:
-    """HTML table of variant statuses (CIP-0032); every value is escaped."""
-    labels = {"current": "current", "out_of_date": "out of date", "not_run": "not run"}
-    rows = []
-    for e in entries:
-        status = str(e.get("status"))
-        last = e.get("last_run") or {}
-        finished = last.get("finished_at") or last.get("started_at") or ""
-        notes = "; ".join(
-            [str(c) for c in e.get("changed") or []]
-            + [f"{sid} reused from {name}" for sid, name in (e.get("reused") or {}).items() if name]
-        )
-        rows.append(
-            "<tr>"
-            f"<td><code>{_esc(e['name'])}</code>"
-            f"{'' if e.get('declared') else ' <em>(not declared)</em>'}</td>"
-            f'<td class="status-{_esc(status)}">{_esc(labels.get(status, status))}</td>'
-            f"<td>{_esc(e.get('state') or '')}</td>"
-            f"<td>{_esc(e.get('first_changed_stage') or '')}</td>"
-            f"<td>{_esc(e.get('rerun_from') or '')}</td>"
-            f"<td>{_esc(finished)}</td>"
-            f'<td class="notes">{_esc(notes)}</td>'
-            "</tr>"
-        )
-    return (
-        "<table><thead><tr><th>Variant</th><th>Status</th><th>Last run</th>"
-        "<th>Changes from</th><th>Rerun from</th><th>Finished</th><th>Notes</th>"
-        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
-    )
-
-
-@root_router.get("/variants", response_class=HTMLResponse)
-async def list_variants(request: Request):
-    """Variants of this study with their freshness (CIP-0032); 404 when it has none."""
-    from fastapi import HTTPException as _HTTPException
-
-    from referia.assess.variants import VariantError, variant_statuses
-
-    root = request.app.state.root
-    try:
-        entries = variant_statuses(root)
-    except (VariantError, OSError, ValueError):
-        # Inside a variant folder, or an unreadable variants file: not a study page.
-        raise _HTTPException(status_code=404, detail="No variants")
-    if not entries:
-        raise _HTTPException(status_code=404, detail="No variants")
-    page_html = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Variants</title>
-<style>
-  body{{font-family:system-ui,sans-serif;max-width:1000px;margin:3rem auto;padding:0 1.5rem;}}
-  h1{{font-size:1.4rem;}}
-  .back{{font-size:.9rem;margin-bottom:1.5rem;}}
-  .back a{{color:#2e6da4;}}
-  table{{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:.5rem;}}
-  th{{text-align:left;background:#f5f5f5;padding:.4rem .6rem;border-bottom:2px solid #ddd;}}
-  td{{padding:.35rem .6rem;border-bottom:1px solid #eee;vertical-align:top;word-break:break-word;}}
-  .status-current{{color:#27ae60;font-weight:600;}}
-  .status-out_of_date{{color:#b9770e;font-weight:600;}}
-  .status-not_run{{color:#777;font-weight:600;}}
-  .notes{{color:#777;font-size:.8rem;}}
-</style>
-</head>
-<body>
-<h1>Variants</h1>
-<p class="back"><a href="/">&larr; Back to listings</a></p>
-{_variants_table_html(entries)}
-</body>
-</html>"""
-    return HTMLResponse(page_html)
-
-
 @root_router.get("/errors", response_class=HTMLResponse)
 async def list_errors(request: Request):
     """Show all configs that failed to parse (YAML) or load (WebReviewer)."""
@@ -4185,6 +4117,7 @@ async def root_index(
                 return _render_directory_listing(
                     config_path, visible,
                     after=after, before=before, current_only=current_only,
+                    pipeline_link=_pipeline_link(request, config_path),
                 )
         raise
 

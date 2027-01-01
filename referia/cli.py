@@ -1361,7 +1361,7 @@ def _status(args):
 
 def _format_status(state, width) -> str:
     """The grid of states, then runs in progress and the reasons behind the states."""
-    from referia.assess.pipeline_state import STATE_LABELS
+    from referia.assess.pipeline_state import STATE_LABELS, rerun_command
 
     def label(cell):
         progress = cell["progress"] or {}
@@ -1414,13 +1414,9 @@ def _format_status(state, width) -> str:
                     cell["state"], STATE_LABELS[cell["state"]]
                 )
                 reasons.append(f"{branch['name']}/{sid}  {words}: {'; '.join(cell['reasons'])}")
-        states = {cell["state"] for cell in branch["cells"].values()}
-        if not branch["primary"] and branch["declared"]:
-            command = f"referia run --variant {branch['name']}"
-            if "out_of_date" in states:
-                rerun.append(f"To rerun: {command} --refresh")
-            elif "not_run" in states:
-                rerun.append(f"To run: {command}")
+        advice = rerun_command(branch)
+        if advice:
+            rerun.append(": ".join(advice))
     parts += ["\n".join(lines) for lines in (runs, problems, reasons, rerun) if lines]
     return "\n\n".join(parts)
 
