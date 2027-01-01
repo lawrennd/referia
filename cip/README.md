@@ -84,7 +84,7 @@ Each CIP can have one of the following statuses:
 - [CIP-0038](./cip0038.md): Identity, access and attribution for shared web review (In Progress; REQ-001C / REQ-000B / REQ-001F; builds on CIP-000E / CIP-0039)
 - [CIP-0039](./cip0039.md): Per-session review state and edit journal (Accepted; REQ-001C; builds on CIP-0035)
 - [CIP-0040](./cip0040.md): Split the web routes and reviewer modules along state boundaries (Implemented; prepares for CIP-0035 and CIP-0037 to CIP-0039; pairs with lynguine CIP-0030)
-- [CIP-0041](./cip0041.md): Lint and static type checks for referia (Accepted; gates in place; pairs with lynguine CIP-0042)
+- [CIP-0041](./cip0041.md): Lint and static type checks for referia (In Progress; style rules and formatting remain; pairs with lynguine CIP-0042)
 - [CIP-0042](./cip0042.md): App-declared localhost routes on `referia serve` (Proposed; REQ-001D)
 - [CIP-0043](./cip0043.md): Independent scoring by several reviewers (Accepted; REQ-001C; builds on CIP-0038 / CIP-0039)
 - [CIP-0044](./cip0044.md): Choose where a compute goes by who owns the value (In Progress; REQ-0011 / REQ-000C / REQ-001C; simplifies CIP-0035 Phase 3)

@@ -8,11 +8,10 @@ from typing import Any
 import IPython
 import ipywidgets as ipyw
 
-from pandas.api.types import is_string_dtype, is_numeric_dtype, is_bool_dtype
 
 from lynguine.util.misc import markdown2html, html2markdown
 
-from .misc import notempty, yyyymmddToDatetime, datetimeToYyyymmdd, filename_to_binary
+from .misc import notempty, yyyymmddToDatetime, filename_to_binary
 
 from lynguine.log import Logger
 from lynguine.config.context import Context

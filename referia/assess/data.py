@@ -1,8 +1,6 @@
-import os
 
 import re
 
-import datetime
 
 from collections.abc import Callable
 from typing import Any, cast
@@ -21,7 +19,6 @@ from lynguine import access
 from lynguine.assess import data
 from lynguine.util.misc import to_camel_case, remove_nan, is_valid_var
 
-from ..config.interface import Interface
 from ..assess.compute import Compute
 
 from ..util.misc import renderable
@@ -449,7 +446,7 @@ class CustomDataFrame(data.CustomDataFrame):
                             if is_valid_var(cname):
                                 self.update_name_column_map(column=cname, name=cname)
                 else:
-                    errmsg = f"In global_consts a \"local\" specification must contain a dictionary of fields and values."
+                    errmsg = "In global_consts a \"local\" specification must contain a dictionary of fields and values."
                     log.error(errmsg)
                     raise ValueError(errmsg)
             else:
@@ -579,7 +576,7 @@ class CustomDataFrame(data.CustomDataFrame):
     def _load_series(self):
         """Load in the series data to data frames."""
         if "selector" not in self.interface["series"]:
-            errmsg = f"A series entry must have a \"selector\" column."
+            errmsg = "A series entry must have a \"selector\" column."
             log.error(errmsg)
             raise ValueError(errmsg)
         self._writeseries = self._finalize_df(*access.io.series(self.interface["series"], self.index))
@@ -732,7 +729,7 @@ class CustomDataFrame(data.CustomDataFrame):
         try:
             self.check_or_set_subseries()
         except Exception as e:
-            log.error(f"Error in check_or_set_subseries.")
+            log.error("Error in check_or_set_subseries.")
             log.error(e)
             log.error(f"Full traceback:\n{''.join(traceback.format_tb(e.__traceback__))}")
             raise e
@@ -772,7 +769,7 @@ class CustomDataFrame(data.CustomDataFrame):
         """
         _index = super().get_index()
         if _index is None and len(self.index)>0:
-            log.debug(f"No index set, using first index of data.")
+            log.debug("No index set, using first index of data.")
             _index = self.index[0]
             self.set_index(_index)
         return _index
@@ -889,7 +886,7 @@ class CustomDataFrame(data.CustomDataFrame):
             log.debug(f"No subindex set, using first entry of portion of Data._writeseries indexed by \"{index}\".")
             self.set_subindex(subindices[0])
         else:
-            log.info(f"No subindex available.")
+            log.info("No subindex available.")
             self.add_series_row()
 
     def set_series_value(self, value, column):
@@ -1200,10 +1197,10 @@ class CustomDataFrame(data.CustomDataFrame):
                 log.debug(f"Adding row to series \"{typ}\" in data frame.")
                 self._d[typ] = concat_preserving_dtypes(series_df, new_row)
         # Set the subindex to None so that last row is now selected.
-        log.debug(f"Set subindex to None to select added row.")
+        log.debug("Set subindex to None to select added row.")
         # lynguine annotates this as int, but documents None as the last row.
         self.set_subindex(None)  # ty: ignore[invalid-argument-type]
-        log.debug(f"Triggering pre-computation on this row.")
+        log.debug("Triggering pre-computation on this row.")
         self.compute_pre()
 
 
@@ -1309,7 +1306,7 @@ class CustomDataFrame(data.CustomDataFrame):
             # TK: This should happen when interface is loaded and converted
             if isinstance(interface["index"],dict): # Legacy: Index is built through constructing a column
                 if not "name" in interface["index"]:
-                    errmsg = f"Missing name in index dictionary."
+                    errmsg = "Missing name in index dictionary."
                     log.error(errmsg)
                     raise ValueError(errmsg)
                 if "field" in interface:
@@ -1318,7 +1315,7 @@ class CustomDataFrame(data.CustomDataFrame):
                     interface["field"] = [interface["index"]]
                 interface["index"] = interface["index"]["name"]
             elif not isinstance(interface["index"],str):
-                errmsg = f"Incorrect form of index."
+                errmsg = "Incorrect form of index."
                 log.error(errmsg)
                 raise ValueError(errmsg)
         # Annotated as a CustomDataFrame, but pandas data comes back as pandas.
@@ -1360,7 +1357,7 @@ class CustomDataFrame(data.CustomDataFrame):
                             raise ValueError(errmsg)
                     self._selector = cname
                 else:
-                    log.warning(f"No \"name\" associated with selector entry.")
+                    log.warning("No \"name\" associated with selector entry.")
         if "index" in interface:            
             field = interface["index"]
             if type(field) is str:
@@ -1404,7 +1401,7 @@ class CustomDataFrame(data.CustomDataFrame):
                     elif "value" in field:
                         column = self._series_from_value(df, **field)
                     else:
-                        log.warning(f"Missing \"source\" or \"regexp\" (for regular expression derived fields) or \"value\", \"liquid\", \"display\", (for renderable fields) in fields.")
+                        log.warning("Missing \"source\" or \"regexp\" (for regular expression derived fields) or \"value\", \"liquid\", \"display\", (for renderable fields) in fields.")
                         
                     cname = field["name"]
                     df[cname] = column
@@ -1417,7 +1414,7 @@ class CustomDataFrame(data.CustomDataFrame):
                             raise ValueError(errmsg)
                     
                 else:
-                    log.warning(f"No \"name\" associated with field entry.")
+                    log.warning("No \"name\" associated with field entry.")
 
         # If it's a series post-process by creating entries field.
         if "series" in interface and interface["series"]:
@@ -1427,9 +1424,9 @@ class CustomDataFrame(data.CustomDataFrame):
             if "entries" not in mapping:
                 mapping["entries"] = "entries" # Covers series entries.
             else:
-                log.warning(f"Existing \"entries\" field in default mapping when incorporating a series.")
+                log.warning("Existing \"entries\" field in default mapping when incorporating a series.")
                 
-            log.info(f"Augmenting default mapping with an \"entries\" field for accessing series.")
+            log.info("Augmenting default mapping with an \"entries\" field for accessing series.")
             self.interface["mapping"] = mapping
             
             df[index_column_name] = df.index
@@ -1504,7 +1501,7 @@ class CustomDataFrame(data.CustomDataFrame):
                 return self._d["output"][self.interface["scored"]["field"]].count()
             else:
                 if "output" in self._d:
-                    log.debug(f"No \"scored:field\" in output flow.")
+                    log.debug("No \"scored:field\" in output flow.")
                 else:
                     log.debug(f"No output flow in interface types are \"{', '.join(self._d.keys())}\".")
                 return 0

@@ -1,4 +1,3 @@
-import pytest
 from referia.util.files import file_from_re, files_from_re, to_valid_file 
 
 def test_files_from_re(mocker):

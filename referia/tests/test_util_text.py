@@ -6,7 +6,7 @@ from referia.util.text import (
     paragraph_split, sentence_split, list_lengths, named_entities,
     text_summarizer, pdf_extract_comments
 )
-from unittest.mock import patch, mock_open
+from unittest.mock import mock_open
 
 # Mocking external dependencies
 @pytest.fixture(autouse=True)

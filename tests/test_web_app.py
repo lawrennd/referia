@@ -511,7 +511,6 @@ class TestGetCachedReviewer:
 
     def test_reloads_when_mtime_changes(self, tmp_path):
         from referia.web.routes import _get_cached_reviewer
-        import time
         cfg = tmp_path / "_referia.yml"
         cfg.write_text("title: v1")
         mock_state = MagicMock()

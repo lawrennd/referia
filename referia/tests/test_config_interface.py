@@ -1,7 +1,6 @@
-import yaml
 import pytest
 from referia.config.interface import Interface
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 
 @pytest.fixture
@@ -40,7 +39,7 @@ def sample_data():
 def test_interface_initialization(sample_data):
     with patch('referia.config.interface.Interface._expand_review_cluster') as mock_expand:
         mock_expand.return_value = sample_data["review"]  # This line might not be necessary
-        interface = Interface(sample_data, directory=".", user_file="test.yml")
+        Interface(sample_data, directory=".", user_file="test.yml")
         print(mock_expand.call_args)
         mock_expand.assert_called_once_with(sample_data["review"])
 

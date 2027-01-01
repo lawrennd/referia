@@ -1,6 +1,5 @@
 # File: tests/test_review.py
 
-import sys
 import pytest
 import pandas as pd
 from unittest.mock import Mock, patch, create_autospec, MagicMock
@@ -67,7 +66,7 @@ def test_extract_widget_key_generation_and_argument_processing(mocker):
 
     # Mock the globals function to return a mock for IntSlider
     int_slider_mock = mocker.Mock()
-    globals_mock = mocker.patch('builtins.globals', return_value={'IntSlider': int_slider_mock})
+    mocker.patch('builtins.globals', return_value={'IntSlider': int_slider_mock})
 
     details = {"type": "IntSlider", "field": "test_field", "args": {"some_arg": "some_value"}}
     extract_widget(details, mock_reviewer, mock_widgets)

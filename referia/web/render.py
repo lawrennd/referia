@@ -29,15 +29,18 @@ from lynguine.util.misc import markdown2html
 from referia.assess.runner import (
     _arg_flag,
     _checkbox_checked,
-    _nested_key_filled,
     _populate_button_filled,
     _populate_button_target,
-    _populate_filled_key,
     _populate_input_nonempty,
     _populate_refresh_if_field,
     _populate_skip_empty_field,
-    _populate_skip_filled,
     _populate_target_filled,
+)
+
+# Not used below: ``routes`` and others import these from here.
+from referia.assess.runner import (  # noqa: F401
+    _populate_filled_key,
+    _populate_skip_filled,
 )
 
 log = logging.getLogger(__name__)

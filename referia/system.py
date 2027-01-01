@@ -4,7 +4,6 @@ import re
 from unidecode import unidecode
 
 
-import filecmp
 from shutil import copy2, move
 import tempfile
 import random
@@ -17,7 +16,7 @@ import zipfile
 import pypdftk as tk
 
 from lynguine.log import Logger
-from lynguine.util.misc import to_camel_case, extract_full_filename, extract_abs_filename, markdown2html, isna
+from lynguine.util.misc import extract_full_filename, markdown2html, isna
 from lynguine import access
 from lynguine.config.context import Context
 
@@ -108,7 +107,7 @@ if OSX:
 
             p = mt.Alias(str(p)) # convert string/path obj to POSIX/mactypes path
 
-            attach = self.msg.make(new=ap.k.attachment, with_properties={ap.k.file: p})
+            self.msg.make(new=ap.k.attachment, with_properties={ap.k.file: p})
 
         def add_recipients(self, emails, type_='to'):
             if not isinstance(emails, list): emails = [emails]
@@ -492,11 +491,11 @@ class Sys():
             if "storedirectory" in view: 
                 storeDirectory = os.path.expandvars(view["storedirectory"])
             else:
-                raise ValueError(f"Missing \"storedirectory\" in edit_files configuration.")
+                raise ValueError("Missing \"storedirectory\" in edit_files configuration.")
             if "sourcedirectory" in view:
                 sourceDirectory = os.path.expandvars(view["sourcedirectory"])
             else:
-                raise ValueError(f"Missing \"sourcedirectory\" in edit_files configuration.")
+                raise ValueError("Missing \"sourcedirectory\" in edit_files configuration.")
             if "name" in view:
                 filestub = view["name"] + ".pdf"
             elif renderable(view):
@@ -512,7 +511,7 @@ class Sys():
             for i, val in enumerate(vals):
                 if type(val) is str:
                     if index is None:
-                        raise ValueError(f"Index is None in edit_files.")
+                        raise ValueError("Index is None in edit_files.")
                     # Filename to edit, based on index of the file plus the stub
                     editfilename = to_valid_file(str(index))
                     if len(vals)>1:
@@ -556,17 +555,14 @@ class Sys():
         """
         if renderable(view):
             val = data.view_to_value(view)
-            tmpname = data.view_to_tmpname(view)
         elif tallyable(view):
             val = data.tally_to_value(view)
-            tmpname = data.tally_to_tmpname(view)
         elif "field" in view:
             val = data.get_value_column(view["field"])
-            tmpname = to_camel_case(view["field"])        
         elif "file" in view:
             val = view["file"]
         else:
-            raise ValueError(f"Missing \"field\", \"file\", renderable or tallyable section in the extract field value configuration.")
+            raise ValueError("Missing \"field\", \"file\", renderable or tallyable section in the extract field value configuration.")
         return val
         
     def view_file(self, view : Interface | dict, data : "lynguine.assess.data.CustomDataFrame") -> None:

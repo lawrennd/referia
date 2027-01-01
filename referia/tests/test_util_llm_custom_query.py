@@ -8,7 +8,6 @@ Related to CIP-0007: Append Mode for Compute Operations
 """
 
 import pytest
-from unittest.mock import Mock, MagicMock, patch
 
 
 class TestIncludeQueryFlag:
@@ -224,7 +223,6 @@ class TestIncludeQueryWithAppendMode:
         ]
         
         include_query = True
-        mode = 'append'
         separator = '\n\n---\n\n'
         
         # Simulate building up history
@@ -252,7 +250,6 @@ class TestIncludeQueryWithAppendMode:
         responses = ["Answer 1", "Answer 2"]
         
         include_query = True
-        mode = 'append'
         separator = '\n\n---\n\n'
         
         accumulated = ""
@@ -283,7 +280,6 @@ class TestIncludeQueryWithAppendMode:
         ]
         
         include_query = True
-        mode = 'append'
         separator = '\n\n---\n\n'
         
         accumulated = ""

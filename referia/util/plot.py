@@ -1,5 +1,4 @@
 from matplotlib import pyplot as plt
-import numpy as np
 import os
 
 three_figsize = (10, 3)

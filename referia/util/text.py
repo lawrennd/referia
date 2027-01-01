@@ -250,7 +250,6 @@ def text_summarizer(text, fraction=0.1):
     doc = _spacy_model()(text)
     
     ## The score of each word is kept in a frequency table
-    tokens=[token.text for token in doc]
     freq_of_word=dict()
     
     # Text cleaning and vectorization 
@@ -345,8 +344,6 @@ def pdf_extract_text(filename, directory="", start_page=None, end_page=None, max
         page_numbers = None
         if start_page is not None or end_page is not None:
             page_numbers = set()
-            start = (start_page - 1) if start_page else 0
-            end = end_page if end_page else float('inf')
             
             # We'll extract and filter after since pdfminer wants a set
             # For simplicity, just extract all and truncate
@@ -420,7 +417,7 @@ def pdf_extract_comments(filename, directory="", start_page=1, comment_types=["H
         for entry in data:
             if entry["type"] == "Highlight":
                 if entry["type"] in comment_types:
-                    val += f"* "
+                    val += "* "
                     if "page" in entry:
                         page = entry["page"] + start_page - 1
                         val += f"Page {page}:\n\n"

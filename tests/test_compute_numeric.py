@@ -2,7 +2,6 @@
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from referia.assess.compute import Compute
 from referia.assess.compute.numeric import (

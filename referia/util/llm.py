@@ -45,7 +45,6 @@ import contextvars
 from collections.abc import Generator
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, List
-from functools import lru_cache
 
 _EMBED_RETRY_WAIT_RE = re.compile(
     r"try again in\s+([0-9]*\.?[0-9]+)\s*(ms|s|seconds?)?",

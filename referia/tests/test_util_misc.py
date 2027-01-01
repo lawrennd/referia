@@ -2,8 +2,7 @@ import pytest
 from datetime import datetime
 import pandas as pd
 from referia.util.misc import (
-    identity, filename_to_binary, yyyymmddToDatetime, datetimeToYyyymmdd,
-    add_one_to_max, renderable, tallyable, notempty,
+    identity, filename_to_binary, yyyymmddToDatetime, renderable, tallyable, notempty,
     return_longest, return_shortest, document_action_label,
 )
 

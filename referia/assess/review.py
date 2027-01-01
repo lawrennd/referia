@@ -28,8 +28,6 @@ the Interface class, then passed to a Reviewer instance for display and interact
 import string
 import random
 
-import re
-
 import numpy as np
 import pandas as pd
 import json
@@ -37,13 +35,9 @@ import json
 import traceback
 from typing import TYPE_CHECKING
 
-import markdown
-import warnings
-
-from IPython import display
 import matplotlib.pyplot as plt
 
-from ipywidgets import jslink, jsdlink, Layout
+from ipywidgets import Layout
 
 from lynguine.log import Logger
 from lynguine.util.misc import to_valid_var
@@ -52,7 +46,9 @@ from lynguine.assess.display import WidgetCluster, DisplaySystem
 
 
 from ..util import dates
-from ..util.widgets import (
+# ``extract_widget`` finds a config's widget type by name in this module, so each of these
+# is used even where its name does not appear below.
+from ..util.widgets import (  # noqa: F401
     IntSlider, FloatSlider, Checkbox, RadioButtons, Text, Textarea, IntText,
     Combobox, Dropdown, Label, HTML, HTMLMath, DatePicker, Markdown, Flag,
     Select, SelectMultiple, IndexSelector, IndexSubIndexSelectorSelect,
@@ -208,7 +204,7 @@ def extract_widget(details, reviewer, widgets):
     refresh_display = details.get("refresh_display")
     if refresh_display is not None:
         if not isinstance(refresh_display, bool):
-            raise ValueError(f"\"refresh_display\" entry should be either True or False.")
+            raise ValueError("\"refresh_display\" entry should be either True or False.")
         args["refresh_display"] = refresh_display
 
     # Process element if present
@@ -245,7 +241,7 @@ def extract_widget(details, reviewer, widgets):
             field_name = condition.get("field")
             expected_value = condition.get("equals", True)
             if field_name is None:
-                raise ValueError(f"visible_if condition must specify 'field' parameter")
+                raise ValueError("visible_if condition must specify 'field' parameter")
         else:
             raise ValueError(f"visible_if must be a string (field name) or dict (condition), got {type(condition)}: {condition}")
         
@@ -621,13 +617,6 @@ class Reviewer(DisplaySystem):
         """
         super().__init__(index, data, interface, system)        
         
-        if viewer_inherit:
-            append = ["viewer"]
-            ignore = []
-        else:
-            append = []
-            ignore = ["viewer"]
-
         # Store the map between valid python variable names and data column name
         self._column_names_dict = {"_": "_"} # This initialisation handles case where a function gives no output.
         self._view_list = []
@@ -1161,7 +1150,7 @@ class Reviewer(DisplaySystem):
         :param reload: Whether to reload the flows.
         :type reload: bool
         """
-        log.info(f"Reload of flows requested.")
+        log.info("Reload of flows requested.")
         if reload:
             index = self.get_index()
             selector = self.get_selector()
@@ -1169,7 +1158,7 @@ class Reviewer(DisplaySystem):
             log.debug(f"Storing index: \"{index}\" selector: \"{selector}\" subindex: \"{subindex}\"")
         self._data.load_flows()
         if reload:
-            log.debug(f"Resetting index.")
+            log.debug("Resetting index.")
             if index is not None:
                 self.set_index(index)
             if selector is not None:
@@ -1247,7 +1236,7 @@ class Reviewer(DisplaySystem):
                                 args[field] = self.template_to_value(document[field])
         if "body" in args:
             if "content" in args:
-                log.warning(f"Contents field being overwritten by body in create_document")       
+                log.warning("Contents field being overwritten by body in create_document")       
             args["content"] = args["body"]
         if "header" in args:
             args["content"] = args["header"] + "\n\n" + args["content"]
@@ -1358,13 +1347,13 @@ class Reviewer(DisplaySystem):
         column = self.get_column()
         log.debug(f"Value updated. Index is \"{self.get_index()}\" and column is \"{column}\".")
         self.compute_onchange()
-        log.debug(f"On change computes complete.")
+        log.debug("On change computes complete.")
 
         # TK Create a new compute type "onchange" or similar and place these within.
         # Need to determine if these should update series or data.
 
         # Update timestamp field.
-        log.debug(f"Updating timestamp field.")
+        log.debug("Updating timestamp field.")
         now = dates.utc_timestamp()
 
         # Set the modified field
@@ -1375,7 +1364,7 @@ class Reviewer(DisplaySystem):
         self.set_value(now, trigger_update=False)
 
         # Set the created field
-        log.debug(f"Setting created field.")
+        log.debug("Setting created field.")
         created_suffix = self._interface["created_suffix"]
         created_field = column + "_" + created_suffix
         self._data.set_dtype(created_field, "datetime64[ns]")
@@ -1386,7 +1375,7 @@ class Reviewer(DisplaySystem):
         
         # Combinator is a combined field based on others
         if "combinator" in self._interface:
-            log.debug(f"Updating combinator field.")
+            log.debug("Updating combinator field.")
             for view in self._interface["combinator"]:
                 if "field" in view:
                     col = view["field"]

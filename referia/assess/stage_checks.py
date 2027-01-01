@@ -34,7 +34,6 @@ from dataclasses import dataclass, field as dc_field
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-import yaml
 
 from referia.assess.run_record import iter_run_summaries, run_started_key
 

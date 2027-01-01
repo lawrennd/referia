@@ -12,7 +12,6 @@ import json
 import re
 from typing import Any
 
-from ...exceptions import ComputeError
 from .phrases import _call_client
 
 __all__ = [
