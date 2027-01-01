@@ -1,0 +1,34 @@
+<section id="pipeline-progress" hx-post="{{ url }}/state" hx-trigger="every {{ every }}s"
+         hx-vals='{{ {"part": "progress", "seen": seen} | tojson }}' hx-swap="outerHTML">
+{% for run in runs %}
+{% if run.state == "running" %}
+<div class="run">
+  <p><strong>Running: {{ run.branch }}</strong>{% if run.current_stage %}, {{ run.current_stage }}{% endif %}{% if run.rows %}, {{ run.rows }}{% endif %}</p>
+  {% if run.progress and run.progress.n_total %}
+  <progress max="{{ run.progress.n_total }}" value="{{ (run.progress.n_ok or 0) + (run.progress.n_fail or 0) }}" aria-label="Rows done in {{ run.current_stage }}"></progress>
+  {% endif %}
+  {% if run.stages %}<p class="small">{{ run.finished_stages | length }} of {{ run.stages | length }} stages finished. Started {{ run.started_at }}. {{ run.run_id }}</p>{% endif %}
+  {% if run.stop.mode == "now" %}
+  <p>Stopping&hellip;{% if run.stop.slow %} It has not ended after {{ run.stop.slow }} seconds.{% endif %}</p>
+  {% else %}
+  <p>
+    {% if run.stop.mode %}Stopping after this batch&hellip;{% else %}
+    <button type="button" id="stop-batch-{{ loop.index }}" hx-post="{{ url }}/stop" hx-target="#pipeline-progress" hx-swap="outerHTML"
+            hx-vals='{{ {"branch": run.branch, "run_id": run.run_id, "mode": "after_batch"} | tojson }}'>Stop after this batch</button>
+    {% endif %}
+    <button type="button" id="stop-now-{{ loop.index }}" hx-post="{{ url }}/stop" hx-target="#pipeline-progress" hx-swap="outerHTML"
+            hx-confirm="Stop now? The rows in the current batch are lost. Earlier batches are kept."
+            hx-vals='{{ {"branch": run.branch, "run_id": run.run_id, "mode": "now"} | tojson }}'>Stop now</button>
+  </p>
+  {% endif %}
+</div>
+{% else %}
+<div class="run ended">
+  <p><strong>Ended unexpectedly: {{ run.branch }}</strong>{% if run.current_stage %}, during {{ run.current_stage }}{% endif %}{% if run.rows %}, after {{ run.rows }}{% endif %}</p>
+  <p class="small">Started {{ run.started_at }}. {{ run.run_id }}</p>
+</div>
+{% endif %}
+{% else %}
+<p>Nothing is running.</p>
+{% endfor %}
+</section>

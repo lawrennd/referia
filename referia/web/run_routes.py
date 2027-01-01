@@ -35,7 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -51,6 +51,7 @@ from referia.assess.runner import (
 )
 from referia.identity import local_identity
 from referia.web.check_panel import is_failed, render_check_items
+from referia.web.page_token import require_page_token
 from referia.web.path_safety import is_path_under_any_root
 from referia.web.render import _url_path_segment, run_button_name
 from referia.web.routes import (
@@ -64,6 +65,9 @@ from referia.web.routes import (
 
 router = APIRouter()
 root_router = APIRouter()
+
+# Starting a run can cost money, so these routes need the page's token (CIP-0045).
+_FROM_OUR_PAGE = [Depends(require_page_token)]
 
 _TERMINAL_STATES = frozenset({"completed", "failed", "partial", "stopped"})
 _LOG_TAIL_LINES = 20
@@ -498,7 +502,7 @@ async def run_pipeline_plan(request: Request, name: str):
     return await _plan_response(request, _reviewer(request), name)
 
 
-@router.post("/run-pipeline/{name}/start", response_class=HTMLResponse)
+@router.post("/run-pipeline/{name}/start", response_class=HTMLResponse, dependencies=_FROM_OUR_PAGE)
 async def run_pipeline_start(request: Request, name: str):
     return await _start_response(request, _reviewer(request), name)
 
@@ -508,7 +512,7 @@ async def run_pipeline_status(request: Request, name: str):
     return await _status_response(request, _reviewer(request), name)
 
 
-@router.post("/run-pipeline/{name}/stop", response_class=HTMLResponse)
+@router.post("/run-pipeline/{name}/stop", response_class=HTMLResponse, dependencies=_FROM_OUR_PAGE)
 async def run_pipeline_stop(request: Request, name: str):
     return await _stop_response(request, _reviewer(request), name)
 
@@ -518,7 +522,7 @@ async def root_run_pipeline_plan(request: Request, config_path: str, name: str):
     return await _plan_response(request, _root_reviewer(request, config_path), name)
 
 
-@root_router.post("/{config_path:path}/run-pipeline/{name}/start", response_class=HTMLResponse)
+@root_router.post("/{config_path:path}/run-pipeline/{name}/start", response_class=HTMLResponse, dependencies=_FROM_OUR_PAGE)
 async def root_run_pipeline_start(request: Request, config_path: str, name: str):
     return await _start_response(request, _root_reviewer(request, config_path), name)
 
@@ -528,6 +532,6 @@ async def root_run_pipeline_status(request: Request, config_path: str, name: str
     return await _status_response(request, _root_reviewer(request, config_path), name)
 
 
-@root_router.post("/{config_path:path}/run-pipeline/{name}/stop", response_class=HTMLResponse)
+@root_router.post("/{config_path:path}/run-pipeline/{name}/stop", response_class=HTMLResponse, dependencies=_FROM_OUR_PAGE)
 async def root_run_pipeline_stop(request: Request, config_path: str, name: str):
     return await _stop_response(request, _root_reviewer(request, config_path), name)

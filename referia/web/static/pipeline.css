@@ -1,0 +1,49 @@
+/* The pipeline page (CIP-0045). Every state is given in words as well as colour. */
+body { font-family: system-ui, sans-serif; margin: 2rem auto; padding: 0 1.5rem; max-width: 1500px; color: #222; }
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .3rem; }
+h3 { font-size: 1rem; margin: 0 0 .4rem; }
+a { color: #1a4f7a; }
+button { font: inherit; cursor: pointer; }
+.back, .small, .again { font-size: .85rem; }
+.small { color: #555; }
+.wide { overflow-x: auto; padding-bottom: .5rem; }
+.problem { background: #fff3cd; border: 1px solid #d9a400; border-radius: 6px; padding: .5rem .8rem; }
+.run { border: 1px solid #2e6da4; border-radius: 6px; padding: .2rem .9rem; margin: .6rem 0; }
+.run.ended { border-color: #b03a2e; }
+.run p { margin: .5rem 0; }
+.run progress { width: 100%; max-width: 30rem; }
+.htmx-indicator { visibility: hidden; }
+.htmx-request.htmx-indicator { visibility: visible; }
+
+.grid { border-collapse: collapse; font-size: .8rem; }
+.grid th { text-align: left; font-weight: 600; padding: .3rem .5rem; white-space: nowrap; }
+.grid th[scope="row"] { position: sticky; left: 0; background: #fff; z-index: 1; }
+.grid td { padding: 2px; }
+.cell { width: 100%; min-width: 5.2rem; padding: .3rem .45rem; border: 1px solid transparent; border-radius: 4px; text-align: left; white-space: nowrap; }
+.cell[aria-pressed="true"], .cell:focus-visible { outline: 2px solid #1a4f7a; outline-offset: 1px; }
+.cell-detail { border-left: 3px solid #1a4f7a; margin: .8rem 0; padding: .2rem 1rem; overflow-wrap: anywhere; }
+.cell-detail p, .cell-detail ul { margin: .35rem 0; }
+
+.cell, .node { --fill: #f4f4f4; --edge: #c4c4c4; --ink: #555; }
+.state-current { --fill: #dff2e3; --edge: #5aa469; --ink: #1d5c2c; }
+.state-saved { --fill: #e3eefa; --edge: #6f9fce; --ink: #1a4f7a; }
+.state-out_of_date { --fill: #fdebc8; --edge: #cf9226; --ink: #714700; }
+.state-upstream_out_of_date { --fill: #fdf6e3; --edge: #d9bd7a; --ink: #714700; }
+.state-failed { --fill: #fbdcd8; --edge: #c0392b; --ink: #86221a; }
+.state-stopped { --fill: #f3e1ee; --edge: #a56a95; --ink: #6b2f5b; }
+.state-running { --fill: #2e6da4; --edge: #1a4f7a; --ink: #fff; }
+.state-queued { --fill: #fff; --edge: #2e6da4; --ink: #1a4f7a; }
+.state-not_run { --fill: #fff; --edge: #999; --ink: #555; }
+.cell { background: var(--fill); border-color: var(--edge); color: var(--ink); }
+.state-not_applicable, .state-shared, .state-reused { --edge: transparent; }
+
+.graph { font-size: 12px; display: block; }
+.graph .head { font-weight: 600; fill: #555; }
+.graph .line { fill: none; stroke: #999; stroke-width: 1.5; }
+.node rect { fill: var(--fill); stroke: var(--edge); stroke-width: 1.5; }
+.node text { fill: var(--ink); }
+.node .name { font-weight: 600; }
+.node.state-not_run rect, .node.state-queued rect { stroke-dasharray: 4 3; }
+.node[href]:hover rect, .node:focus-visible rect { stroke-width: 3; }
+.node:focus-visible { outline: none; }
