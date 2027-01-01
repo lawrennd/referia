@@ -281,6 +281,18 @@ class TestDataHooks:
         reviewer.save_cache_flows()
         assert reviewer.has_unsaved_changes() is True
 
+    def test_a_change_keeps_when_the_value_was_created(self, review):
+        for text in ("first edit", "second edit"):
+            reviewer = _reviewer(review)
+            reviewer.set_value("comment", text)
+            reviewer.save_flows()
+            row = _read_output(review).loc["a"]
+            if text == "first edit":
+                created = row["comment_created"]
+                assert created == row["comment_modified"]
+        assert row["comment_created"] == created
+        assert row["comment_modified"] > created
+
     def test_mark_persisted_without_data_is_noop(self):
         reviewer = WebReviewer.__new__(WebReviewer)
         reviewer._mark_persisted()

@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0046-date-notebook-tools"
 title: "Give the notebook tools a date"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -24,10 +24,10 @@ tags:
 
 ## Acceptance Criteria
 
-- [ ] Both supply today's UTC date when they load a flow
-- [ ] Both take an optional `run_date`, to work with an earlier date
-- [ ] A flow that sets its own `run_date` keeps it
-- [ ] `Scorer` ignores the date when it is given data that is already loaded, and its docstring says so
+- [x] Both supply today's UTC date when they load a flow
+- [x] Both take an optional `run_date`, to work with an earlier date
+- [x] A flow that sets its own `run_date` keeps it
+- [x] `Scorer` ignores the date when it is given data that is already loaded, and its docstring says so
 
 ## Implementation Notes
 
@@ -44,3 +44,5 @@ the date; it is the equivalent of `--run-date`.
 ### 2027-01-01
 
 Task created with Proposed status.
+
+Done.
