@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0047-localfile-notebook"
 title: "Open localfile entries in the notebook"
-status: "Proposed"
+status: "In Progress"
 priority: "Medium"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -25,10 +25,11 @@ that a config works in both places. This task is step 3 of CIP-0047.
 
 ## Acceptance Criteria
 
-- [ ] `localfile` entries are opened in the notebook, including `temp_file` and lists of files
-- [ ] `localpdf`, `localdocx`, `localvideo`, `localipynb` and `localdirectory` work as before
-- [ ] A setting with one entry that is not in a list works
-- [ ] Tests cover this without opening any program
+- [x] `localfile` entries are opened in the notebook, including `temp_file` and lists of files
+- [x] `localpdf`, `localdocx`, `localvideo`, `localipynb` and `localdirectory` work as before
+- [x] A setting with one entry that is not in a list works
+- [x] Tests cover this without opening any program
+- [ ] Merged to `main`
 
 ## Implementation Notes
 
@@ -45,3 +46,16 @@ the config's value, which goes wrong when that value is a single entry and not a
 ### 2027-01-01
 
 Task created with Proposed status.
+
+### 2027-01-01 (done on the branch)
+
+`view_files` opens `localfile` entries straight after `localpdf`. The order of the others is the
+same. Three faults were fixed for all the settings:
+
+- A setting with one entry that is not in a list failed.
+- With `temp_file`, files of the same type in a list shared one temporary name, so the first was
+  opened each time.
+- A blank value in a list opened the previous file again.
+
+Relative folders still start from the folder where the notebook runs. Web pages start from the
+config's folder.
