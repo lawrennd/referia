@@ -1,10 +1,10 @@
 ---
 id: "2026-12-28_preview-undercounts-external-calls"
 title: "A run preview can show no external calls when the run will make some"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2026-12-28"
-last_updated: "2026-12-28"
+last_updated: "2027-01-01"
 category: "bugs"
 related_cips: ["002D"]
 owner: "Neil Lawrence"
@@ -44,14 +44,14 @@ model calls, so they are probably harmless, but referia cannot tell.
 
 ## Acceptance Criteria
 
-- [ ] The effects of functions in `function_args` are included
-- [ ] A function with no declared effect is reported as `unknown`, by name, in the text output, the JSON output and the run page
-- [ ] A name starting with `llm_` and no declared effect is still counted as external
-- [ ] A function name that is still an unexpanded template is reported as `unknown`
-- [ ] Rows for buttons with unknown effects are counted separately, and not added to the external count
-- [ ] `_raw_execute_may_be_external` treats unknown as possibly external
-- [ ] Existing JSON fields keep their names and meaning
-- [ ] Both cases in the table above are tests, and they fail without the fix
+- [x] The effects of functions in `function_args` are included
+- [x] A function with no declared effect is reported as `unknown`, by name, in the text output, the JSON output and the run page
+- [x] A name starting with `llm_` and no declared effect is still counted as external
+- [x] A function name that is still an unexpanded template is reported as `unknown`
+- [x] Rows for buttons with unknown effects are counted separately, and not added to the external count
+- [x] `_raw_execute_may_be_external` treats unknown as possibly external, apart from the 10 functions above
+- [x] Existing JSON fields keep their names and meaning
+- [x] Both cases in the table above are tests, and they fail without the fix
 
 ## Implementation Notes
 
@@ -73,6 +73,20 @@ model calls, so they are probably harmless, but referia cannot tell.
   run includes unknown effects.
 
 ## Progress Updates
+
+### 2027-01-01
+
+Fixed in `referia/assess/runner.py` and `referia/assess/pipeline_run.py`.
+
+- The 10 built-in functions are listed in `LOCAL_BUILTIN_FUNCTIONS`. They are named as unknown,
+  but do not make a stage that cannot be opened yet count as possibly external. Otherwise the
+  first run of almost any study would ask for confirmation because of `render_liquid`. A test
+  fails when lynguine declares one of them, or adds another.
+- A button that is external and also calls an unknown function counts as external only. The
+  unknown function is still named.
+- A function missing from the compute profile is not also called unknown. It cannot run, and
+  has its own warning.
+- lynguine's task `2026-12-29_declare-access-function-effects` covers declaring the 10.
 
 ### 2026-12-28
 
