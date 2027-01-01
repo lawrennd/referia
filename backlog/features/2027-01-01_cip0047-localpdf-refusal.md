@@ -31,7 +31,7 @@ One release after the warning, `localpdf` stops showing files that are not PDFs.
 - [ ] The file is not shown or served, and the panel gives the reason and names `localfile`
 - [ ] `referia check` still reports the entry
 - [ ] The configs known to use `localpdf` for other files have been moved
-- [ ] The documentation and release notes say what changed
+- [ ] The documentation and release notes say what changed, and no longer say "a later release"
 
 ## Implementation Notes
 
