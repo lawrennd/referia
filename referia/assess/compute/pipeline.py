@@ -645,6 +645,96 @@ def _iter_role_stores(
     return out
 
 
+def _nested_blocks(block: Any):
+    """Yield the store blocks under ``specifications`` and ``source``, at any depth."""
+    if not isinstance(block, Mapping):
+        return
+    for name in ("specifications", "source"):
+        inner = block.get(name)
+        for item in inner if isinstance(inner, list) else [inner]:
+            if isinstance(item, Mapping):
+                yield item
+                yield from _nested_blocks(item)
+
+
+def _iter_nested_reads(meta: Mapping[str, Any]) -> list[tuple[str, str, bool]]:
+    """``(role, path, is_pattern)`` for the stores nested in *meta*'s read blocks.
+
+    A block with a ``filename`` names one file. One with a ``glob`` names every
+    file under its ``directory`` that the pattern matches.
+    """
+    out: list[tuple[str, str, bool]] = []
+    for role in sorted(READ_STORE_ROLES):
+        raw = meta.get(role)
+        for block in raw if isinstance(raw, list) else [raw]:
+            for inner in _nested_blocks(block):
+                key = _store_path_key(inner)
+                if key:
+                    out.append((role, key, False))
+                elif isinstance(inner.get("glob"), str) and inner["glob"]:
+                    path = f"{inner.get('directory') or '.'}/{inner['glob']}"
+                    out.append((role, path, True))
+    return out
+
+
+def _path_matches(path: str, pattern: str) -> bool:
+    """Whether *pattern* matches all of *path*; ``*`` stays within one folder."""
+    import os
+    from fnmatch import fnmatchcase
+
+    def match(parts: list[str], wanted: list[str]) -> bool:
+        if not wanted:
+            return not parts
+        if wanted[0] == "**":
+            return any(match(parts[i:], wanted[1:]) for i in range(len(parts) + 1))
+        return bool(parts) and fnmatchcase(parts[0], wanted[0]) and match(parts[1:], wanted[1:])
+
+    return match(os.path.normpath(path).split("/"), os.path.normpath(pattern).split("/"))
+
+
+def _pattern_edges(
+    patterns: Sequence[tuple[str, str, str]],
+    producers: Mapping[str, Sequence[tuple[str, str]]],
+    edges: Sequence[Mapping[str, str]],
+    stage_ids: Sequence[str],
+) -> list[dict[str, str]]:
+    """Edges for reads by pattern, given as ``(stage, role, pattern)``.
+
+    A pattern can match files that later stages write, as when an early stage
+    lists a whole folder. Such a match is not a dependency, so an edge that
+    would close a loop is left out. Stages that come earlier in *stage_ids* are
+    joined first, so that two stages listing the same folder keep their order.
+    """
+    following: dict[str, set[str]] = {}
+    for e in edges:
+        following.setdefault(e["from"], set()).add(e["to"])
+
+    def reaches(start: str, end: str) -> bool:
+        seen, todo = {start}, [start]
+        while todo:
+            for sid in following.get(todo.pop(), ()):
+                if sid not in seen:
+                    seen.add(sid)
+                    todo.append(sid)
+        return end in seen
+
+    position = {sid: i for i, sid in enumerate(stage_ids)}
+    matches = [
+        {"from": pid, "to": cid, "via": store, "write_role": write_role, "read_role": read_role}
+        for cid, read_role, pattern in patterns
+        for store in sorted(producers)
+        if _path_matches(store, pattern)
+        for pid, write_role in producers[store]
+    ]
+    matches.sort(key=lambda e: position[e["from"]] > position[e["to"]])
+    out: list[dict[str, str]] = []
+    for edge in matches:
+        if edge not in out and not reaches(edge["to"], edge["from"]):
+            following.setdefault(edge["from"], set()).add(edge["to"])
+            out.append(edge)
+    return out
+
+
 def _iter_inherit_specs(meta: Mapping[str, Any]):
     """Yield ``inherit`` mapping entries declared on *meta*."""
     raw = meta.get("inherit")
@@ -733,6 +823,9 @@ def discover_pipeline_edges(
     edges are ``{"from", "to", "via", "write_role", "read_role"}`` (with
     ``via == "inherit"`` for inheritance links), and ``orphans`` are reads
     with no declared writer (external seeds). Raises ``ValueError`` on cycles.
+
+    Stores listed under ``specifications`` or ``source`` count as reads. One
+    given by a ``glob`` is joined to each stage whose output it matches.
     """
     from collections import defaultdict
 
@@ -747,6 +840,7 @@ def discover_pipeline_edges(
     stage_ids: list[str] = []
     valid_stages: list[tuple[str, Mapping[str, Any], Mapping[str, Any]]] = []
     path_to_id: dict[Path, str] = {}
+    patterns: list[tuple[str, str, str]] = []
     for stage in stages:
         sid = str(stage.get("id") or "")
         meta = stage.get("meta") or {}
@@ -767,6 +861,11 @@ def discover_pipeline_edges(
             producers[key].append((sid, role))
         for role, key in _iter_role_stores(meta, READ_STORE_ROLES):
             consumers[key].append((sid, role))
+        for role, path, is_pattern in _iter_nested_reads(meta):
+            if is_pattern:
+                patterns.append((sid, role, path))
+            elif (sid, role) not in consumers[path]:
+                consumers[path].append((sid, role))
 
     stage_id_set = set(stage_ids)
     edges: list[dict[str, str]] = []
@@ -817,6 +916,7 @@ def discover_pipeline_edges(
                 }
             )
 
+    edges += _pattern_edges(patterns, producers, edges, stage_ids)
     _assert_acyclic(stage_id_set, edges)
     ordered_stages = _toposort_stages(stage_ids, edges)
     return {
