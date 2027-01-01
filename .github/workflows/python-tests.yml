@@ -52,7 +52,8 @@ jobs:
     - name: Install dependencies
       run: |
         # llm extra: LangChain / OpenAI / Anthropic for LLM compute tests
-        uv sync --extra llm --group dev
+        # distance extra: POT, which document distances cannot run without
+        uv sync --extra llm --extra distance --group dev
     - name: Run tests with pytest and coverage
       run: |
         uv run pytest --cov=referia --cov-report=xml
