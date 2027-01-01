@@ -720,17 +720,29 @@ def _compute_registry(reviewer: Any) -> dict[str, Mapping[str, Any]] | None:
         return None
 
 
-def unregistered_compute_functions(reviewer: Any, compute_spec: Any) -> list[str]:
-    """Functions *compute_spec* names that the selected compute profile lacks.
+# Built-in functions that declare no effect and work only on local files and
+# values. Previews name them as unknown, but do not ask anyone to confirm them.
+LOCAL_BUILTIN_FUNCTIONS = frozenset({
+    "audit_extract_anonymisation",
+    "document_segment",
+    "extract_form_fields",
+    "extract_paper_frontmatter",
+    "extract_references",
+    "pdf_label_values",
+    "pdf_outline_ranges",
+    "render_liquid",
+    "split_paragraph_units",
+    "today",
+})
+
+
+def _compute_function_names(compute_spec: Any) -> list[str]:
+    """Every function *compute_spec* calls, once each, in order.
 
     Covers each step's ``function`` and its ``function_args``, which are looked
-    up the same way. Returns nothing when the registry cannot be read, and
-    ignores names that are still unexpanded templates.
+    up the same way. A name can still be an unexpanded template.
     """
-    registry = _compute_registry(reviewer)
-    if registry is None:
-        return []
-    missing: list[str] = []
+    found: dict[str, None] = {}
     for step in _iter_compute_steps(compute_spec):
         function_args = step.get("function_args")
         names = [step.get("function")]
@@ -738,33 +750,62 @@ def unregistered_compute_functions(reviewer: Any, compute_spec: Any) -> list[str
             names.extend(function_args.values())
         for name in names:
             fname = str(name or "").strip()
-            if fname and "{" not in fname and fname not in registry and fname not in missing:
-                missing.append(fname)
-    return missing
+            if fname:
+                found[fname] = None
+    return list(found)
 
 
-def populate_compute_effects(reviewer: Any, compute_spec: Any) -> set[str]:
-    """Return declared vongole/lynguine ``effect`` classes for *compute_spec*."""
-    effects: set[str] = set()
-    if compute_spec is None:
-        return effects
+def unregistered_compute_functions(reviewer: Any, compute_spec: Any) -> list[str]:
+    """Functions *compute_spec* names that the selected compute profile lacks.
 
-    registry_by_name = _compute_registry(reviewer) or {}
-    for step in _iter_compute_steps(compute_spec):
-        fname = str(step.get("function") or "").strip()
-        if not fname:
-            continue
-        reg_entry = registry_by_name.get(fname)
-        eff = reg_entry.get("effect") if isinstance(reg_entry, Mapping) else None
-        if isinstance(eff, str) and eff:
-            effects.add(eff)
-        elif fname.startswith("llm_"):
-            effects.add("external")
+    Returns nothing when the registry cannot be read, and ignores names that
+    are still unexpanded templates.
+    """
+    registry = _compute_registry(reviewer)
+    if registry is None:
+        return []
+    return [
+        name
+        for name in _compute_function_names(compute_spec)
+        if "{" not in name and name not in registry
+    ]
+
+
+def _function_effects(reviewer: Any, compute_spec: Any) -> dict[str, str | None]:
+    """The effect of each function *compute_spec* calls, ``None`` where not known.
+
+    An undeclared ``llm_`` function counts as external. A function that the
+    profile lacks is left out: it cannot run, and is reported as unregistered.
+    """
+    registry = _compute_registry(reviewer)
+    effects: dict[str, str | None] = {}
+    for name in _compute_function_names(compute_spec):
+        effect = (registry or {}).get(name, {}).get("effect")
+        if isinstance(effect, str) and effect:
+            effects[name] = effect
+        elif name.startswith("llm_"):
+            effects[name] = "external"
+        elif registry is None or name in registry or "{" in name:
+            effects[name] = None
     return effects
 
 
+def populate_compute_effects(reviewer: Any, compute_spec: Any) -> set[str]:
+    """Return the vongole/lynguine ``effect`` classes of *compute_spec*.
+
+    Includes ``unknown`` if it calls a function that declares none (see
+    :func:`compute_functions_with_unknown_effect`).
+    """
+    return {e or "unknown" for e in _function_effects(reviewer, compute_spec).values()}
+
+
+def compute_functions_with_unknown_effect(reviewer: Any, compute_spec: Any) -> list[str]:
+    """Functions *compute_spec* calls that do not say what they affect."""
+    return [n for n, e in _function_effects(reviewer, compute_spec).items() if e is None]
+
+
 def compute_spec_has_external_effect(reviewer: Any, compute_spec: Any) -> bool:
-    """True when any compute step in *compute_spec* has ``effect == 'external'``."""
+    """True when any function *compute_spec* calls has ``effect == 'external'``."""
     return "external" in populate_compute_effects(reviewer, compute_spec)
 
 
@@ -907,6 +948,8 @@ class PopulatePlanSummary:
     # Rows with a result but no input: the run empties the first and keeps the second.
     to_clear: list[Any] = dc_field(default_factory=list)
     kept: list[Any] = dc_field(default_factory=list)
+    # Functions the button calls that declare no effect, so may call a service.
+    unknown_effects: tuple[str, ...] = ()
 
 
 def plan_populate_button(
@@ -1030,6 +1073,7 @@ def plan_populate_button(
         effects=effects,
         indices_to_run=to_run,
         unregistered=tuple(unregistered_compute_functions(reviewer, compute_spec)),
+        unknown_effects=tuple(compute_functions_with_unknown_effect(reviewer, compute_spec)),
         to_clear=no_input.to_clear,
         kept=no_input.kept,
     )

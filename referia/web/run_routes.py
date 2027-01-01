@@ -142,6 +142,8 @@ def _plan_html(plan: RunPlan, name: str) -> str:
         parts: list[str] = []
         for button in stage.buttons:
             ext = " [external]" if button.has_external_effect else ""
+            if button.unknown_effects:
+                ext += f" [effect unknown: {', '.join(button.unknown_effects)}]"
             parts.append(
                 f"{button.field}: {button.n_to_run} of {button.n_total} row(s) to run"
                 + (f", {len(button.to_clear)} to clear (input now empty)" if button.to_clear else "")
@@ -151,6 +153,10 @@ def _plan_html(plan: RunPlan, name: str) -> str:
             parts.append("rows not counted (inputs not ready)")
             if stage.uncounted_external:
                 parts.append("may call an external service [external]")
+            parts += [
+                f"{field}: effect unknown: {', '.join(names)}"
+                for field, names in stage.unknown_effects.items()
+            ]
         if not stage.execute:
             parts.append("save only")
         detail = "; ".join(parts)
@@ -169,6 +175,11 @@ def _plan_html(plan: RunPlan, name: str) -> str:
     warnings: list[str] = []
     if plan.n_external_rows:
         warnings.append(f"{plan.n_external_rows} row(s) will call an external service.")
+    if plan.n_unknown_rows:
+        warnings.append(
+            f"{plan.n_unknown_rows} row(s) call functions that do not declare whether they "
+            "use an external service."
+        )
     if plan.uncounted_external_stages:
         warnings.append(
             "Uncounted rows may also call an external service in: "
