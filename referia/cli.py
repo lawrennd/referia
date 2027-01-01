@@ -826,6 +826,8 @@ def _migrate(args):
 
 
 def _format_run_plan(plan) -> str:
+    from referia.assess.runner import kept_rows_warning
+
     lines = [f"Study root: {plan.root}", f"Run date: {plan.run_date.isoformat()}"]
     for stage in plan.stages:
         if not stage.run:
@@ -845,8 +847,10 @@ def _format_run_plan(plan) -> str:
             ticked = f", {btn.n_ticked_refresh} ticked for refresh" if btn.n_ticked_refresh else ""
             lines.append(
                 f"    {btn.field}: {btn.n_to_run} of {btn.n_total} row(s) to run"
-                f"{ticked}{ext}"
+                f"{ticked}{f', {len(btn.to_clear)} to clear (input now empty)' if btn.to_clear else ''}{ext}"
             )
+            if btn.kept:
+                lines.append(f"    WARNING: {kept_rows_warning(btn.field, btn.kept)}")
         for field, names in stage.unregistered.items():
             lines.append(
                 f"    WARNING: {field} calls {', '.join(names)}, not registered under "
@@ -893,6 +897,8 @@ def _run_plan_json(plan) -> dict:
                         "n_ticked_refresh": b.n_ticked_refresh,
                         "n_skipped_filled": b.n_skipped_filled,
                         "n_empty_inputs": b.n_empty_inputs,
+                        "n_to_clear": len(b.to_clear),
+                        "n_kept": len(b.kept),
                         "external": b.has_external_effect,
                     }
                     for b in s.buttons
@@ -933,6 +939,7 @@ def _run_result_json(result) -> dict:
         "snapshot": result.snapshot,
         "stages": [
             {"id": s.id, "n_ok": s.n_ok, "n_fail": s.n_fail,
+             "n_cleared": getattr(s, "n_cleared", 0), "warnings": getattr(s, "warnings", []),
              "executed": s.executed, "failures": s.failures,
              "failure_causes": getattr(s, "failure_causes", {}),
              "saved": s.saved, "checks": s.checks}
@@ -976,6 +983,8 @@ def _print_run_result(result) -> None:
                     f"    {cause['count']} failed: {cause['error']} "
                     f"(first: {cause['first']})"
                 )
+        for warning in getattr(s, "warnings", None) or []:
+            print(f"  WARNING: {s.id}/{warning}")
     print(f"Run {result.run_id}: {result.state}" + (f" ({result.error})" if result.error else ""))
     if any(s.checks for s in result.stages):
         print("Accepted." if result.accepted else
@@ -1164,7 +1173,8 @@ def _run(args):
                     flush=True,
                 )
         elif event == "button_finished":
-            print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed", flush=True)
+            cleared = f", {info['n_cleared']} cleared" if info.get("n_cleared") else ""
+            print(f"    {info['field']}: {info['n_ok']} ok, {info['n_fail']} failed{cleared}", flush=True)
         elif event == "stage_saved":
             print(f"  saved {info['stage']}", flush=True)
         elif event == "stage_stopped":

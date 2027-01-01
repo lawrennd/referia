@@ -23,9 +23,10 @@ import json
 import logging
 import math
 import os
+import re
 import time
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field as dc_field
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field as dc_field, replace as dataclass_replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -500,6 +501,194 @@ def flush_after_populate_batch(
 
 
 # ---------------------------------------------------------------------------
+# Results whose input is now empty
+# ---------------------------------------------------------------------------
+
+# Effects that a check may have to be run again while rows are counted.
+_CHECK_EFFECTS = frozenset({"pure", "pure-seeded", "read-io"})
+
+
+@dataclass(frozen=True)
+class EmptyInputResults:
+    """Rows that hold a result although their ``skip_empty`` input is empty."""
+
+    to_clear: list[Any] = dc_field(default_factory=list)
+    kept: list[Any] = dc_field(default_factory=list)
+
+
+def _column_values(reviewer: Any, column: str, indices: Sequence[Any]) -> list[Any]:
+    """Stored values of *column* at *indices*, or ``None`` where there is none."""
+    series = column_series(reviewer, column)
+    if series is not None:
+        try:
+            return series.reindex(list(indices)).tolist()
+        except Exception:
+            log.debug("Could not read column %s in one pass", column)
+    values = []
+    for idx in indices:
+        try:
+            reviewer.set_index(idx)
+            values.append(reviewer.get_value(column))
+        except Exception:
+            values.append(None)
+    return values
+
+
+def _clearable_fields(reviewer: Any, field: str, btn_spec: dict) -> list[str]:
+    """Fields that the button's compute writes and that clearing a row may empty."""
+    spec = build_populate_compute_spec(btn_spec, field)
+    if spec is None:
+        return []
+    data = getattr(reviewer, "_data", None)
+    ismutable = getattr(data, "ismutable", None)
+    isseries = getattr(data, "isseries", None)
+    leave = {_populate_refresh_if_field(btn_spec), _populate_skip_empty_field(btn_spec)}
+    fields = []
+    for name in compute_output_fields(spec, _populate_button_target(btn_spec)):
+        if name in leave:
+            continue
+        try:
+            # A series has several entries for a row, and the input covers only one.
+            if (callable(ismutable) and not ismutable(name)) or (
+                callable(isseries) and isseries(name)
+            ):
+                continue
+        except Exception:
+            continue
+        fields.append(name)
+    return fields
+
+
+def _refresh_checks(reviewer: Any, column: str) -> list[dict]:
+    """The computes that the stage runs on load and that write *column*."""
+    interface = getattr(reviewer, "_interface", None)
+    specs: list[Any] = []
+    try:
+        if interface is not None and "compute" in interface:
+            specs.append(interface["compute"])
+    except TypeError:
+        pass
+    precompute = getattr(getattr(reviewer, "_data", None), "_precompute", None)
+    if isinstance(precompute, list):
+        specs.append(precompute)
+    return [
+        step
+        for spec in specs
+        for step in _iter_compute_steps(spec)
+        if column in compute_output_fields(step, "")
+    ]
+
+
+def _check_marks_row(reviewer: Any, step: dict, column: str) -> bool:
+    """Whether *step*, run again without writing, ticks *column* on the active row.
+
+    The check is not told whether the box is ticked now, because a check may
+    keep a tick that someone made by hand. The answer is ``False`` if that
+    cannot be hidden from it, if it may call a service, or if it fails.
+    """
+    compute = reviewer._data._compute
+    plan = compute.plan(reviewer._data, {**step, "refresh": True, "on_error": "raise"})
+    if plan is None or plan.needs_context or plan.effect not in _CHECK_EFFECTS:
+        return False
+    row_args = step.get("row_args")
+    row_args = row_args if isinstance(row_args, Mapping) else {}
+    hidden = {name: False for name, source in row_args.items() if source == column}
+    if not set(hidden) <= set(plan.kwargs):
+        return False
+    others = [v for k, v in step.items() if k.endswith("args") and k != "row_args"]
+    if re.search(rf"\b{re.escape(column)}\b", json.dumps(others, default=str)):
+        return False
+    outcome = compute.call(dataclass_replace(plan, kwargs={**plan.kwargs, **hidden}))
+    if not outcome.ok:
+        return False
+    if not plan.multi_output:
+        return _checkbox_checked(outcome.value)
+    return _checkbox_checked(list(outcome.value)[list(plan.columns).index(column)])
+
+
+def marked_by_check(reviewer: Any, spec: dict) -> bool:
+    """True when a check the stage declares marks the active row out of date.
+
+    The stored ``refresh_if`` value does not say who ticked it, so the checks
+    that write it are run again and nothing is stored.
+    """
+    column = _populate_refresh_if_field(spec)
+    if not column:
+        return False
+    original = os.getcwd()
+    try:
+        directory = getattr(reviewer, "_directory", None)
+        if isinstance(directory, (str, Path)):
+            os.chdir(directory)
+        for step in _refresh_checks(reviewer, column):
+            try:
+                if _check_marks_row(reviewer, step, column):
+                    return True
+            except Exception:
+                log.debug("Could not run the check for %s again", column, exc_info=True)
+    finally:
+        os.chdir(original)
+    return False
+
+
+def find_empty_input_results(
+    reviewer: Any,
+    field: str,
+    btn_spec: dict,
+    indices: Sequence[Any],
+    *,
+    ticked: set,
+    force_refresh: bool = False,
+) -> EmptyInputResults:
+    """Find rows that would run, but whose input is empty and which hold a result.
+
+    A row is to be cleared when its box is ticked and the stage's own check
+    marks it. Otherwise a person may have ticked it or typed the result, so it
+    is kept. Moves the active row. A ``grain: corpus`` button has no such rows,
+    because its result belongs to the whole table.
+    """
+    input_col = _populate_skip_empty_field(btn_spec)
+    if not input_col or _populate_corpus_grain(btn_spec):
+        return EmptyInputResults()
+    every_row = force_refresh or not _populate_skip_filled(btn_spec)
+    rows = [idx for idx in indices if every_row or idx in ticked]
+    if not rows:
+        return EmptyInputResults()
+    rows = [
+        idx
+        for idx, value in zip(rows, _column_values(reviewer, input_col, rows))
+        if not _populate_input_nonempty(value)
+    ]
+    fields = _clearable_fields(reviewer, field, btn_spec) if rows else []
+    columns = [_column_values(reviewer, name, rows) for name in fields]
+    found = EmptyInputResults()
+    for pos, idx in enumerate(rows):
+        if not any(_populate_target_filled(values[pos]) for values in columns):
+            continue
+        marked = False
+        if idx in ticked:
+            try:
+                reviewer.set_index(idx)
+                marked = marked_by_check(reviewer, btn_spec)
+            except Exception:
+                log.debug("Could not check row %r", idx, exc_info=True)
+        (found.to_clear if marked else found.kept).append(idx)
+    return found
+
+
+def clear_empty_input_result(reviewer: Any, field: str, btn_spec: dict) -> None:
+    """Empty every field the button writes on the active row, then untick its box.
+
+    Writes as a compute does, without edit timestamps, and calls no compute.
+    """
+    data = reviewer._data
+    for name in _clearable_fields(reviewer, field, btn_spec):
+        data.set_column(name)
+        data.set_value(None)
+    clear_refresh_if(reviewer, btn_spec)
+
+
+# ---------------------------------------------------------------------------
 # Compute effect inspection & dry-run planning
 # ---------------------------------------------------------------------------
 
@@ -715,6 +904,9 @@ class PopulatePlanSummary:
     indices_to_run: list[Any] = dc_field(default_factory=list)
     # Functions the button calls that the selected compute profile lacks.
     unregistered: tuple[str, ...] = ()
+    # Rows with a result but no input: the run empties the first and keeps the second.
+    to_clear: list[Any] = dc_field(default_factory=list)
+    kept: list[Any] = dc_field(default_factory=list)
 
 
 def plan_populate_button(
@@ -730,7 +922,9 @@ def plan_populate_button(
 
     Defaults *indices* to ``reviewer.index_list()`` (every row, ignoring any
     active UI filters). Counts filled rows whose ``refresh_if`` checkbox is
-    ticked in ``n_ticked_refresh`` as well as ``n_to_run`` (CIP-002D).
+    ticked in ``n_ticked_refresh`` as well as ``n_to_run`` (CIP-002D). Rows
+    whose result would be emptied or kept because they have no input are in
+    ``to_clear`` and ``kept``.
     """
     compute_spec = build_populate_compute_spec(btn_spec, field)
     label = str((btn_spec.get("args") or {}).get("description") or field or "Populate")
@@ -774,8 +968,12 @@ def plan_populate_button(
     n_skipped_filled = 0
     n_ticked_refresh = 0
     to_run: list[Any] = []
+    no_input = EmptyInputResults()
     try:
         ticked = refresh_ticked_indices(reviewer, btn_spec, all_rows)
+        no_input = find_empty_input_results(
+            reviewer, field, btn_spec, all_rows, ticked=ticked, force_refresh=force_refresh
+        )
         candidates = all_rows
         if skip_filled:
             split = unfilled_working(
@@ -832,6 +1030,8 @@ def plan_populate_button(
         effects=effects,
         indices_to_run=to_run,
         unregistered=tuple(unregistered_compute_functions(reviewer, compute_spec)),
+        to_clear=no_input.to_clear,
+        kept=no_input.kept,
     )
 
 
@@ -864,6 +1064,10 @@ class PopulateBatchResult:
     # not on disk yet, so do not write them until a later save succeeds.
     records: list[Any] = dc_field(default_factory=list)
     stopped: bool = False
+    # Rows with a result but no input: emptied, and left alone. Both are also
+    # counted in ``n_skipped``.
+    cleared: list[Any] = dc_field(default_factory=list)
+    kept: list[Any] = dc_field(default_factory=list)
 
 
 def _with_forced_refresh(compute_spec: Any) -> Any:
@@ -888,6 +1092,7 @@ def run_populate_step_batch(
     force_refresh: bool = False,
     overwrite_seen: set[str] | None = None,
     skip_indices: set[Any] | None = None,
+    check_empty_inputs: bool = True,
     on_row_error: Callable[[Exception, str, Any], None] | None = None,
     on_flush_error: Callable[[Exception, str | None], None] | None = None,
 ) -> PopulateBatchResult:
@@ -897,6 +1102,10 @@ def run_populate_step_batch(
     in the stage, ignoring UI filters). Web populate-all passes
     ``reviewer.working_indices()`` so browser filter bars continue to scope
     interactive clicks.
+
+    Results whose input is now empty are cleared first if the stage's check
+    marked the row (see :func:`find_empty_input_results`). They do not count
+    towards the batch. *check_empty_inputs* is false for later batches of one run.
     """
     label = str((btn_spec.get("args") or {}).get("description") or "Populate")
     target = _populate_button_target(btn_spec)
@@ -928,11 +1137,7 @@ def run_populate_step_batch(
     except Exception:
         pass
 
-    n_empty = (
-        count_empty_inputs(reviewer, target, skip_empty, working, btn_spec)
-        if skip_empty
-        else 0
-    )
+    n_empty = 0
     n_ok = 0
     n_fail = 0
     n_skipped = 0
@@ -943,10 +1148,24 @@ def run_populate_step_batch(
     to_run: list[Any] = []
     saved_ok = True
     records: list[Any] = []
+    cleared: list[Any] = []
+    kept: list[Any] = []
 
     try:
         candidates = working
         ticked = refresh_ticked_indices(reviewer, btn_spec, working)
+        if check_empty_inputs:
+            no_input = find_empty_input_results(
+                reviewer, field, btn_spec, working, ticked=ticked, force_refresh=force_refresh
+            )
+            kept = no_input.kept
+            for idx in no_input.to_clear:
+                reviewer.set_index(idx)
+                clear_empty_input_result(reviewer, field, btn_spec)
+                ticked.discard(idx)
+                cleared.append(idx)
+        if skip_empty:
+            n_empty = count_empty_inputs(reviewer, target, skip_empty, working, btn_spec)
         if skip_filled:
             split = unfilled_working(
                 reviewer, target, working, btn_spec, refresh=ticked
@@ -1079,6 +1298,8 @@ def run_populate_step_batch(
         saved_ok=saved_ok,
         has_more=has_more,
         records=records,
+        cleared=cleared,
+        kept=kept,
     )
 
 
@@ -1121,6 +1342,7 @@ def run_populate_all_rows(
     total_fail = 0
     total_attempted = 0
     last_skipped = 0
+    last_ok = 0
     last_classified = 0
     last_empty = 0
     all_populated: list[Any] = []
@@ -1128,6 +1350,9 @@ def run_populate_all_rows(
     all_records: list[Any] = []
     seen: set[str] = set()
     attempted_failed: set[Any] = set()
+    cleared: list[Any] = []
+    kept: list[Any] = []
+    first = True
     saved_ok = True
     stopped = False
 
@@ -1140,13 +1365,18 @@ def run_populate_all_rows(
             force_refresh=force_refresh,
             overwrite_seen=seen,
             skip_indices=attempted_failed,
+            check_empty_inputs=first,
             on_row_error=on_row_error,
             on_flush_error=on_flush_error,
         )
+        if first:
+            cleared, kept = step.cleared, step.kept
+            first = False
         total_ok += step.n_ok
         total_fail += step.n_fail
         total_attempted += step.n_attempted
         last_skipped = step.n_skipped
+        last_ok = step.n_ok
         last_classified = step.n_classified
         last_empty = step.n_empty
         all_populated.extend(step.populated)
@@ -1173,7 +1403,8 @@ def run_populate_all_rows(
         n_total=len(all_rows),
         n_ok=total_ok,
         n_fail=total_fail,
-        n_skipped=max(0, last_skipped - total_ok) if total_attempted > 0 else last_skipped,
+        # The last batch also counted the rows that earlier batches filled.
+        n_skipped=max(0, last_skipped - (total_ok - last_ok)),
         n_classified=last_classified,
         n_empty=last_empty,
         n_attempted=total_attempted,
@@ -1184,6 +1415,36 @@ def run_populate_all_rows(
         has_more=stopped,
         records=all_records,
         stopped=stopped,
+        cleared=cleared,
+        kept=kept,
+    )
+
+
+def rows_still_marked(
+    reviewer: Any, btn_spec: dict, *, apart_from: Iterable[Any] = ()
+) -> list[Any]:
+    """Rows whose ``refresh_if`` box is ticked, in order, leaving out *apart_from*."""
+    if not _populate_refresh_if_field(btn_spec):
+        return []
+    rows = list(reviewer.index_list())
+    if _populate_corpus_grain(btn_spec):
+        rows = rows[:1]
+    ticked = refresh_ticked_indices(reviewer, btn_spec, rows) - set(apart_from)
+    return [idx for idx in rows if idx in ticked]
+
+
+def name_rows(indices: Sequence[Any], limit: int = 10) -> str:
+    """The first *limit* row indices as text, and how many more there are."""
+    text = ", ".join(str(idx) for idx in indices[:limit])
+    more = len(indices) - limit
+    return f"{text} and {more} more" if more > 0 else text
+
+
+def kept_rows_warning(field: str, kept: Sequence[Any]) -> str:
+    """Say which rows keep a result that no longer has an input, and why."""
+    return (
+        f"{field}: {len(kept)} row(s) have a result but no input, and it is kept because "
+        f"no check marked it out of date: {name_rows(kept)}"
     )
 
 

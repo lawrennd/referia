@@ -38,6 +38,33 @@ time of the change, whatever the run date. Earlier versions stored them in the c
 time. No zone is stored with them, so the two cannot be told apart, and older values are left as
 they were.
 
+Row counts
+----------
+
+Each button of a stage has ``rows_total``, ``rows_ok``, ``rows_failed`` and ``rows_skipped``.
+These are added when they are not zero:
+
+``rows_cleared``
+   Rows whose old result was emptied. Their input (``skip_empty``) is now empty, and the stage's
+   own check marked them out of date. No compute is called for them.
+
+``rows_kept``
+   Rows with a result but no input, which the run left alone because no check marked them. This
+   includes rows whose ``refresh_if`` box was ticked by hand. To remove such a result, delete it
+   on the page.
+
+``rows_still_marked``
+   Other rows whose ``refresh_if`` box is still ticked after the run. Failed rows are not
+   included.
+
+A run with kept or still marked rows can be ``completed``, but ``referia run`` prints a warning
+that names them, and so does ``--dry-run`` for the rows that would be kept.
+
+A check is a compute under the stage's ``compute:`` or ``precompute`` that writes the
+``refresh_if`` field. It is run again for the row without storing anything, to tell its mark
+from one made by hand. This needs a check with a declared effect of ``pure``, ``pure-seeded`` or
+``read-io``, which reads the box, if at all, through ``row_args``. Otherwise the result is kept.
+
 Paths
 -----
 

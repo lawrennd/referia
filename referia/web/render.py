@@ -805,6 +805,19 @@ def _blocked_populate_button(label: str, reason: str) -> str:
     )
 
 
+def _result_without_input(spec: dict, row: dict) -> bool:
+    """Whether a ticked row has a result but no input, so its button may clear it."""
+    skip_empty = _populate_skip_empty_field(spec)
+    refresh_field = _populate_refresh_if_field(spec)
+    return bool(
+        skip_empty
+        and refresh_field
+        and _checkbox_checked(row.get(refresh_field))
+        and not _populate_input_nonempty(row.get(skip_empty))
+        and _populate_target_filled(row.get(_populate_button_target(spec)))
+    )
+
+
 def _render_populate_button(spec: dict, value: Any, data: dict | None = None) -> str:
     args = spec.get("args", {})
     label = args.get("description", "Populate")
@@ -818,12 +831,13 @@ def _render_populate_button(spec: dict, value: Any, data: dict | None = None) ->
         return _blocked_populate_button(
             label, "Inherited from parent (read-only)"
         )
-    if requires and not _listing_chrome_ctx.get():
+    skip_empty = _populate_skip_empty_field(spec)
+    clearable = not _listing_chrome_ctx.get() and _result_without_input(spec, data or {})
+    if requires and not _listing_chrome_ctx.get() and not (clearable and requires == skip_empty):
         row = data or {}
         if not _requires_satisfied(row.get(requires)):
             return _blocked_populate_button(label, "Extract this row first")
-    skip_empty = _populate_skip_empty_field(spec)
-    if skip_empty and not _listing_chrome_ctx.get():
+    if skip_empty and not _listing_chrome_ctx.get() and not clearable:
         row = data or {}
         if not _populate_input_nonempty(row.get(skip_empty)):
             return _blocked_populate_button(label, "No points to classify")

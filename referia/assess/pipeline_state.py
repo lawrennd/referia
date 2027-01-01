@@ -363,6 +363,13 @@ def _outcome(
     n_failed = sum(int(b.get("rows_failed") or 0) for b in entry.get("buttons") or [])
     if n_failed:
         reasons.append(f"{n_failed} row(s) failed")
+    n_old = sum(
+        int(b.get(key) or 0)
+        for b in entry.get("buttons") or []
+        for key in ("rows_kept", "rows_still_marked")
+    )
+    if n_old:
+        reasons.append(f"{n_old} row(s) may still be out of date")
     if blocked:
         return "failed", reasons, checks
     state = run.get("state")
