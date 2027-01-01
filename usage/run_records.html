@@ -94,6 +94,7 @@
 </li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Run Records</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#dates-and-times">Dates and times</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#row-counts">Row counts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#paths">Paths</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#before-sharing-a-record">Before sharing a record</a></li>
 </ul>
@@ -911,6 +912,29 @@ nothing unsaved. If that happens part-way through filling all rows, the rest is 
 time of the change, whatever the run date. Earlier versions stored them in the computer’s local
 time. No zone is stored with them, so the two cannot be told apart, and older values are left as
 they were.</p>
+</section>
+<section id="row-counts">
+<h2>Row counts<a class="headerlink" href="#row-counts" title="Link to this heading"></a></h2>
+<p>Each button of a stage has <code class="docutils literal notranslate"><span class="pre">rows_total</span></code>, <code class="docutils literal notranslate"><span class="pre">rows_ok</span></code>, <code class="docutils literal notranslate"><span class="pre">rows_failed</span></code> and <code class="docutils literal notranslate"><span class="pre">rows_skipped</span></code>.
+These are added when they are not zero:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">rows_cleared</span></code></dt><dd><p>Rows whose old result was emptied. Their input (<code class="docutils literal notranslate"><span class="pre">skip_empty</span></code>) is now empty, and the stage’s
+own check marked them out of date. No compute is called for them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">rows_kept</span></code></dt><dd><p>Rows with a result but no input, which the run left alone because no check marked them. This
+includes rows whose <code class="docutils literal notranslate"><span class="pre">refresh_if</span></code> box was ticked by hand. To remove such a result, delete it
+on the page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">rows_still_marked</span></code></dt><dd><p>Other rows whose <code class="docutils literal notranslate"><span class="pre">refresh_if</span></code> box is still ticked after the run. Failed rows are not
+included.</p>
+</dd>
+</dl>
+<p>A run with kept or still marked rows can be <code class="docutils literal notranslate"><span class="pre">completed</span></code>, but <code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">run</span></code> prints a warning
+that names them, and so does <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> for the rows that would be kept.</p>
+<p>A check is a compute under the stage’s <code class="docutils literal notranslate"><span class="pre">compute:</span></code> or <code class="docutils literal notranslate"><span class="pre">precompute</span></code> that writes the
+<code class="docutils literal notranslate"><span class="pre">refresh_if</span></code> field. It is run again for the row without storing anything, to tell its mark
+from one made by hand. This needs a check with a declared effect of <code class="docutils literal notranslate"><span class="pre">pure</span></code>, <code class="docutils literal notranslate"><span class="pre">pure-seeded</span></code> or
+<code class="docutils literal notranslate"><span class="pre">read-io</span></code>, which reads the box, if at all, through <code class="docutils literal notranslate"><span class="pre">row_args</span></code>. Otherwise the result is kept.</p>
 </section>
 <section id="paths">
 <h2>Paths<a class="headerlink" href="#paths" title="Link to this heading"></a></h2>
