@@ -340,13 +340,20 @@ def _render_float_slider(spec: dict, value: Any) -> str:
     )
 
 
+def _is_blank_number(value: Any) -> bool:
+    """True when a number box has nothing to show: missing, or an empty string."""
+    if isinstance(value, str):
+        return value.strip() == ""
+    return value is None or value != value  # NaN is not equal to itself
+
+
 def _render_int_text(spec: dict, value: Any) -> str:
     column = spec.get("field", "")
     args = spec.get("args", {})
     label = _label_html(args.get("description", ""))
     min_attr = f' min="{args["min"]}"' if "min" in args else ""
     max_attr = f' max="{args["max"]}"' if "max" in args else ""
-    val = int(value) if value is not None and value == value else 0  # value==value is False for NaN
+    val = "" if _is_blank_number(value) else int(value)
     return (
         label
         + f'<input type="number" class="widget-number" {_htmx_field_attrs(column)} '
@@ -361,7 +368,7 @@ def _render_float_text(spec: dict, value: Any) -> str:
     min_attr = f' min="{args["min"]}"' if "min" in args else ""
     max_attr = f' max="{args["max"]}"' if "max" in args else ""
     step = args.get("step", 0.1)
-    val = float(value) if value is not None and value == value else 0.0
+    val = "" if _is_blank_number(value) else float(value)
     return (
         label
         + f'<input type="number" class="widget-number" {_htmx_field_attrs(column)} '
