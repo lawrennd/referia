@@ -1770,7 +1770,9 @@ class TestPostPopulateAll:
         with patch("referia.assess.web_review.WebReviewer", return_value=reviewer):
             app = create_app(user_file="_referia.yml", directory="/tmp")
             with TestClient(app) as client:
-                response = client.post("/populate-all/_classify")
+                response = client.post(
+                    "/populate-all/_classify", data={"confirmed": 15}
+                )
         assert response.status_code == 200
         reviewer.run_populate.assert_not_called()
         assert "Classify 15/15" in response.text
