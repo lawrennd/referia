@@ -210,18 +210,25 @@ def _coerce_form_value(raw: Any, spec: dict | None) -> Any:
     HTML form submissions are always strings.  This function applies the
     minimal coercion needed so that ``set_value`` receives a value of the
     expected type for the widget.
+
+    An emptied number is missing, so it becomes ``None``.  Stored as an empty
+    string it would break rendering and any compute that takes a number.
     """
     if spec is None:
         return raw
     widget_type = spec.get("type", "")
     if widget_type in {"Checkbox", "Flag"}:
         return bool(raw and raw not in {"false", "off", "0", ""})
-    if widget_type in {"IntSlider", "BoundedIntText", "IntText"}:
+    int_widgets = {"IntSlider", "BoundedIntText", "IntText"}
+    float_widgets = {"FloatSlider", "BoundedFloatText", "FloatText"}
+    if widget_type in int_widgets | float_widgets and str(raw or "").strip() == "":
+        return None
+    if widget_type in int_widgets:
         try:
             return int(raw)
         except (TypeError, ValueError):
             return raw
-    if widget_type in {"FloatSlider", "BoundedFloatText", "FloatText"}:
+    if widget_type in float_widgets:
         try:
             return float(raw)
         except (TypeError, ValueError):
