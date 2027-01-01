@@ -296,25 +296,27 @@ def test_emd_with_stub_ot_module(monkeypatch):
     assert D[0, 1] == 0.25
 
 
-def test_facade_notes_missing_groups_and_pot(monkeypatch):
-    from referia.assess.compute import distance as dist
+@pytest.mark.parametrize("groups", [None, ["g1", "g2"]])
+@pytest.mark.parametrize("through_compute", [False, True])
+def test_missing_pot_raises_instead_of_returning_zeros(
+    monkeypatch, groups, through_compute
+):
+    import sys
 
-    monkeypatch.setattr(
-        dist,
-        "emd_distance_matrix",
-        lambda *a, **k: (_ for _ in ()).throw(
-            ImportError("pip install 'referia[distance]'")
-        ),
+    # None makes ``import ot`` fail, whether or not POT is installed.
+    monkeypatch.setitem(sys.modules, "ot", None)
+    run = (
+        Compute({"input": {}})._run_document_distance_analysis
+        if through_compute
+        else run_document_distance_analysis
     )
-    packed = run_document_distance_analysis(
-        embeddings=[[1.0, 0.0], [0.0, 1.0]],
-        doc_ids=["A", "B"],
-        responsibilities=[[1.0, 0.0], [0.0, 1.0]],
-        min_mass=1.0,
-        group_field="group",
-    )
-    assert "No group labels" in packed[11]
-    assert "referia[distance]" in packed[11]
+    with pytest.raises(ImportError, match=r"POT is required.*referia\[distance\]"):
+        run(
+            embeddings=[[1.0, 0.0], [0.0, 1.0]],
+            doc_ids=["A", "B"],
+            responsibilities=[[1.0, 0.0], [0.0, 1.0]],
+            groups=groups,
+        )
 
 
 def test_facade_doc_group_and_phrase_groups(monkeypatch):
@@ -634,25 +636,18 @@ def test_run_distance_expanded_shape_mismatch():
         )
 
 
-def test_run_distance_emd_import_error_and_no_groups(monkeypatch):
-    from referia.assess.compute import distance as dist
-
-    monkeypatch.setattr(
-        dist,
-        "emd_distance_matrix",
-        lambda P, M: (_ for _ in ()).throw(ImportError("POT is required")),
-    )
+def test_run_distance_notes_missing_groups(monkeypatch):
+    _patch_emd(monkeypatch)
     packed = run_document_distance_analysis(
         embeddings=[[1.0, 0.0], [0.0, 1.0]],
         doc_ids=["a.pdf", "b.pdf"],
         responsibilities=[[1.0, 0.0], [0.0, 1.0]],
         min_mass=1.0,
-        n_perm=5,
-        seed=0,
+        group_field="group",
     )
-    assert "POT is required" in packed[11]
-    assert packed[5] == [[0.0, 0.0], [0.0, 0.0]]
+    assert packed[5] == [[0.0, 2.0], [2.0, 0.0]]
     assert "No group labels" in packed[11]
+    assert "group_field='group'" in packed[11]
 
 
 def test_run_distance_doc_group_and_empty_min_mass(monkeypatch):
