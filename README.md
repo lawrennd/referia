@@ -14,6 +14,12 @@ The referia library provides tools for assisting with assessment, originally wri
 pip install referia
 ```
 
+`word_count`, `sentence_split`, `named_entities` and `text_summarizer` in `referia.util.text` also need a spaCy language model, which PyPI does not allow referia to install for you:
+
+```bash
+python -m spacy download en_core_web_sm
+```
+
 Or, when working from source:
 
 ```bash

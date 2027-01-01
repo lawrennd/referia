@@ -7,6 +7,7 @@ import random
 import string
 import subprocess
 import warnings
+from functools import lru_cache
 
 from wordcloud import WordCloud, STOPWORDS
 
@@ -17,7 +18,26 @@ from heapq import nlargest
 
 from ..exceptions import ComputeError
 
-nlp = spacy.load("en_core_web_sm")
+SPACY_MODEL = "en_core_web_sm"
+
+
+@lru_cache(maxsize=1)
+def _spacy_model():
+    """Return the spaCy language model, loading it the first time it is needed.
+
+    PyPI does not allow referia to depend on the model, so it may not be installed.
+
+    :raises ImportError: If the model is not installed.
+    """
+    try:
+        return spacy.load(SPACY_MODEL)
+    except OSError as err:
+        if spacy.util.is_package(SPACY_MODEL):
+            raise
+        raise ImportError(
+            f"The spaCy model {SPACY_MODEL} is not installed. Install it with: "
+            f"python -m spacy download {SPACY_MODEL}"
+        ) from err
 
 # -*- coding: utf-8 -*-
 import re
@@ -137,7 +157,7 @@ def word_count(text):
     :return: The number of words.
     :rtype: int
     """
-    doc = nlp(text)
+    doc = _spacy_model()(text)
     words = [token.text for token in doc if not token.is_punct and not token.is_space]
     return len(words)
 
@@ -182,7 +202,7 @@ def sentence_split(text):
     :return: The split text.
     :rtype: list of str
     """
-    doc = nlp(text)
+    doc = _spacy_model()(text)
     return [sent.text.strip() for sent in doc.sents]
 
 # Other SpaCy-related functions can be added here
@@ -210,7 +230,7 @@ def named_entities(text, ent_type="PERSON"):
     :rtype: list
     """
     
-    spacy_parser = nlp(text)
+    spacy_parser = _spacy_model()(text)
     return [entity.text for entity in spacy_parser.ents if entity.label_==ent_type]
 
 
@@ -226,8 +246,8 @@ def text_summarizer(text, fraction=0.1):
     """
     # based on https://www.kaggle.com/code/itsmohammadshahid/nlp-text-summarizer-using-spacy
     
-    # pass the text into the nlp function
-    doc = nlp(text)
+    # pass the text into the spaCy model
+    doc = _spacy_model()(text)
     
     ## The score of each word is kept in a frequency table
     tokens=[token.text for token in doc]
