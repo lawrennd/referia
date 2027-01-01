@@ -214,6 +214,15 @@
         bar.innerHTML = '<span class="status-error">Request failed.</span>';
       });
 
+      /* A page from before the server was restarted has an old token (CIP-0045). */
+      document.addEventListener("htmx:responseError", function (evt) {
+        var bar = document.getElementById("status-bar");
+        if (!bar || evt.detail.xhr.status !== 403) return;
+        bar.classList.remove("status-busy");
+        bar.classList.add("visible");
+        bar.innerHTML = '<span class="status-error">The server refused. Reload the page and try again.</span>';
+      });
+
       /* PopulateButton loading state: dim the button and target textarea while
          the LLM request is in-flight.  JS is more reliable than CSS selectors
          that depend on HTMX internals (hx-disabled-elt, htmx-request class). */
@@ -661,8 +670,21 @@
         var d = evt.target;
         if (!d || !d.open || !d.classList.contains("pdf-entry")) return;
         var held = d.querySelector("template.pdf-frame-template");
-        if (held) held.replaceWith(held.content.cloneNode(true));
+        if (!held) return;
+        held.replaceWith(held.content.cloneNode(true));
+        /* A file not yet on disk is held as a request to fetch it. */
+        if (window.htmx && d.querySelector(".pdf-fetch")) htmx.process(d);
       }, true);
+
+      /* A batch populate redraws each row's documents.  Leave alone one that
+         is being read or fetched: a swap would close it. */
+      document.addEventListener("htmx:oobBeforeSwap", function (evt) {
+        var t = evt.detail && evt.detail.target;
+        if (!t || !t.classList || !t.classList.contains("row-document")) return;
+        if (t.querySelector("details[open] iframe, .pdf-fetch.htmx-request")) {
+          evt.detail.shouldSwap = false;
+        }
+      });
 
       /* Keep <details> open/closed across HTMX index swaps — PDFs on the
          left (pdf-entry / data-doc-key) and review-form sections on the
@@ -804,7 +826,7 @@
       })();
     </script>
 </head>
-<body>
+<body hx-headers='{"X-Referia-Token": "{{ page_token }}"}'>
     <header class="site-header">
         <h1 class="site-title">{{ title }}{% if github_edit_url %}
             <span class="editsection">[<a href="{{ github_edit_url }}" target="_blank" rel="noopener noreferrer" title="Edit this referia on GitHub">edit</a>]</span>

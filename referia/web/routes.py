@@ -28,7 +28,8 @@ All routes share a ``WebReviewer`` instance stored in ``app.state.reviewer``.
     Reload data from source files; return a refreshed review panel.
 
 ``GET /document/{path:path}`` / ``GET /record-document/{kind}/{n}``
-    Serve a file or a current-record PDF (``localpdf`` / ``editpdf``).
+    Serve a file or a current-record document (``localfile``, ``localpdf``,
+    ``editpdf`` and the other kinds in ``DOCUMENT_KINDS``).
 
 ``POST /populate/{field}``
     Trigger an on-demand compute function for *field*; return a status
@@ -49,6 +50,10 @@ All routes share a ``WebReviewer`` instance stored in ``app.state.reviewer``.
 
 ``POST /edit-pdf/{n}``
     Ensure ``editpdf[n]`` is copied/extracted; return a download link.
+
+``POST /fetch-document/{kind}/{n}``
+    Run a ``localpdf`` entry's ``fetch:`` block when the file is not on disk;
+    return the PDF frame, or the reason and a button to try again.
 
 ``POST /redact-pdf/{n}``
     Ensure ``redactpdf[n]`` is term-redacted into ``storedirectory`` (source
@@ -159,7 +164,9 @@ from referia.web.render import (
     render_document_actions,
     render_filter_bar,
     render_inline_listing,
+    listing_row_document_oob,
     listing_row_widget_html,
+    render_fetched_document,
     listing_row_extra_specs,
     render_viewer_tree,
     iter_spec_leaves,
@@ -1183,8 +1190,10 @@ def _make_oob(widget_html: str) -> str:
     )
 
 
-def _listing_row_oob_parts(reviewer, indices) -> list[str]:
-    """OOB swaps for every per-row extra widget of *indices* in an inline_list.
+def _listing_row_oob_parts(reviewer, indices, prefix: str = "") -> list[str]:
+    """OOB swaps for the extra widgets and documents of *indices* in an inline_list.
+
+    Documents are included because a populate may have fetched them.
 
     Rows not currently in the DOM (not yet loaded by append paging) are
     ignored by HTMX, so this is safe to send for a whole populate batch.
@@ -1197,13 +1206,14 @@ def _listing_row_oob_parts(reviewer, indices) -> list[str]:
             reviewer.get_review_specs(view_options=view_options)
         )
     except Exception:
-        return []
+        specs = []
     specs = [s for s in specs if isinstance(s, dict) and s.get("field")]
-    if not specs:
-        return []
     parts: list[str] = []
-    for entry in _collect_listing_entries(reviewer, list(indices), ""):
+    for entry in _collect_listing_entries(reviewer, list(indices), prefix):
         data = entry.get("data") or {}
+        pdfs = entry.get("pdfs")
+        if isinstance(pdfs, list):
+            parts.extend(listing_row_document_oob(pdfs, data, entry["index"], prefix))
         for spec in specs:
             parts.append(
                 _make_oob(listing_row_widget_html(spec, data, entry["index"]))
@@ -1492,7 +1502,7 @@ async def index(
                 )
                 return _render_directory_listing(
                     "", configs, after=after, before=before, current_only=current_only,
-                    variants_link=_study_has_variants(request.app.state.root),
+                    pipeline_link=_pipeline_link(request, ""),
                 )
             raise
 
@@ -2115,32 +2125,31 @@ async def populate_all_field(request: Request, field: str):
 
 
 def _file_response(path: Path, *, as_attachment: bool = False):
-    """Return a FileResponse with a PDF-aware media type.
+    """Return a FileResponse with the type that ``file_types`` gives.
 
-    When *as_attachment* is true, set ``Content-Disposition: attachment`` so
-    the browser downloads rather than navigating/previewing inline.
+    When *as_attachment* is true, or the browser cannot show the type, set
+    ``Content-Disposition: attachment`` so the browser downloads rather than
+    navigating/previewing inline.
 
     Everything but a PDF is sandboxed, so that a script in an HTML or SVG file
     does not run with the review app's origin. The header is on the response,
     not the iframe, so that it also covers "Open in a new tab". PDFs are left
     out because Chromium's viewer does not work in a sandboxed document.
     """
-    import mimetypes
-
     from fastapi.responses import FileResponse
 
-    media, _ = mimetypes.guess_type(path.name)
-    if path.suffix.lower() == ".pdf":
-        media = "application/pdf"
+    from referia.util.file_types import PDF_MEDIA_TYPE, file_type
+
+    media, in_panel = file_type(path)
     headers = {"X-Content-Type-Options": "nosniff"}
-    if media != "application/pdf":
+    if media != PDF_MEDIA_TYPE:
         headers["Content-Security-Policy"] = "sandbox"
     kwargs: dict = {
         "path": str(path),
-        "media_type": media or "application/octet-stream",
+        "media_type": media,
         "headers": headers,
     }
-    if as_attachment:
+    if as_attachment or not in_panel:
         kwargs["filename"] = path.name
         kwargs["content_disposition_type"] = "attachment"
     return FileResponse(**kwargs)
@@ -2172,15 +2181,22 @@ def _serve_record_document(
     n: int,
     index: str | None = None,
 ):
-    """Serve the current record's localpdf/editpdf entry *n*.
+    """Serve entry *n* of *kind* (see ``DOCUMENT_KINDS``) for the current record.
 
     When *index* is supplied (from ``?index=`` on the iframe URL), switch to
     that record before resolving the file so each row has a distinct document
     resource identity.
+
+    A ``.pdf`` file that is not a PDF gets a plain message, because the
+    browser's PDF viewer does not say what is wrong.
     """
     from fastapi import HTTPException
+    from fastapi.responses import PlainTextResponse
 
-    if kind not in {"localpdf", "editpdf", "redactpdf"}:
+    from referia.assess.web_review import DOCUMENT_KINDS
+    from referia.util.file_types import has_pdf_marker, is_pdf_name
+
+    if kind not in DOCUMENT_KINDS:
         raise HTTPException(status_code=404, detail="Unknown document kind")
     _apply_index(reviewer, index)
     path = reviewer.get_record_document(kind, n)
@@ -2193,6 +2209,16 @@ def _serve_record_document(
     allowed.append(reviewer._directory)
     if not is_path_under_any_root(path, allowed):
         raise HTTPException(status_code=403, detail="Path outside root rejected")
+    if not os.access(path, os.R_OK):
+        log.warning("Cannot read %s[%s]: %s", kind, n, path)
+        raise HTTPException(status_code=404, detail="File cannot be read")
+    if is_pdf_name(path) and not has_pdf_marker(path):
+        log.warning("%s[%s] is not a PDF: %s", kind, n, path)
+        return PlainTextResponse(
+            "This file is not a PDF, although its name ends in .pdf.",
+            status_code=415,
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
     return _file_response(path)
 
 
@@ -2200,9 +2226,46 @@ def _serve_record_document(
 async def get_record_document(
     request: Request, kind: str, n: int, index: str | None = None
 ):
-    """Serve one PDF declared in ``localpdf`` / ``editpdf`` for the given record."""
+    """Serve one document declared in the config for the given record."""
     reviewer = _reviewer(request)
     return _serve_record_document(request, reviewer, kind, n, index)
+
+
+def _run_fetch_document(
+    reviewer, kind: str, n: int, form, path_prefix: str = ""
+) -> HTMLResponse:
+    """Fetch the named record's document *n* and return the opened entry's body."""
+    from fastapi import HTTPException
+
+    if kind != "localpdf":
+        raise HTTPException(status_code=404, detail="Unknown document kind")
+    err = _apply_form_index(reviewer, form, action="Fetch PDF")
+    if err is not None:
+        return err
+    try:
+        ok, note = reviewer.fetch_record_document(kind, n)
+    except Exception as exc:
+        _log_route_error("Fetch PDF", exc, kind=kind, n=n)
+        ok, note = False, "see server log"
+    entry = next(
+        (
+            e for e in reviewer.list_pdf_entries()
+            if e.get("kind") == kind and e.get("n") == n
+        ),
+        {},
+    )
+    return HTMLResponse(
+        render_fetched_document(
+            kind, n, entry.get("label") or "the PDF", _current_index(reviewer),
+            path_prefix, ok=ok, note=note, entry=entry,
+        )
+    )
+
+
+@router.post("/fetch-document/{kind}/{n}", response_class=HTMLResponse)
+async def fetch_document(request: Request, kind: str, n: int):
+    """Fetch a ``localpdf`` file that is not on disk, when its entry is opened."""
+    return _run_fetch_document(_reviewer(request), kind, n, await request.form())
 
 
 @router.get("/document/{path:path}")
@@ -2664,14 +2727,15 @@ def _filter_configs(
     return result
 
 
-def _study_has_variants(root) -> bool:
-    """True when *root* is a study with declared or built variants (CIP-0032)."""
-    from referia.assess.variants import VariantError, variant_statuses
+def _pipeline_link(request: Request, url_path: str) -> str | None:
+    """Address of the pipeline page of the study at *url_path*, if it is one (CIP-0045)."""
+    from referia.web.pipeline_routes import has_pipeline, pipeline_url
 
     try:
-        return bool(variant_statuses(root))
-    except (VariantError, OSError, ValueError):
-        return False
+        folder = safe_path_under_root(request.app.state.root, url_path)
+    except PathOutsideRootError:
+        return None
+    return pipeline_url(url_path) if has_pipeline(folder) else None
 
 
 def _render_directory_listing(
@@ -2681,7 +2745,7 @@ def _render_directory_listing(
     after: str | None = None,
     before: str | None = None,
     current_only: bool = False,
-    variants_link: bool = False,
+    pipeline_link: str | None = None,
 ) -> HTMLResponse:
     """Return an HTML directory-listing page with sections grouped by subdirectory.
 
@@ -2822,8 +2886,11 @@ def _render_directory_listing(
         sections.append(f"<section>{heading}<ul>{items_html}</ul></section>")
 
     body = "\n".join(sections) if sections else "<p>No reviews found.</p>"
-    if variants_link:
-        body += '\n<p class="variants-link"><a href="/variants">Variants &rarr;</a></p>'
+    if pipeline_link:
+        body += (
+            f'\n<p class="pipeline-link"><a href="{html.escape(pipeline_link, quote=True)}">'
+            "Pipeline &rarr;</a></p>"
+        )
     # Escape at the HTML sink so CodeQL sees html.escape (CIP-000E alert #12).
     label = f"/{html.escape(breadcrumb)}" if breadcrumb else "root"
     page_html = f"""<!DOCTYPE html>
@@ -3398,7 +3465,7 @@ def _run_populate_all_and_respond(
     if populated:
         try:
             if reviewer.get_display_layout() == "inline_list":
-                row_parts = _listing_row_oob_parts(reviewer, populated)
+                row_parts = _listing_row_oob_parts(reviewer, populated, path_prefix)
         except Exception:
             row_parts = []
     return HTMLResponse("\n".join([chip, *row_parts]))
@@ -3476,7 +3543,7 @@ def _run_populate_and_respond(
             row_index = None
         parts = [_populate_status_html(reviewer, updated_cols, button_field=field)]
         if row_index is not None:
-            parts.extend(_listing_row_oob_parts(reviewer, [row_index]))
+            parts.extend(_listing_row_oob_parts(reviewer, [row_index], path_prefix))
         # Row buttons target the panel; retarget so loaded pages survive.
         return HTMLResponse(
             "\n".join(parts),
@@ -3884,6 +3951,19 @@ async def root_edit_pdf(request: Request, config_path: str, n: int):
     )
 
 
+@root_router.post(
+    "/{config_path:path}/fetch-document/{kind}/{n}", response_class=HTMLResponse
+)
+async def root_fetch_document(request: Request, config_path: str, kind: str, n: int):
+    return _run_fetch_document(
+        _root_reviewer(request, config_path),
+        kind,
+        n,
+        await request.form(),
+        path_prefix=_config_path_prefix(config_path),
+    )
+
+
 @root_router.post("/{config_path:path}/redact-pdf/{n}", response_class=HTMLResponse)
 async def root_redact_pdf(request: Request, config_path: str, n: int):
     reviewer = _root_reviewer(request, config_path)
@@ -3979,78 +4059,6 @@ async def root_get_document(request: Request, config_path: str, path: str):
 
 
 # ── Catch-all full page — MUST be registered last ────────────────────────────
-
-def _variants_table_html(entries: list[dict]) -> str:
-    """HTML table of variant statuses (CIP-0032); every value is escaped."""
-    labels = {"current": "current", "out_of_date": "out of date", "not_run": "not run"}
-    rows = []
-    for e in entries:
-        status = str(e.get("status"))
-        last = e.get("last_run") or {}
-        finished = last.get("finished_at") or last.get("started_at") or ""
-        notes = "; ".join(
-            [str(c) for c in e.get("changed") or []]
-            + [f"{sid} reused from {name}" for sid, name in (e.get("reused") or {}).items() if name]
-        )
-        rows.append(
-            "<tr>"
-            f"<td><code>{_esc(e['name'])}</code>"
-            f"{'' if e.get('declared') else ' <em>(not declared)</em>'}</td>"
-            f'<td class="status-{_esc(status)}">{_esc(labels.get(status, status))}</td>'
-            f"<td>{_esc(e.get('state') or '')}</td>"
-            f"<td>{_esc(e.get('first_changed_stage') or '')}</td>"
-            f"<td>{_esc(e.get('rerun_from') or '')}</td>"
-            f"<td>{_esc(finished)}</td>"
-            f'<td class="notes">{_esc(notes)}</td>'
-            "</tr>"
-        )
-    return (
-        "<table><thead><tr><th>Variant</th><th>Status</th><th>Last run</th>"
-        "<th>Changes from</th><th>Rerun from</th><th>Finished</th><th>Notes</th>"
-        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
-    )
-
-
-@root_router.get("/variants", response_class=HTMLResponse)
-async def list_variants(request: Request):
-    """Variants of this study with their freshness (CIP-0032); 404 when it has none."""
-    from fastapi import HTTPException as _HTTPException
-
-    from referia.assess.variants import VariantError, variant_statuses
-
-    root = request.app.state.root
-    try:
-        entries = variant_statuses(root)
-    except (VariantError, OSError, ValueError):
-        # Inside a variant folder, or an unreadable variants file: not a study page.
-        raise _HTTPException(status_code=404, detail="No variants")
-    if not entries:
-        raise _HTTPException(status_code=404, detail="No variants")
-    page_html = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Variants</title>
-<style>
-  body{{font-family:system-ui,sans-serif;max-width:1000px;margin:3rem auto;padding:0 1.5rem;}}
-  h1{{font-size:1.4rem;}}
-  .back{{font-size:.9rem;margin-bottom:1.5rem;}}
-  .back a{{color:#2e6da4;}}
-  table{{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:.5rem;}}
-  th{{text-align:left;background:#f5f5f5;padding:.4rem .6rem;border-bottom:2px solid #ddd;}}
-  td{{padding:.35rem .6rem;border-bottom:1px solid #eee;vertical-align:top;word-break:break-word;}}
-  .status-current{{color:#27ae60;font-weight:600;}}
-  .status-out_of_date{{color:#b9770e;font-weight:600;}}
-  .status-not_run{{color:#777;font-weight:600;}}
-  .notes{{color:#777;font-size:.8rem;}}
-</style>
-</head>
-<body>
-<h1>Variants</h1>
-<p class="back"><a href="/">&larr; Back to listings</a></p>
-{_variants_table_html(entries)}
-</body>
-</html>"""
-    return HTMLResponse(page_html)
-
 
 @root_router.get("/errors", response_class=HTMLResponse)
 async def list_errors(request: Request):
@@ -4189,6 +4197,7 @@ async def root_index(
                 return _render_directory_listing(
                     config_path, visible,
                     after=after, before=before, current_only=current_only,
+                    pipeline_link=_pipeline_link(request, config_path),
                 )
         raise
 

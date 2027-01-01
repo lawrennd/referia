@@ -95,7 +95,7 @@ referia migrate --root path/to/reviews --stamp-only --write  # insert version on
 referia migrate --root path/to/reviews --write               # rewrite v1 keys → v2
 ```
 
-`check` reports YAML parse errors and config **dialect** (v1 convenience keys vs v2 canonical), and warns about computes in the wrong place. `migrate` is dry-run unless you pass `--write`. Stamp-only inserts `referia_config_version` without rewriting keys; full migrate rewrites `allocation`/`scores`/`scorer` into `input`/`output`/`review`. Use `--format json` on `check` for machine-readable output.
+`check` reports YAML parse errors and config **dialect** (v1 convenience keys vs v2 canonical), and warns about computes in the wrong place and `localpdf` entries that are not PDFs. `migrate` is dry-run unless you pass `--write`. Stamp-only inserts `referia_config_version` without rewriting keys; full migrate rewrites `allocation`/`scores`/`scorer` into `input`/`output`/`review`. Use `--format json` on `check` for machine-readable output.
 
 ## Configuration reference
 
@@ -152,6 +152,25 @@ Fields filled in automatically. Supports LLM calls, date/timestamp generation, a
 ### `output`
 
 How annotation data is persisted (Excel, CSV, etc.).
+
+### `localfile`
+
+Files to show next to the review form, of any type. Name each file with a column (`field`), a fixed name (`file`) or a template (`liquid`).
+
+```yaml
+localfile:
+  - directory: ../files
+    field: ReportFile
+    name: report
+  - directory: ../files
+    file: guidance.html
+```
+
+`referia serve` shows PDFs, images, HTML and text in the page, and gives a download link for other types. Scripts, forms and links that open a new tab do not work in HTML files. The notebook opens each file in its usual program. See the Sphinx guide *Showing Local Documents*.
+
+### `localpdf`
+
+Like `localfile`, but for PDFs only. Other files are still shown, with a warning, but a later release will stop showing them. Move those entries to `localfile`.
 
 ### `editpdf`
 

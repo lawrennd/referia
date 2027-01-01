@@ -2999,7 +2999,8 @@ class TestDocumentRoutes:
     def _get_record_document(tmp_path, name, *, kind="localpdf", root_mode=False):
         """Serve a file called *name* as record document 0 and return the response."""
         doc = tmp_path / name
-        doc.write_bytes(b"<script>1</script>")
+        is_pdf = name.lower().endswith(".pdf")
+        doc.write_bytes(b"%PDF-1.1\n%%EOF\n" if is_pdf else b"<script>1</script>")
         reviewer = _build_mock_reviewer()
         reviewer._directory = str(tmp_path)
         reviewer.get_record_document.return_value = doc

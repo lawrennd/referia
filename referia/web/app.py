@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import time
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 
 from referia.config.candidates import resolve_candidate_paths
 from referia.util import dates
+from referia.web.state_worker import StateWorker
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +114,10 @@ def create_app(
     templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
     app.state.templates = templates
     app.state.start_time = int(time.time())  # cache-buster for static assets
+    app.state.page_token = secrets.token_urlsafe(32)
+    templates.env.globals["page_token"] = app.state.page_token
+    app.state.state_worker = StateWorker()
+    app.router.add_event_handler("shutdown", app.state.state_worker.close)
     app.state.compute_profile = compute_profile
     if project_root is not None:
         resolved_project = Path(project_root).expanduser().resolve()
@@ -306,6 +312,8 @@ def create_app(
 
     if root is not None:
         from referia.web.routes import root_router
+        from referia.web import pipeline_routes
+        app.include_router(pipeline_routes.root_router)  # before the catch-all page route
         app.include_router(root_router)
         app.include_router(run_routes.root_router)
 

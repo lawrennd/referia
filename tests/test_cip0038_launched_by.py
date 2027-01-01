@@ -21,6 +21,7 @@ from referia.cli import main as cli_main
 from referia.identity import ACTOR_ENV, local_identity
 from referia.web import run_routes
 from referia.web.app import create_app
+from referia.web.page_token import TOKEN_HEADER
 
 from test_cip002d_pipeline_run import _make_study, _web_study, spawned  # noqa: F401
 from test_cip0030_run_summary import _PANEL, _only_summary, _page_client, _page_reviewer
@@ -85,7 +86,7 @@ def test_run_button_passes_the_page_user_to_its_process(tmp_path, spawned, monke
     root = _web_study(tmp_path)
     monkeypatch.setattr(run_routes, "_request_user", lambda _request: "-user a")
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         client.post("/run-pipeline/run/start")
     cmd, _log = spawned[0]
     with pytest.raises(SystemExit) as exc:
@@ -98,7 +99,7 @@ def test_run_button_passes_the_page_user_to_its_process(tmp_path, spawned, monke
 def test_run_button_uses_the_servers_identity_until_sessions_exist(tmp_path, spawned, monkeypatch):  # noqa: F811
     root = _web_study(tmp_path)
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         client.post("/run-pipeline/run/start")
         monkeypatch.setattr(identity.getpass, "getuser", lambda: "")
         client.post("/run-pipeline/run/start")

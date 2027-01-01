@@ -1,10 +1,10 @@
 ---
 id: "2026-12-31_inline-list-pdf-frame-limit"
 title: "PDFs near the end of a long inline list open blank"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2026-12-31"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 category: "bugs"
 related_cips: ["0020"]
 owner: "Neil D. Lawrence"
@@ -31,7 +31,7 @@ help: 215 PDFs were requested on page load with every entry closed.
 - [x] A closed PDF entry creates no frame and requests nothing.
 - [x] Opening an entry creates its frame, wherever the row is in the list.
 - [x] Entries reopened after a record change still show their PDF.
-- [ ] Merged to `main`.
+- [x] Merged to `main`.
 
 ## Implementation Notes
 
@@ -49,3 +49,7 @@ reading position.
 ### 2026-12-31
 
 Found and fixed on the branch `lazy-pdf-frames`.
+
+### 2027-01-01
+
+Merged to `main` in GitHub PR 221.

@@ -1932,6 +1932,13 @@ def listing_row_extra_specs(review_specs: list[dict]) -> list[dict]:
     return _split_review_specs_for_listing(review_specs)[1]
 
 
+def listing_row_document_oob(
+    pdfs: list[dict] | None, data: dict, idx: Any, prefix: str = ""
+) -> list[str]:
+    """Return one out-of-band swap per declared document of a listing row."""
+    return _listing_row_documents(pdfs, data, idx, prefix, oob=True)
+
+
 def _listing_extra_widget_html(spec: dict, data: dict, idx: Any) -> str:
     """Render a listing extra; Textareas sit in a closed ``<details>``."""
     field = spec.get("field", "")
@@ -2172,32 +2179,125 @@ def _deferred_pdf_frame(src: str, label: str) -> str:
     )
 
 
+def _document_body(
+    entry: dict, src: str, label: str, frame: str | None = None
+) -> str:
+    """Return what an opened document entry holds: a frame, or a download link.
+
+    :param entry: One of ``list_pdf_entries``.
+    :param src: Escaped document URL.
+    :param label: Escaped document label.
+    :param frame: The frame to use; by default, one held back until opened.
+    """
+    if frame is None:
+        frame = _deferred_pdf_frame(src, label)
+    notice = ""
+    if entry.get("use_localfile"):
+        notice = (
+            '<p class="pdf-missing">This is not a PDF. Use localfile for it: '
+            "localpdf will stop showing it in a later release.</p>"
+        )
+    if not entry.get("in_panel", True):
+        return f'{notice}<p class="pdf-open"><a href="{src}">Download {label}</a></p>'
+    return (
+        f'{notice}{frame}'
+        f'<p class="pdf-open"><a href="{src}" target="_blank" '
+        f'rel="noopener noreferrer">Open in a new tab</a></p>'
+    )
+
+
+def _pdf_fetch_attrs(kind: str, n: int, idx: Any) -> str:
+    """Return the HTMX attributes that ask the server to fetch one document.
+
+    The URL has no root-server prefix: ``base.html`` adds it to HTMX requests.
+    """
+    vals = _escape(json.dumps({"index": str(idx)})) if idx is not None else "{}"
+    return (
+        f'hx-post="/fetch-document/{_escape(kind)}/{int(n)}" hx-vals="{vals}" '
+        f'hx-swap="outerHTML"'
+    )
+
+
+def _deferred_pdf_fetch(kind: str, n: int, idx: Any) -> str:
+    """Return a request for a file not yet on disk, held back until opened.
+
+    Held in the same ``<template>`` as a deferred frame, so nothing is
+    requested for a closed entry.
+    """
+    return (
+        f'<template class="pdf-frame-template">'
+        f'<div class="pdf-fetch" hx-trigger="load" hx-target="this" '
+        f'{_pdf_fetch_attrs(kind, n, idx)}>'
+        f'<p class="pdf-fetching">Fetching the PDF…</p></div></template>'
+    )
+
+
+def render_fetched_document(
+    kind: str, n: int, label: str, idx: Any, prefix: str = "",
+    *, ok: bool, note: str = "", entry: dict | None = None,
+) -> str:
+    """Return what an opened entry shows once its fetch has finished.
+
+    :param ok: Whether the file is now on disk.
+    :param note: Why it is not, when the fetch function said so.
+    :param entry: The document's ``list_pdf_entries`` entry, now it is on disk.
+    """
+    from urllib.parse import quote
+
+    label = _escape(label)
+    if ok:
+        index_q = f"?index={quote(str(idx), safe='')}" if idx is not None else ""
+        src = _escape(f"{prefix}/record-document/{kind}/{int(n)}{index_q}")
+        frame = f'<iframe class="pdf-frame" src="{src}" title="{label}"></iframe>'
+        return _document_body(entry or {}, src, label, frame)
+    reason = f": {_escape(note)}" if note else "."
+    return (
+        f'<div class="pdf-fetch"><p class="pdf-missing">'
+        f"Could not fetch {label}{reason}</p>"
+        f'<button type="button" class="widget-button" '
+        f'hx-target="closest .pdf-fetch" hx-disabled-elt="this" '
+        f"{_pdf_fetch_attrs(kind, n, idx)}>Try again</button></div>"
+    )
+
+
 def _listing_row_documents(
-    pdfs: list[dict] | None, data: dict, idx: Any, prefix: str = ""
+    pdfs: list[dict] | None, data: dict, idx: Any, prefix: str = "",
+    *, oob: bool = False,
 ) -> list[str]:
-    """Closed ``<details>`` viewers for one listing row's local documents."""
+    """Closed ``<details>`` viewers for one listing row's local documents.
+
+    Each declared document has its own container, empty while there is nothing
+    to show, so that a later fetch can fill it. With *oob* the containers are
+    marked as HTMX out-of-band swaps.
+    """
     from urllib.parse import quote
 
     blocks: list[str] = []
+    oob_attr = ' hx-swap-oob="true"' if oob else ""
     index_q = f"?index={quote(str(idx), safe='')}"
     for entry in pdfs or []:
-        if not entry.get("exists"):
-            continue
-        if entry.get("visible_if") is not None and _visibility_style(entry, data):
-            continue
         kind = _escape(str(entry.get("kind") or "localpdf"))
         n = int(entry.get("n") or 0)
+        opening = (
+            f'<div class="row-document" '
+            f'id="row-document-{_widget_dom_id(str(idx))}-{kind}-{n}"'
+            f"{oob_attr}>"
+        )
+        hidden = entry.get("visible_if") is not None and _visibility_style(entry, data)
+        if hidden or not (entry.get("exists") or entry.get("fetch")):
+            blocks.append(f"{opening}</div>")
+            continue
         label = _escape(str(entry.get("label") or kind))
         src = _escape(f"{prefix}/record-document/{kind}/{n}{index_q}")
+        if entry.get("exists"):
+            body = _document_body(entry, src, label)
+        else:
+            body = _deferred_pdf_fetch(kind, n, idx)
         blocks.append(
             # No data-doc-key: the page script persists open state per key,
             # and a key shared by every row would open all of them at once.
-            f'<details class="entry-detail pdf-entry">'
-            f"<summary>{label}</summary>"
-            f'{_deferred_pdf_frame(src, label)}'
-            f'<p class="pdf-open"><a href="{src}" target="_blank" '
-            f'rel="noopener noreferrer">Open in a new tab</a></p>'
-            f"</details>"
+            f'{opening}<details class="entry-detail pdf-entry">'
+            f"<summary>{label}</summary>{body}</details></div>"
         )
     return blocks
 
@@ -2244,8 +2344,9 @@ def render_inline_listing(
     so large segmentations stay inspectable without freezing the browser.
 
     An entry's optional ``pdfs`` (``list_pdf_entries`` for that row) adds
-    a closed ``<details>`` per existing, visible ``localpdf``/``editpdf``
-    file; its iframe is created only when opened. *document_prefix* is the
+    a closed ``<details>`` per visible local document that
+    exists or can be fetched; its iframe is created, and a missing file
+    fetched, only when opened. *document_prefix* is the
     root-server config path for the ``/record-document`` URL.
 
     *documents* are per-row Create-document actions (e.g. Email feedback).
@@ -2596,7 +2697,7 @@ def render_document_panel(
     current_index: Any = None,
     data: dict | None = None,
 ) -> str:
-    """HTML for PDFs and URL links in the document column.
+    """HTML for local documents and URL links in the document column.
 
     Create-document actions live in the panel nav via
     :func:`render_document_actions` (not in this panel).
@@ -2652,13 +2753,11 @@ def render_document_panel(
         parts.append(f'<details class="pdf-entry" data-doc-key="{doc_key}">')
         parts.append(f"<summary>{label}</summary>")
         if entry.get("exists"):
-            parts.append(
-                f'{_deferred_pdf_frame(src, label)}'
-                f'<p class="pdf-open"><a href="{src}" target="_blank" '
-                f'rel="noopener noreferrer">Open in a new tab</a></p>'
-            )
+            parts.append(_document_body(entry, src, label))
+        elif entry.get("fetch"):
+            parts.append(_deferred_pdf_fetch(kind, n, current_index))
         else:
-            parts.append(f'<p class="pdf-missing">PDF not found for {label}.</p>')
+            parts.append(f'<p class="pdf-missing">File not found for {label}.</p>')
         if kind == "editpdf":
             parts.append(
                 f'<button type="button" class="widget-button edit-pdf-button" '

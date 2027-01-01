@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_web-record-document-unsandboxed-html"
 title: "HTML and SVG served as record documents run with the review app's access"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -60,7 +60,7 @@ Progress Updates).
 - [x] A static HTML document already shown through `localpdf` still appears.
 - [x] Tests cover the headers for each type. A check in a browser confirms that a script in a
       test HTML file does not run, in the panel and in a new tab.
-- [ ] Merged to `main`.
+- [x] Merged to `main`.
 
 ## Implementation Notes
 
@@ -98,3 +98,7 @@ Checked in headless Chrome, using the app's own responses. With the sandbox head
 script in an HTML file and in an SVG file ran and sent a request to the app, in the panel and in a
 new tab. With the header, neither script ran in either place. Static HTML and a PDF still appeared
 in both. Safari and Firefox were not tried.
+
+### 2027-01-01 (merged)
+
+Merged in PR 229.

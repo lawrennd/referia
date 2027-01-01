@@ -31,6 +31,7 @@ from referia.assess.runner import (
 from referia.cli import main as cli_main
 from referia.web import run_routes
 from referia.web.app import create_app
+from referia.web.page_token import TOKEN_HEADER
 
 from test_cip002d_pipeline_run import (  # noqa: F401
     _FakeProc,
@@ -358,7 +359,7 @@ def _write_status(root, **status):
 def test_status_panel_offers_both_stops(tmp_path, spawned):  # noqa: F811
     root = _web_study(tmp_path)
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         rid = _run_id(client.post("/run-pipeline/run/start").text)
         _write_status(root, run_id=rid, state="running", current_stage="01_copy")
         html = client.post("/run-pipeline/run/status", data={"run_id": rid}).text
@@ -384,7 +385,7 @@ def test_status_panel_offers_both_stops(tmp_path, spawned):  # noqa: F811
 def test_stop_route(tmp_path, spawned):  # noqa: F811
     root = _web_study(tmp_path)
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         rid = _run_id(client.post("/run-pipeline/run/start").text)
         proc = _TermProc()
         app.state.pipeline_processes[rid] = proc
@@ -420,7 +421,7 @@ def test_root_mode_stop_route(tmp_path, spawned):  # noqa: F811
         "review": [{"type": "RunButton", "args": {"name": "all", "root": ".."}}],
     }))
     app = create_app(root=str(study))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         rid = _run_id(client.post("/hub/run-pipeline/all/start").text)
         lock = acquire_run_lock(study, stages=["01_copy"], run_id=rid)
         try:

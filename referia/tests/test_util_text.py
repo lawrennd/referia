@@ -18,6 +18,11 @@ def mock_external_dependencies(mocker):
 def mock_path_exists(mocker):
     return mocker.patch("referia.util.text.os.path.exists", return_value=True)
 
+# Mocking the pdfannots program for pdf_extract_comments
+@pytest.fixture
+def mock_pdfannots(mocker):
+    return mocker.patch("referia.util.text.subprocess.run")
+
 # Mocking open for pdf_extract_comments
 @pytest.fixture
 def mock_text_open(mocker):
@@ -107,7 +112,7 @@ def test_text_summarizer():
     summary = text_summarizer(text, 0.25)
     assert summary == "Machine learning (ML) is a field of study in artificial intelligence concerned with the development and study of statistical algorithms that can learn from data and generalize to unseen data, and thus perform tasks without explicit instructions."
     
-def test_pdf_extract_comments(mock_json_load, mock_text_open, mock_path_exists):
+def test_pdf_extract_comments(mock_pdfannots, mock_json_load, mock_text_open, mock_path_exists):
     comments = pdf_extract_comments("filename.pdf", comment_types=["FreeText"])
     assert comments == "dummy data\n\n"
 

@@ -37,6 +37,7 @@ from referia.assess.runner import (
 from referia.cli import main as cli_main
 from referia.web import run_routes
 from referia.web.app import create_app
+from referia.web.page_token import TOKEN_HEADER
 
 
 # ---------------------------------------------------------------------------
@@ -531,7 +532,7 @@ def test_run_button_plan_start_and_status(tmp_path, spawned):
     root = _web_study(tmp_path, refresh=True, allow_partial=True, to="02_more")
     app = create_app(user_file="01_copy.md", directory=str(root), compute_profile="development",
                      candidate_paths=[str(root)])
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         page = client.get("/").text
         assert 'hx-post="/run-pipeline/run/plan"' in page
 
@@ -578,7 +579,7 @@ def test_run_button_plan_start_and_status(tmp_path, spawned):
 def test_run_button_status_before_and_after_process_exit(tmp_path, spawned):
     root = _web_study(tmp_path)
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         rid = _run_id(client.post("/run-pipeline/run/start").text)
         log = root / ".referia-run" / f"{rid}.log"
         log.parent.mkdir(exist_ok=True)
@@ -605,7 +606,7 @@ def test_run_button_status_before_and_after_process_exit(tmp_path, spawned):
 def test_run_button_refuses_when_locked_or_missing_ancestor(tmp_path, spawned):
     root = _web_study(tmp_path, **{"from": "02_more"})
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         plan = client.post("/run-pipeline/run/plan").text
         assert "Cannot run" in plan and "run-confirm" not in plan
         assert "Cannot run" in client.post("/run-pipeline/run/start").text
@@ -622,7 +623,7 @@ def test_run_button_refuses_when_locked_or_missing_ancestor(tmp_path, spawned):
 def test_run_button_bad_settings(tmp_path, spawned, monkeypatch):
     root = _web_study(tmp_path, to="nope")
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         for action in ("plan", "start"):
             resp = client.post(f"/run-pipeline/run/{action}").text
             assert "Could not plan the run" in resp and "nope" not in resp
@@ -643,14 +644,14 @@ def test_run_button_spawn_failure(tmp_path, monkeypatch):
 
     monkeypatch.setattr(run_routes, "spawn_run_process", _spawn)
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         assert "See server log" in client.post("/run-pipeline/run/start").text
 
 
 def test_run_button_root_outside_served_directory(tmp_path, spawned):
     root = _web_study(tmp_path, root="..")
     app = create_app(user_file="01_copy.md", directory=str(root))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         assert client.post("/run-pipeline/run/plan").status_code == 403
 
 
@@ -665,7 +666,7 @@ def test_run_button_root_mode_prefixed_routes(tmp_path, spawned):
         "review": [{"type": "RunButton", "args": {"name": "all", "root": ".."}}],
     }))
     app = create_app(root=str(study))
-    with TestClient(app) as client:
+    with TestClient(app, headers={TOKEN_HEADER: app.state.page_token}) as client:
         plan = client.post("/hub/run-pipeline/all/plan").text
         assert "01_copy: _copy: 2 of 2" in plan
         rid = _run_id(client.post("/hub/run-pipeline/all/start").text)

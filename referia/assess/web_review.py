@@ -58,6 +58,16 @@ from referia.util import dates
 
 log = logging.getLogger(__name__)
 
+#: Settings that name a file to show as it is (CIP-0047). ``localfile`` takes any
+#: type. The last three are older names for the same thing.
+LOCAL_FILE_KINDS = ("localpdf", "localfile", "localdocx", "localvideo", "localipynb")
+
+#: Every setting that web pages show as a document, in the order they are listed.
+DOCUMENT_KINDS = (
+    "localpdf", "editpdf", "redactpdf",
+    "localfile", "localdocx", "localvideo", "localipynb",
+)
+
 # Widget types that contain nested entries rather than being rendered directly.
 _CLUSTER_TYPES = frozenset(
     {"group", "load", "composite", "loop", "precompute", "postcompute", "Section"}
@@ -275,7 +285,7 @@ def listing_row_fields(reviewer) -> set[str] | None:
     # Per-row local documents gate on visible_if like review widgets.
     section = getattr(reviewer, "_interface_section", None)
     if callable(section):
-        for kind in ("localpdf", "editpdf", "redactpdf"):
+        for kind in DOCUMENT_KINDS:
             try:
                 views = section(kind)
             except Exception:
@@ -2104,22 +2114,35 @@ class WebReviewer:
         return entries
 
     def list_pdf_entries(self) -> list[dict]:
-        """Describe ``localpdf`` / ``editpdf`` / ``redactpdf`` for the current record.
+        """Describe the local documents (``DOCUMENT_KINDS``) for the current record.
 
         Paths are resolved on the server; the returned dicts are metadata for
         the document panel.  Serving goes through ``/record-document/{kind}/{n}``.
 
-        Entries are listed by kind (``localpdf``, ``editpdf``, ``redactpdf``)
+        Entries are listed by kind (in the order of ``DOCUMENT_KINDS``)
         then config order, unless a view sets a numeric ``order``: entries are
         then stably sorted by ``order`` (missing counts as 0), so e.g.
         ``order: 100`` on the whole-application ``localpdf`` moves it after
         the extracted sections.
 
-        :return: List of ``kind``, ``n``, ``label``, ``exists`` dicts.
+        A ``localpdf`` entry whose record names a file that is not on disk has
+        ``fetch: True`` when the view has a ``fetch:`` block; see
+        :meth:`fetch_record_document`.
+
+        ``in_panel`` is False for a type that the browser cannot show, which is
+        offered as a download.  It comes from the file's name: no file is read
+        here, because reading one in a cloud folder downloads it.
+
+        ``use_localfile`` is set on a ``localpdf`` entry whose file is not a PDF.
+
+        :return: List of ``kind``, ``n``, ``label``, ``exists``, ``in_panel`` dicts.
         """
+        from referia.util.file_types import file_type, is_pdf_name
+
+        self._warn_localdirectory_unsupported()
         entries: list[dict] = []
         orders: list[float] = []
-        for kind in ("localpdf", "editpdf", "redactpdf"):
+        for kind in DOCUMENT_KINDS:
             for n, view in enumerate(self._interface_section(kind)):
                 if not isinstance(view, dict):
                     continue
@@ -2130,7 +2153,17 @@ class WebReviewer:
                     "n": n,
                     "label": str(label),
                     "exists": bool(path is not None and path.is_file()),
+                    "in_panel": path is None or file_type(path).in_panel,
                 }
+                if (
+                    path is not None
+                    and not entry["exists"]
+                    and self._document_fetch_spec(kind, n) is not None
+                ):
+                    entry["fetch"] = True
+                if kind == "localpdf" and entry["exists"] and not is_pdf_name(path):
+                    entry["use_localfile"] = True
+                    self._warn_localpdf_other_type(n, str(label))
                 if "visible_if" in view:
                     entry["visible_if"] = view["visible_if"]
                 if kind == "editpdf":
@@ -2149,14 +2182,34 @@ class WebReviewer:
         ranked = sorted(range(len(entries)), key=lambda i: orders[i])
         return [entries[i] for i in ranked]
 
+    def _warn_localdirectory_unsupported(self) -> None:
+        """Log, once, that web pages do not show ``localdirectory`` entries."""
+        if getattr(self, "_localdirectory_warned", False):
+            return
+        if self._interface_section("localdirectory"):
+            self._localdirectory_warned = True
+            log.warning("localdirectory is not supported on web pages; ignoring it.")
+
+    def _warn_localpdf_other_type(self, n: int, label: str) -> None:
+        """Log, once for each entry, that ``localpdf[n]`` is not a PDF."""
+        warned = self.__dict__.setdefault("_localpdf_warned", set())
+        if n in warned:
+            return
+        warned.add(n)
+        log.warning(
+            "localpdf[%s] (%s) names a file that is not a PDF. Use localfile for it: "
+            "localpdf will stop showing it in a later release.",
+            n, label,
+        )
+
     def pdf_entry_columns(self) -> set[str]:
         """Columns whose value changes what the document panel shows.
 
-        Covers each PDF view's ``field``, ``visible_if`` and, for ``editpdf``,
+        Covers each document view's ``field``, ``visible_if`` and, for ``editpdf``,
         the ``pages.first`` / ``pages.last`` range fields.
         """
         out: set[str] = set()
-        for kind in ("localpdf", "editpdf", "redactpdf"):
+        for kind in DOCUMENT_KINDS:
             for view in self._interface_section(kind):
                 if not isinstance(view, dict):
                     continue
@@ -2175,7 +2228,7 @@ class WebReviewer:
         return out
 
     def get_record_document(self, kind: str, n: int):
-        """Return the resolved PDF path for ``localpdf``/``editpdf``/``redactpdf``.
+        """Return the resolved path for entry *n* of *kind* (see ``DOCUMENT_KINDS``).
 
         :return: A :class:`~pathlib.Path` or ``None`` if missing or unresolvable.
         """
@@ -2188,7 +2241,7 @@ class WebReviewer:
         if not isinstance(view, dict):
             return None
         try:
-            if kind == "localpdf":
+            if kind in LOCAL_FILE_KINDS:
                 path = self._resolve_local_file(view)
             elif kind == "editpdf":
                 path = self._resolve_editpdf_file(view)
@@ -2200,6 +2253,66 @@ class WebReviewer:
             log.debug("Could not resolve %s[%s]: %s", kind, n, exc)
             return None
         return Path(path).expanduser() if path else None
+
+    def _document_fetch_spec(self, kind: str, n: int) -> dict | None:
+        """Return the ``fetch:`` compute entry of a ``localpdf`` view, if it has one."""
+        if kind != "localpdf":
+            return None
+        views = self._interface_section(kind)
+        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
+            return None
+        spec = views[n].get("fetch")
+        if not isinstance(spec, dict) or not spec.get("function"):
+            return None
+        return spec
+
+    def fetch_record_document(self, kind: str, n: int) -> tuple[bool, str]:
+        """Put the current record's document *n* on disk, if it is not there.
+
+        Runs the view's ``fetch:`` block, a compute entry such as::
+
+            localpdf:
+              - field: pdf_file
+                directory: files/pdf
+                fetch:
+                  function: fetch_pdf
+                  row_args: {url: pdf_url, pdf_file: pdf_file}
+
+        The function saves the file at the path the view shows. Nothing is
+        written to the record, so opening a document leaves no unsaved change;
+        text the function returns is used only as the reason for a failure.
+
+        :return: Whether the file is now on disk, and the reason if it is not.
+        """
+        import os
+
+        path = self.get_record_document(kind, n)
+        if path is None:
+            return False, "the record names no file"
+        if path.is_file():
+            return True, ""
+        spec = self._document_fetch_spec(kind, n)
+        if spec is None:
+            return False, "the file is not on disk"
+        compute = self._data._compute
+        _orig = os.getcwd()
+        try:
+            os.chdir(self._directory)
+            # refresh: without it a filled output column would skip the call.
+            plan = compute.plan(self._data, {**spec, "refresh": True})
+            outcome = compute.call(plan)
+        finally:
+            os.chdir(_orig)
+        if not outcome.ok:
+            raise outcome.error
+        if path.is_file():
+            return True, ""
+        value = outcome.value
+        if isinstance(value, dict):
+            value = list(value.values())
+        if isinstance(value, (list, tuple)):
+            value = "; ".join(v for v in value if isinstance(v, str) and v)
+        return False, value if isinstance(value, str) else ""
 
     def allowed_roots_for_document(self, kind: str, n: int) -> list:
         """Directories that entry *n* of *kind* may legally serve from."""
