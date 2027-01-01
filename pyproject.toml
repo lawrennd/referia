@@ -88,6 +88,9 @@ dev = [
     # Minor releases may report new errors, so upgrade in a separate PR.
     "ty>=1.5.0,<1.6",
 ]
+# A group, not part of the llm extra: with pip, LangChain would install orjson as
+# well, and both packages provide the orjson module.
+orjson-fork = ["meteorjson[orjson]>=3.13.0,<4"]
 # docutils>=0.23.1 (security fixes) requires sphinx>=9.2, which requires Python>=3.13.
 docs = [
     "sphinx>=9.2,<10; python_version >= '3.13'",
@@ -97,9 +100,11 @@ docs = [
 ]
 
 [tool.uv]
-# orjson 3.12.0 and 3.13.0 add a heap overflow (CVE-2026-111186) and no release
-# fixes it. Remove when one does: 2026-12-28_dependabot-orjson.
-constraint-dependencies = ["orjson<3.12"]
+# No orjson release fixes its open CVEs, so this repo uses Trail of Bits' patched
+# fork under the same import name. The fork is maintained until 2027-05-31:
+# 2026-12-28_dependabot-orjson.
+default-groups = ["dev", "orjson-fork"]
+exclude-dependencies = ["orjson"]
 
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }

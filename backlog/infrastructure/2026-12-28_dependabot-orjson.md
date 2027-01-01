@@ -1,10 +1,10 @@
 ---
 id: "2026-12-28_dependabot-orjson"
-title: "Hold orjson at 3.11.9 until a fixed release"
+title: "Replace orjson with a patched fork until a fixed release"
 status: "In Progress"
 priority: "High"
 created: "2026-12-28"
-last_updated: "2026-12-28"
+last_updated: "2027-01-01"
 category: "infrastructure"
 related_cips: []
 owner: "Neil D. Lawrence"
@@ -17,7 +17,7 @@ tags:
 - llm
 ---
 
-# Task: Hold orjson at 3.11.9 until a fixed release
+# Task: Replace orjson with a patched fork until a fixed release
 
 ## Description
 
@@ -39,14 +39,24 @@ whenever it is installed.
 ## Acceptance Criteria
 
 - [x] `uv.lock` resolves orjson to 3.11.9, which clears #181
-- [ ] When a fixed release is out, remove the constraint in `pyproject.toml` and
-  refresh the lock
+- [x] `uv.lock` has no orjson, which clears the other three
 - [ ] Alerts #184, #185 and #186 closed
+- [ ] Before 2027-05-31, when the fork's maintenance ends, return to a fixed
+  orjson or find another replacement
 
 ## Implementation Notes
 
-The hold is a `constraint-dependencies` entry under `[tool.uv]`. It applies to
-this repo's lock only, not to people who install `referia[llm]` with pip.
+The replacement is [`meteorjson`](https://github.com/trailofbits/meteorjson),
+a fork by Trail of Bits, who reported the vulnerabilities. Its `orjson` extra
+provides the `orjson` module, so LangChain and `jupyter_client` need no changes.
+See their
+[write-up](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson).
+
+`exclude-dependencies` under `[tool.uv]` keeps orjson out of the lock, and the
+default `orjson-fork` dependency group adds the fork. Both apply to this repo
+only. People who install `referia[llm]` with pip still get orjson.
+
+To undo it, remove both settings and the group, then run `uv lock`.
 
 Setting `Session.packer` and `Session.unpacker` to `json` in the local Jupyter
 configuration keeps orjson out of kernel messages.
@@ -56,3 +66,7 @@ configuration keeps orjson out of kernel messages.
 ### 2026-12-28
 
 Task created and orjson held at 3.11.9.
+
+### 2027-01-01
+
+Replaced orjson 3.11.9 with `meteorjson` 3.13.0.
