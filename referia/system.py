@@ -533,18 +533,6 @@ class Sys():
         """View a directory containing relevant information to the assessment."""
         raise NotImplementedError("view_directory not yet implemented.")
 
-    def extract_file(self, view, data):
-        """Extract information from a given file returning it as a string."""
-        if "source" in view:
-            filename = data.get_value_column(view["source"])
-
-        if os.path.exists(filename):
-            if "extractor" in view:
-                extractor = view["extractor"]
-                if extractor == "pdfannots":
-                    return subprocess.run(["pdfannots", filename], capture_output=True)
-        log.warning(f"Unknown extractor in {view}.")
-
     def extract_file_value(self, view, data):
         """
         Extract the file value.

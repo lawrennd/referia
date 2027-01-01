@@ -764,6 +764,10 @@ class WebReviewer:
         if function not in names:
             names.append(function)
 
+    def compute_failures(self) -> dict[Any, list[str]]:
+        """The functions that failed and stored an empty value, by record."""
+        return {idx: list(names) for idx, names in self.__dict__.get("_compute_failures", {}).items()}
+
     def take_compute_failures(self) -> list[str]:
         """Return the functions that failed for the record shown, and forget them.
 
@@ -2478,21 +2482,29 @@ class WebReviewer:
         finally:
             os.chdir(_orig)
 
-    def _run_interface_compute(self) -> None:
-        """Run top-level ``compute:`` for the current index (cwd = review dir)."""
+    def _run_interface_compute(self, entries: list[dict] | None = None) -> None:
+        """Run top-level ``compute:`` for the current index (cwd = review dir).
+
+        With *entries*, run only those. The record then does not count as opened.
+        """
         import os
 
         if "compute" not in self._interface:
             return
-        # Set first, so that a compute that fails is tried once for each opening.
-        self._computed_index = self.get_index()
+        if entries is None:
+            # Set first, so that a compute that fails is tried once for each opening.
+            self._computed_index = self.get_index()
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
             with self._noting_compute_failures():
                 self._data._compute.run(
-                    self._data, {"compute": self._interface["compute"]}
+                    self._data,
+                    {"compute": self._interface["compute"] if entries is None else entries},
                 )
+        except Exception as exc:
+            exc.add_note(f"in the top-level compute for record {self.get_index()!r}")
+            raise
         finally:
             os.chdir(_orig)
 
@@ -2512,6 +2524,30 @@ class WebReviewer:
         self._liquid_rows_cache = None
         self._run_interface_compute()
         self._sync_candidate_store_status()
+
+    def run_compute_for_records(self, indices: list, entries: list[dict]) -> dict:
+        """Run these top-level *entries* for each of *indices*, as a run does.
+
+        Pre-computes are not run, because nobody is opening the records. Restores
+        the active index, and returns the exception of each record that failed.
+        """
+        failed: dict = {}
+        current = self.get_index()
+        with self._review_hooks_suspended():
+            try:
+                for idx in indices:
+                    try:
+                        self.set_index(idx)
+                        self._run_interface_compute(entries)
+                    except Exception as exc:
+                        log.error("Top-level compute failed at index=%r", idx, exc_info=exc)
+                        # The traceback would keep this stage's table in memory.
+                        failed[idx] = exc.with_traceback(None)
+            finally:
+                if current is not None:
+                    self.set_index(current)
+                self._liquid_rows_cache = None
+        return failed
 
     def _run_interface_compute_all_rows(self) -> None:
         """Run top-level ``compute:`` on every row for ``inline_list`` layouts.

@@ -173,3 +173,16 @@ def test_list_and_all_variants_report_out_of_date(study, capsys):
     out = capsys.readouterr().out
     assert "Variant z is current" in out
     assert {e["status"] for e in variant_statuses(study)} == {"current"}
+
+
+def test_a_stage_with_a_record_that_could_not_be_checked_is_not_current(study, monkeypatch):
+    from referia.assess import pipeline_run
+    from referia.assess.runner import RecordUpdates
+
+    folder = _build(study)
+    monkeypatch.setattr(
+        pipeline_run, "update_every_record", lambda _reviewer: RecordUpdates(emptied={"r1": ["check"]})
+    )
+    result = _run(folder)
+    assert [s.current for s in result.stages] == [False]
+    assert variant_status(study, "z") != "current"

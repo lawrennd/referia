@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_run-top-level-compute-first-record-only"
 title: "A run keeps only the first record up to date unless the page is an inline list"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -53,18 +53,18 @@ the fault, and now works round it with a `PopulateButton` that covers every row,
 
 ## Acceptance Criteria
 
-- [ ] In a run, top-level entries with `refresh: true` or `memo: inputs` are worked out for every
+- [x] In a run, top-level entries with `refresh: true` or `memo: inputs` are worked out for every
       record before the stage's first button, in every layout
-- [ ] A change to the last record's input is noticed: its box is ticked, its result is replaced
+- [x] A change to the last record's input is noticed: its box is ticked, its result is replaced
       and the other records keep theirs
-- [ ] The dry run counts those records as rows to run
-- [ ] A run does not fill in blanks, such as today's date, on records that it did not fill in
+- [x] The dry run counts those records as rows to run
+- [x] A run does not fill in blanks, such as today's date, on records that it did not fill in
       before
-- [ ] Loading a side-by-side page in the web app still runs no record that is not opened
-- [ ] `inline_list` stages behave as now, and do not run each entry twice
-- [ ] An entry that fails for any record is reported in the run summary with that record, and does
+- [x] Loading a side-by-side page in the web app still runs no record that is not opened
+- [x] `inline_list` stages behave as now, and do not run each entry twice
+- [x] An entry that fails for any record is reported in the run summary with that record, and does
       not leave the stage looking up to date
-- [ ] The case above is a test that covers both layouts and fails without the fix
+- [x] The case above is a test that covers both layouts and fails without the fix
 
 ## Implementation Notes
 
@@ -96,3 +96,20 @@ the fault, and now works round it with a `PopulateButton` that covers every row,
 ### 2027-01-01
 
 Found while checking whether `dods-pub-dialogue` notices a replaced report that is not the first.
+
+Fixed on `fix/run-compute-every-record`, following the proposed rule: a run covers every record
+for entries with `refresh: true` or `memo: inputs`, and not for those that only fill in blanks.
+
+- `update_every_record` in `referia/assess/runner.py` is called by the run and the dry run, after
+  the stage opens and before its first button. The web app does not call it.
+- A stage whose buttons are all `grain: corpus` also covers every record, because its button reads
+  whole columns.
+- Outside an `inline_list`, an entry that is `external`, or whose effect is not known, is run for
+  the first record only, and a warning names it. An `inline_list` runs it for all, as before.
+- A record that raises is a failed row, and the other records carry on. With `on_error: empty` it
+  is a warning, because the author asked the run to continue.
+- If the first record raises, or any in an `inline_list`, the stage does not open, as before. The
+  error now names the record.
+- An entry that appends to a value is not run for the other records.
+
+`referia check` needs no new warning, because the fault it would report is gone.

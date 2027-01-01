@@ -181,6 +181,9 @@ def _plan_html(plan: RunPlan, name: str) -> str:
             + "."
         )
     warnings += [
+        f"{stage.id}/{warning}." for stage in plan.run_stages for warning in stage.compute_warnings
+    ]
+    warnings += [
         f"{stage.id}/{kept_rows_warning(button.field, button.kept)}."
         for stage in plan.run_stages
         for button in stage.buttons
