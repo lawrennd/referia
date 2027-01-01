@@ -57,6 +57,16 @@ from lynguine import log as _lynguine_log
 
 log = logging.getLogger(__name__)
 
+#: Settings that name a file to show as it is (CIP-0047). ``localfile`` takes any
+#: type. The last three are older names for the same thing.
+LOCAL_FILE_KINDS = ("localpdf", "localfile", "localdocx", "localvideo", "localipynb")
+
+#: Every setting that web pages show as a document, in the order they are listed.
+DOCUMENT_KINDS = (
+    "localpdf", "editpdf", "redactpdf",
+    "localfile", "localdocx", "localvideo", "localipynb",
+)
+
 # Widget types that contain nested entries rather than being rendered directly.
 _CLUSTER_TYPES = frozenset(
     {"group", "load", "composite", "loop", "precompute", "postcompute", "Section"}
@@ -271,7 +281,7 @@ def listing_row_fields(reviewer) -> set[str] | None:
     # Per-row local documents gate on visible_if like review widgets.
     section = getattr(reviewer, "_interface_section", None)
     if callable(section):
-        for kind in ("localpdf", "editpdf", "redactpdf"):
+        for kind in DOCUMENT_KINDS:
             try:
                 views = section(kind)
             except Exception:
@@ -2074,12 +2084,12 @@ class WebReviewer:
         return entries
 
     def list_pdf_entries(self) -> list[dict]:
-        """Describe ``localpdf`` / ``editpdf`` / ``redactpdf`` for the current record.
+        """Describe the local documents (``DOCUMENT_KINDS``) for the current record.
 
         Paths are resolved on the server; the returned dicts are metadata for
         the document panel.  Serving goes through ``/record-document/{kind}/{n}``.
 
-        Entries are listed by kind (``localpdf``, ``editpdf``, ``redactpdf``)
+        Entries are listed by kind (in the order of ``DOCUMENT_KINDS``)
         then config order, unless a view sets a numeric ``order``: entries are
         then stably sorted by ``order`` (missing counts as 0), so e.g.
         ``order: 100`` on the whole-application ``localpdf`` moves it after
@@ -2089,11 +2099,20 @@ class WebReviewer:
         ``fetch: True`` when the view has a ``fetch:`` block; see
         :meth:`fetch_record_document`.
 
-        :return: List of ``kind``, ``n``, ``label``, ``exists`` dicts.
+        ``in_panel`` is False for a type that the browser cannot show, which is
+        offered as a download.  It comes from the file's name: no file is read
+        here, because reading one in a cloud folder downloads it.
+
+        ``use_localfile`` is set on a ``localpdf`` entry whose file is not a PDF.
+
+        :return: List of ``kind``, ``n``, ``label``, ``exists``, ``in_panel`` dicts.
         """
+        from referia.util.file_types import file_type, is_pdf_name
+
+        self._warn_localdirectory_unsupported()
         entries: list[dict] = []
         orders: list[float] = []
-        for kind in ("localpdf", "editpdf", "redactpdf"):
+        for kind in DOCUMENT_KINDS:
             for n, view in enumerate(self._interface_section(kind)):
                 if not isinstance(view, dict):
                     continue
@@ -2104,6 +2123,7 @@ class WebReviewer:
                     "n": n,
                     "label": str(label),
                     "exists": bool(path is not None and path.is_file()),
+                    "in_panel": path is None or file_type(path).in_panel,
                 }
                 if (
                     path is not None
@@ -2111,6 +2131,9 @@ class WebReviewer:
                     and self._document_fetch_spec(kind, n) is not None
                 ):
                     entry["fetch"] = True
+                if kind == "localpdf" and entry["exists"] and not is_pdf_name(path):
+                    entry["use_localfile"] = True
+                    self._warn_localpdf_other_type(n, str(label))
                 if "visible_if" in view:
                     entry["visible_if"] = view["visible_if"]
                 if kind == "editpdf":
@@ -2129,14 +2152,34 @@ class WebReviewer:
         ranked = sorted(range(len(entries)), key=lambda i: orders[i])
         return [entries[i] for i in ranked]
 
+    def _warn_localdirectory_unsupported(self) -> None:
+        """Log, once, that web pages do not show ``localdirectory`` entries."""
+        if getattr(self, "_localdirectory_warned", False):
+            return
+        if self._interface_section("localdirectory"):
+            self._localdirectory_warned = True
+            log.warning("localdirectory is not supported on web pages; ignoring it.")
+
+    def _warn_localpdf_other_type(self, n: int, label: str) -> None:
+        """Log, once for each entry, that ``localpdf[n]`` is not a PDF."""
+        warned = self.__dict__.setdefault("_localpdf_warned", set())
+        if n in warned:
+            return
+        warned.add(n)
+        log.warning(
+            "localpdf[%s] (%s) names a file that is not a PDF. Use localfile for it: "
+            "localpdf will stop showing it in a later release.",
+            n, label,
+        )
+
     def pdf_entry_columns(self) -> set[str]:
         """Columns whose value changes what the document panel shows.
 
-        Covers each PDF view's ``field``, ``visible_if`` and, for ``editpdf``,
+        Covers each document view's ``field``, ``visible_if`` and, for ``editpdf``,
         the ``pages.first`` / ``pages.last`` range fields.
         """
         out: set[str] = set()
-        for kind in ("localpdf", "editpdf", "redactpdf"):
+        for kind in DOCUMENT_KINDS:
             for view in self._interface_section(kind):
                 if not isinstance(view, dict):
                     continue
@@ -2155,7 +2198,7 @@ class WebReviewer:
         return out
 
     def get_record_document(self, kind: str, n: int):
-        """Return the resolved PDF path for ``localpdf``/``editpdf``/``redactpdf``.
+        """Return the resolved path for entry *n* of *kind* (see ``DOCUMENT_KINDS``).
 
         :return: A :class:`~pathlib.Path` or ``None`` if missing or unresolvable.
         """
@@ -2168,7 +2211,7 @@ class WebReviewer:
         if not isinstance(view, dict):
             return None
         try:
-            if kind == "localpdf":
+            if kind in LOCAL_FILE_KINDS:
                 path = self._resolve_local_file(view)
             elif kind == "editpdf":
                 path = self._resolve_editpdf_file(view)

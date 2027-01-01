@@ -334,6 +334,24 @@ def _add_compute_warnings(data: dict[str, Any], base: dict[str, Any]) -> None:
         base["warnings"].append(f"could not check the computes: {exc}")
 
 
+def _add_localpdf_warnings(data: dict[str, Any], base: dict[str, Any]) -> None:
+    """Warn about ``localpdf`` entries with a fixed file that is not a PDF (CIP-0047).
+
+    A file that comes from a field differs between records, so it is checked
+    when the page is shown.
+    """
+    from referia.util.file_types import is_pdf_name
+
+    section = data.get("localpdf")
+    for n, view in enumerate(section if isinstance(section, list) else [section]):
+        name = view.get("file") if isinstance(view, dict) else None
+        if isinstance(name, str) and name and not is_pdf_name(name):
+            base["warnings"].append(
+                f"localpdf[{n}] names {name!r}, which is not a PDF: use localfile for it, "
+                "because localpdf will stop showing it in a later release"
+            )
+
+
 # ---------------------------------------------------------------------------
 # Single-file checker
 # ---------------------------------------------------------------------------
@@ -414,6 +432,7 @@ def _check_one(
             if base["ok"]:
                 _validate_checks_declaration(data, yml_path, content, base)
             _add_compute_warnings(data, base)
+            _add_localpdf_warnings(data, base)
         else:
             base["dialect"] = {
                 "version_declared": None,

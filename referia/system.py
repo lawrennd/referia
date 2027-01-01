@@ -46,6 +46,29 @@ if platform.system() == "Darwin":
     import mactypes as mt
 import pathlib as pl
 
+
+def _open_in_background(target, application=None):
+    """Open a file or URL with the macOS ``open`` command, without raising if it fails.
+
+    Names and URLs come from review data, so they must never pass through a shell.
+
+    :param target: The file name or URL to open.
+    :param application: The program to open it with, or None for the default one.
+    """
+    command = ["open"]
+    if application is not None:
+        command += ["-a", str(application)]
+    # "--" stops a name that starts with "-" from being read as an option.
+    command += ["--background", "--", str(target)]
+    try:
+        result = subprocess.run(command)
+    except (OSError, ValueError) as e:
+        log.warning(f"Error opening \"{target}\": {e}")
+        return
+    if result.returncode != 0:
+        log.warning(f"Error opening \"{target}\": open returned {result.returncode}.")
+
+
 if OSX:
     class Outlook(object):
         def __init__(self):
@@ -108,6 +131,13 @@ if OSX:
                      with_properties={ap.k.email_address: {ap.k.address: email}})
 
 
+#: Settings that name files for the notebook to open, in the order they are opened.
+#: ``localfile`` takes any type (CIP-0047). Web pages do not show ``localdirectory``.
+NOTEBOOK_FILE_KINDS = (
+    "localpdf", "localfile", "localvideo", "localipynb", "localdocx", "localdirectory",
+)
+
+
 class Sys():
     @classmethod
     def __init__(self, interface):
@@ -149,43 +179,43 @@ class Sys():
             self.open_markdown(filename)
         else:
             log.debug(f"Opening file \"{filename}\".")
-            os.system(f"open --background \"{filename}\"")
+            _open_in_background(filename)
 
 
     def open_directory(self, filename):
         """Use the system viewer to open a directory.""" 
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_markdown(self, filename):
         """Use the system viewer to open a markdown file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_python(self, filename):
         """Use the system viewer to open a python file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_docx(self, filename):
         """Use the system viewer to open a python file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_ipynb(self, filename):
         """Use the system viewer to open a python file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_pdf(self, filename):
         """Use the system viewer to open a PDF."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_video(self, filename):
         """Use the system viewer to open a video."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_url(self, urlname):
         """Use the browser to open URL."""
@@ -195,10 +225,7 @@ class Sys():
             browser="Google Chrome.app" 
 
         log.debug(f"Opening url \"{urlname}\".")
-        try:
-            os.system(f"open -a \"{browser}\" --background \"{urlname}\"")
-        except Exception as e:
-            log.warning(f"Error opening url \"{urlname}\": {e}")
+        _open_in_background(urlname, application=browser)
 
 
     def create_document(self, document, **args):
@@ -549,8 +576,6 @@ class Sys():
         :param data: The data with file information to be viewed.
         :type data: lynguine.assess.data.CustomDataFrame
         """
-        filename = ""
-        tmpname = ''.join(random.choices(string.digits+string.ascii_letters, k=8))
         temp_file = False
         if "temp_file" in view:
             temp_file = view["temp_file"]
@@ -570,10 +595,13 @@ class Sys():
                 filename = os.path.expandvars(os.path.join(directory,val))
             else:
                 log.warning(f"Provided file {val} is not in string form.")
+                continue
 
             if os.path.exists(filename):
                 _, ext = os.path.splitext(filename)
                 if temp_file:
+                    # A new name for each file, so that files in a list stay apart.
+                    tmpname = ''.join(random.choices(string.digits+string.ascii_letters, k=8))
                     tmpdirectory = tempfile.gettempdir()
                     destfile = str(data.get_index()) + "_" + tmpname + ext
                     destname = os.path.join(tmpdirectory, destfile)
@@ -592,18 +620,13 @@ class Sys():
 
 
     def view_files(self, data):
-        """Use the system viewer to show a PDF containing relevant information to the assessment."""
+        """Open the files that the config names, each in its own program."""
         displays = []
-        if "localpdf" in self._interface:
-            displays += self._interface["localpdf"]
-        if "localvideo" in self._interface:
-            displays += self._interface["localvideo"]
-        if "localipynb" in self._interface:
-            displays += self._interface["localipynb"]
-        if "localdocx" in self._interface:
-            displays += self._interface["localdocx"]
-        if "localdirectory" in self._interface:
-            displays += self._interface["localdirectory"]
+        for kind in NOTEBOOK_FILE_KINDS:
+            section = self._interface[kind] if kind in self._interface else None
+            if not section:
+                continue
+            displays += section if isinstance(section, list) else [section]
 
         for view in displays:
             self.view_file(view, data)

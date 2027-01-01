@@ -39,8 +39,8 @@ class TestRender:
     def test_document_panel_fetches_instead_of_reporting_missing(self):
         html = render_document_panel([_TO_FETCH, _ABSENT], [], current_index="alice")
         assert "/fetch-document/localpdf/1" in html
-        assert "PDF not found for PDF B" not in html
-        assert "PDF not found for PDF C" in html
+        assert "File not found for PDF B" not in html
+        assert "File not found for PDF C" in html
 
     def test_oob_swaps_have_the_ids_of_the_listing(self):
         entries = [_ON_DISK, _TO_FETCH, _ABSENT]

@@ -1758,7 +1758,7 @@ class TestRenderDocumentPanel:
             current_index="bob",
         )
         assert "<iframe" not in html
-        assert "PDF not found" in html
+        assert "File not found for ch1." in html
 
     def test_editpdf_prepare_button(self):
         from referia.web.render import render_document_panel
@@ -1807,7 +1807,7 @@ class TestRenderDocumentPanel:
         )
         assert "thesis_ch1" in html
         assert "thesis_ch8" not in html
-        assert "PDF not found" not in html
+        assert "not found" not in html
 
 
 class TestRenderDocumentActions:

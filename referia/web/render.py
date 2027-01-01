@@ -2179,10 +2179,29 @@ def _deferred_pdf_frame(src: str, label: str) -> str:
     )
 
 
-def _pdf_frame_body(frame: str, src: str) -> str:
-    """Return *frame* followed by its "Open in a new tab" link."""
+def _document_body(
+    entry: dict, src: str, label: str, frame: str | None = None
+) -> str:
+    """Return what an opened document entry holds: a frame, or a download link.
+
+    :param entry: One of ``list_pdf_entries``.
+    :param src: Escaped document URL.
+    :param label: Escaped document label.
+    :param frame: The frame to use; by default, one held back until opened.
+    """
+    if frame is None:
+        frame = _deferred_pdf_frame(src, label)
+    notice = ""
+    if entry.get("use_localfile"):
+        notice = (
+            '<p class="pdf-missing">This is not a PDF. Use localfile for it: '
+            "localpdf will stop showing it in a later release.</p>"
+        )
+    if not entry.get("in_panel", True):
+        return f'{notice}<p class="pdf-open"><a href="{src}">Download {label}</a></p>'
     return (
-        f'{frame}<p class="pdf-open"><a href="{src}" target="_blank" '
+        f'{notice}{frame}'
+        f'<p class="pdf-open"><a href="{src}" target="_blank" '
         f'rel="noopener noreferrer">Open in a new tab</a></p>'
     )
 
@@ -2215,12 +2234,13 @@ def _deferred_pdf_fetch(kind: str, n: int, idx: Any) -> str:
 
 def render_fetched_document(
     kind: str, n: int, label: str, idx: Any, prefix: str = "",
-    *, ok: bool, note: str = "",
+    *, ok: bool, note: str = "", entry: dict | None = None,
 ) -> str:
     """Return what an opened entry shows once its fetch has finished.
 
     :param ok: Whether the file is now on disk.
     :param note: Why it is not, when the fetch function said so.
+    :param entry: The document's ``list_pdf_entries`` entry, now it is on disk.
     """
     from urllib.parse import quote
 
@@ -2228,9 +2248,8 @@ def render_fetched_document(
     if ok:
         index_q = f"?index={quote(str(idx), safe='')}" if idx is not None else ""
         src = _escape(f"{prefix}/record-document/{kind}/{int(n)}{index_q}")
-        return _pdf_frame_body(
-            f'<iframe class="pdf-frame" src="{src}" title="{label}"></iframe>', src
-        )
+        frame = f'<iframe class="pdf-frame" src="{src}" title="{label}"></iframe>'
+        return _document_body(entry or {}, src, label, frame)
     reason = f": {_escape(note)}" if note else "."
     return (
         f'<div class="pdf-fetch"><p class="pdf-missing">'
@@ -2271,7 +2290,7 @@ def _listing_row_documents(
         label = _escape(str(entry.get("label") or kind))
         src = _escape(f"{prefix}/record-document/{kind}/{n}{index_q}")
         if entry.get("exists"):
-            body = _pdf_frame_body(_deferred_pdf_frame(src, label), src)
+            body = _document_body(entry, src, label)
         else:
             body = _deferred_pdf_fetch(kind, n, idx)
         blocks.append(
@@ -2325,7 +2344,7 @@ def render_inline_listing(
     so large segmentations stay inspectable without freezing the browser.
 
     An entry's optional ``pdfs`` (``list_pdf_entries`` for that row) adds
-    a closed ``<details>`` per visible ``localpdf``/``editpdf`` file that
+    a closed ``<details>`` per visible local document that
     exists or can be fetched; its iframe is created, and a missing file
     fetched, only when opened. *document_prefix* is the
     root-server config path for the ``/record-document`` URL.
@@ -2678,7 +2697,7 @@ def render_document_panel(
     current_index: Any = None,
     data: dict | None = None,
 ) -> str:
-    """HTML for PDFs and URL links in the document column.
+    """HTML for local documents and URL links in the document column.
 
     Create-document actions live in the panel nav via
     :func:`render_document_actions` (not in this panel).
@@ -2734,11 +2753,11 @@ def render_document_panel(
         parts.append(f'<details class="pdf-entry" data-doc-key="{doc_key}">')
         parts.append(f"<summary>{label}</summary>")
         if entry.get("exists"):
-            parts.append(_pdf_frame_body(_deferred_pdf_frame(src, label), src))
+            parts.append(_document_body(entry, src, label))
         elif entry.get("fetch"):
             parts.append(_deferred_pdf_fetch(kind, n, current_index))
         else:
-            parts.append(f'<p class="pdf-missing">PDF not found for {label}.</p>')
+            parts.append(f'<p class="pdf-missing">File not found for {label}.</p>')
         if kind == "editpdf":
             parts.append(
                 f'<button type="button" class="widget-button edit-pdf-button" '
