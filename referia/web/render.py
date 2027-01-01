@@ -2172,6 +2172,22 @@ def _deferred_pdf_frame(src: str, label: str) -> str:
     )
 
 
+def _document_body(entry: dict, src: str, label: str) -> str:
+    """Return what an opened document entry holds: a frame, or a download link.
+
+    :param entry: One of ``list_pdf_entries``.
+    :param src: Escaped document URL.
+    :param label: Escaped document label.
+    """
+    if not entry.get("in_panel", True):
+        return f'<p class="pdf-open"><a href="{src}">Download {label}</a></p>'
+    return (
+        f'{_deferred_pdf_frame(src, label)}'
+        f'<p class="pdf-open"><a href="{src}" target="_blank" '
+        f'rel="noopener noreferrer">Open in a new tab</a></p>'
+    )
+
+
 def _listing_row_documents(
     pdfs: list[dict] | None, data: dict, idx: Any, prefix: str = ""
 ) -> list[str]:
@@ -2194,9 +2210,7 @@ def _listing_row_documents(
             # and a key shared by every row would open all of them at once.
             f'<details class="entry-detail pdf-entry">'
             f"<summary>{label}</summary>"
-            f'{_deferred_pdf_frame(src, label)}'
-            f'<p class="pdf-open"><a href="{src}" target="_blank" '
-            f'rel="noopener noreferrer">Open in a new tab</a></p>'
+            f"{_document_body(entry, src, label)}"
             f"</details>"
         )
     return blocks
@@ -2244,8 +2258,8 @@ def render_inline_listing(
     so large segmentations stay inspectable without freezing the browser.
 
     An entry's optional ``pdfs`` (``list_pdf_entries`` for that row) adds
-    a closed ``<details>`` per existing, visible ``localpdf``/``editpdf``
-    file; its iframe is created only when opened. *document_prefix* is the
+    a closed ``<details>`` per existing, visible local document; its iframe,
+    if the type can be shown, is created only when opened. *document_prefix* is the
     root-server config path for the ``/record-document`` URL.
 
     *documents* are per-row Create-document actions (e.g. Email feedback).
@@ -2596,7 +2610,7 @@ def render_document_panel(
     current_index: Any = None,
     data: dict | None = None,
 ) -> str:
-    """HTML for PDFs and URL links in the document column.
+    """HTML for local documents and URL links in the document column.
 
     Create-document actions live in the panel nav via
     :func:`render_document_actions` (not in this panel).
@@ -2652,13 +2666,9 @@ def render_document_panel(
         parts.append(f'<details class="pdf-entry" data-doc-key="{doc_key}">')
         parts.append(f"<summary>{label}</summary>")
         if entry.get("exists"):
-            parts.append(
-                f'{_deferred_pdf_frame(src, label)}'
-                f'<p class="pdf-open"><a href="{src}" target="_blank" '
-                f'rel="noopener noreferrer">Open in a new tab</a></p>'
-            )
+            parts.append(_document_body(entry, src, label))
         else:
-            parts.append(f'<p class="pdf-missing">PDF not found for {label}.</p>')
+            parts.append(f'<p class="pdf-missing">File not found for {label}.</p>')
         if kind == "editpdf":
             parts.append(
                 f'<button type="button" class="widget-button edit-pdf-button" '

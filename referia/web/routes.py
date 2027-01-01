@@ -28,7 +28,8 @@ All routes share a ``WebReviewer`` instance stored in ``app.state.reviewer``.
     Reload data from source files; return a refreshed review panel.
 
 ``GET /document/{path:path}`` / ``GET /record-document/{kind}/{n}``
-    Serve a file or a current-record PDF (``localpdf`` / ``editpdf``).
+    Serve a file or a current-record document (``localfile``, ``localpdf``,
+    ``editpdf`` and the other kinds in ``DOCUMENT_KINDS``).
 
 ``POST /populate/{field}``
     Trigger an on-demand compute function for *field*; return a status
@@ -2169,7 +2170,7 @@ def _serve_record_document(
     n: int,
     index: str | None = None,
 ):
-    """Serve the current record's localpdf/editpdf entry *n*.
+    """Serve entry *n* of *kind* (see ``DOCUMENT_KINDS``) for the current record.
 
     When *index* is supplied (from ``?index=`` on the iframe URL), switch to
     that record before resolving the file so each row has a distinct document
@@ -2181,9 +2182,10 @@ def _serve_record_document(
     from fastapi import HTTPException
     from fastapi.responses import PlainTextResponse
 
+    from referia.assess.web_review import DOCUMENT_KINDS
     from referia.web.file_types import PDF_MEDIA_TYPE, file_type, has_pdf_marker
 
-    if kind not in {"localpdf", "editpdf", "redactpdf"}:
+    if kind not in DOCUMENT_KINDS:
         raise HTTPException(status_code=404, detail="Unknown document kind")
     _apply_index(reviewer, index)
     path = reviewer.get_record_document(kind, n)
@@ -2213,7 +2215,7 @@ def _serve_record_document(
 async def get_record_document(
     request: Request, kind: str, n: int, index: str | None = None
 ):
-    """Serve one PDF declared in ``localpdf`` / ``editpdf`` for the given record."""
+    """Serve one document declared in the config for the given record."""
     reviewer = _reviewer(request)
     return _serve_record_document(request, reviewer, kind, n, index)
 

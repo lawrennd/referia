@@ -49,7 +49,7 @@ def _serve(tmp_path, name, content=PDF, kind="localpdf"):
         ("a.md", "text/plain", True),
         ("a.markdown", "text/plain", True),
         ("a.csv", "text/plain", True),
-        ("a.mp4", "video/mp4", True),
+        ("a.mp4", "video/mp4", False),
         (
             "a.docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

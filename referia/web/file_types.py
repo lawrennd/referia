@@ -45,7 +45,8 @@ FILE_TYPES: dict[str, FileType] = {
     ".md": _TEXT,
     ".markdown": _TEXT,
     ".csv": _TEXT,
-    ".mp4": FileType("video/mp4", True),
+    # Chrome does not load a video in a sandboxed document, so offer a download.
+    ".mp4": FileType("video/mp4", False),
     ".docx": FileType(f"{_OFFICE}.wordprocessingml.document", False),
     ".xlsx": FileType(f"{_OFFICE}.spreadsheetml.sheet", False),
     ".pptx": FileType(f"{_OFFICE}.presentationml.presentation", False),
