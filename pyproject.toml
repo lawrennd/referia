@@ -32,8 +32,6 @@ dependencies = [
     "wordcloud",
     "thinc",
     "spacy>=3.8.0,<3.9.0",
-    # spaCy model: https://github.com/explosion/spacy-models/releases/
-    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0.tar.gz",
     "pillow",
     "google-auth-oauthlib",
     "pypandoc",
@@ -42,8 +40,8 @@ dependencies = [
     # gsheets: Google Sheets IO left lynguine core in CIP-0029. fake: referia
     # tests use `type: fake` (mimesis is still a lynguine core dependency, so
     # this just makes the need explicit for when it leaves).
-    "lynguine[documents,parquet,gsheets,fake]",
-    "vongole>=0.1.0a12",
+    "lynguine[documents,parquet,gsheets,fake]>=0.2.0",
+    "vongole>=0.1.0a13",
     "gspread-pandas; sys_platform == 'darwin'",
     "appscript; sys_platform == 'darwin'",
     "fastapi",
@@ -91,6 +89,12 @@ dev = [
 # A group, not part of the llm extra: with pip, LangChain would install orjson as
 # well, and both packages provide the orjson module.
 orjson-fork = ["meteorjson[orjson]>=3.13.0,<4"]
+# A group, because PyPI refuses packages that depend on a web address. People who
+# install referia from PyPI add the model themselves: see docs/installation.rst.
+# Releases: https://github.com/explosion/spacy-models/releases/
+spacy-model = [
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0.tar.gz",
+]
 # docutils>=0.23.1 (security fixes) requires sphinx>=9.2, which requires Python>=3.13.
 docs = [
     "sphinx>=9.2,<10; python_version >= '3.13'",
@@ -103,16 +107,12 @@ docs = [
 # No orjson release fixes its open CVEs, so this repo uses Trail of Bits' patched
 # fork under the same import name. The fork is maintained until 2027-05-31:
 # 2026-12-28_dependabot-orjson.
-default-groups = ["dev", "orjson-fork"]
+default-groups = ["dev", "orjson-fork", "spacy-model"]
 exclude-dependencies = ["orjson"]
 
 [tool.uv.sources]
 lynguine = { git = "https://github.com/lawrennd/lynguine.git", branch = "main" }
 vongole = { git = "https://github.com/lawrennd/vongole.git", branch = "main" }
-
-[tool.hatch.metadata]
-# Required for the spaCy model URL pin in project.dependencies.
-allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["referia"]

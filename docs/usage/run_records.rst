@@ -32,6 +32,12 @@ Dates and times
 
 ``referia provenance --index`` shows the date behind each row.
 
+When a value is changed on a page or in a notebook, referia also stores the time in
+``<field>_modified``, and in ``<field>_created`` the first time. These are in UTC, and are the
+time of the change, whatever the run date. Earlier versions stored them in the computer's local
+time. No zone is stored with them, so the two cannot be told apart, and older values are left as
+they were.
+
 Row counts
 ----------
 

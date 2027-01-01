@@ -18,7 +18,7 @@ from .compare import jsd
 from .distance import _jsonable
 from .pipeline import PAPER_AXES, resolve_active_paper_axes
 
-__all__ = ["run_analysis_multiverse"]
+__all__ = ["KNOWN_AXIS_VALUES", "run_analysis_multiverse"]
 
 DEFINITIONS = {
     "personal only": frozenset({"personal_experience"}),
@@ -48,6 +48,23 @@ CANONICAL = {
     "exclusion": "none",
     "threshold": 0.8,
     "round": "pooled",
+}
+
+# The values ``axis_values`` may name. Thresholds may be any share from 0 to 1,
+# and rounds any in the data; those listed are the defaults.
+KNOWN_AXIS_VALUES: dict[str, tuple[Any, ...]] = {
+    "definitions": tuple(DEFINITIONS),
+    "weightings": WEIGHTINGS,
+    "exclusions": EXCLUSIONS,
+    "thresholds": THRESHOLDS,
+    "rounds": ROUNDS,
+}
+_CANONICAL_KEYS = {
+    "definitions": "definition",
+    "weightings": "weighting",
+    "exclusions": "exclusion",
+    "thresholds": "threshold",
+    "rounds": "round",
 }
 
 _SPEAKER1 = re.compile(
@@ -110,6 +127,40 @@ def _md_table(rows: list[dict], columns: list[tuple[str, str]]) -> str:
     return "\n".join([head, sep, *body])
 
 
+def _axis_levels(
+    axes: Mapping[str, bool],
+    axis_values: Mapping[str, Sequence[Any]] | None,
+    rounds_in_data: set[str],
+) -> dict[str, list[Any]]:
+    """The values each axis takes: one if it is off, else those given or the defaults."""
+    given = dict(axis_values or {})
+    unknown = sorted(set(given) - set(PAPER_AXES))
+    if unknown:
+        raise ValueError(f"unknown axes {', '.join(unknown)}; known: {', '.join(PAPER_AXES)}")
+    levels: dict[str, list[Any]] = {}
+    for axis in PAPER_AXES:
+        canonical = CANONICAL[_CANONICAL_KEYS[axis]]
+        known = KNOWN_AXIS_VALUES[axis]
+        values = given.get(axis, known)
+        if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+            raise ValueError(f"{axis} must be a list of values")
+        values = list(values)
+        for value in values:
+            if axis == "thresholds":
+                number = isinstance(value, (int, float)) and not isinstance(value, bool)
+                if not number or not 0 <= value <= 1:
+                    raise ValueError(f"thresholds: {value!r} is not a number from 0 to 1")
+            elif value not in known and not (axis == "rounds" and value in rounds_in_data):
+                options = sorted({*known, *rounds_in_data}) if axis == "rounds" else known
+                raise ValueError(f"{axis}: unknown value {value!r}; known: {'; '.join(options)}")
+            if values.count(value) > 1:
+                raise ValueError(f"{axis}: {value!r} is listed more than once")
+        if canonical not in values:
+            raise ValueError(f"{axis} must include {canonical!r}, which the main result uses")
+        levels[axis] = values if axes[axis] else [canonical]
+    return levels
+
+
 def run_analysis_multiverse(
     points: Sequence[Mapping[str, Any]] | None = None,
     *,
@@ -122,6 +173,7 @@ def run_analysis_multiverse(
     axis_exclusions: Any = True,
     axis_thresholds: Any = True,
     axis_rounds: Any = True,
+    axis_values: Mapping[str, Sequence[Any]] | None = None,
     **_kwargs,
 ) -> tuple:
     """Experience-gap product over analysis choices. Returns summary, markdown, n_configs.
@@ -129,6 +181,10 @@ def run_analysis_multiverse(
     Phase 1 (CIP-0023): ``active_axes`` / ``axis_*`` flags select which of
     the five paper dimensions enter the cartesian product. A dimension
     that is off contributes only its canonical level.
+
+    ``axis_values`` gives the values of an axis, such as ``{"thresholds": [0.8,
+    0.85]}``, in place of the defaults in ``KNOWN_AXIS_VALUES`` (Phase 3). Each
+    list must include the canonical value. An unknown axis or value is an error.
     """
     if not points:
         hint = missing_hint or (
@@ -181,25 +237,11 @@ def run_analysis_multiverse(
             out = [r for r in out if not r["speaker1"]]
         return out
 
-    def_levels = (
-        list(DEFINITIONS)
-        if axes["definitions"]
-        else [CANONICAL["definition"]]
-    )
-    weight_levels = (
-        list(WEIGHTINGS) if axes["weightings"] else [CANONICAL["weighting"]]
-    )
-    excl_levels = (
-        list(EXCLUSIONS) if axes["exclusions"] else [CANONICAL["exclusion"]]
-    )
-    thresh_levels = (
-        list(THRESHOLDS) if axes["thresholds"] else [CANONICAL["threshold"]]
-    )
-    round_levels = list(ROUNDS) if axes["rounds"] else [CANONICAL["round"]]
+    levels = _axis_levels(axes, axis_values, {r["round"] for r in recs if r["round"]})
 
     rows_b = []
     for definition, weighting, exclusion, threshold, rnd in product(
-        def_levels, weight_levels, excl_levels, thresh_levels, round_levels
+        *(levels[axis] for axis in PAPER_AXES)
     ):
         d = subset(exclusion, threshold, rnd)
         formats = {r["format"] for r in d}

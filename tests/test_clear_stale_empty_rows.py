@@ -327,7 +327,9 @@ def test_populate_all_on_the_page_reports_cleared_and_kept_rows(make):
 def test_cleared_rows_are_counted_over_every_batch(make):
     root = make({"r1": ROWS["r1"], "n0": ROWS["r0"], "n1": ROWS["r0"]}, batch=1)
     with _client(root) as client:
-        texts = [_post(client, "/populate-all/_go").text for _ in range(2)]
+        assert 'id="populate-all-question"' in _post(client, "/populate-all/_go").text
+        assert _saved(root)["r1"][0] == "OLD"  # nothing is cleared before the answer
+        texts = [client.post("/populate-all/_go", data={"confirmed": 2}).text for _ in range(2)]
         assert all("1 cleared" in t for t in texts)
 
 

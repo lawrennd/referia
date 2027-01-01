@@ -47,6 +47,22 @@ Alternatively, you can install referia using pip:
 
 This will automatically install lynguine and other dependencies.
 
+Four functions in ``referia.util.text`` also need a spaCy language model, which PyPI
+does not allow referia to install for you: ``word_count``, ``sentence_split``,
+``named_entities`` and ``text_summarizer``. To use them, install the model:
+
+.. code-block:: bash
+
+    python -m spacy download en_core_web_sm
+
+That command needs ``pip``. In an environment made by uv, which has none, use:
+
+.. code-block:: bash
+
+    uv pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+
+``uv sync`` in a clone of referia installs the model as well.
+
 Development Installation
 ---------------------
 

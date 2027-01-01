@@ -3462,11 +3462,11 @@ class WebReviewer:
 
         Replicates the non-widget parts of ``Reviewer.value_updated()``:
 
-        1. Updates the ``<column>_modified`` timestamp.
+        1. Updates the ``<column>_modified`` timestamp, in UTC.
         2. Sets the ``<column>_created`` timestamp when absent.
         3. Re-evaluates any combinator fields defined in the interface.
         """
-        today_val = pd.to_datetime("today")
+        now = dates.utc_timestamp()
 
         # Modified timestamp
         modified_suffix: str = self._interface["modified_suffix"]
@@ -3474,7 +3474,7 @@ class WebReviewer:
         try:
             self._data.set_dtype(modified_field, "datetime64[ns]")
             self._data.set_column(modified_field)
-            self._data.set_value(today_val)
+            self._data.set_value(now)
         except Exception as exc:
             log.debug("Could not set modified field %r: %s", modified_field, exc)
 
@@ -3483,11 +3483,10 @@ class WebReviewer:
         created_field = f"{column}_{created_suffix}"
         try:
             self._data.set_dtype(created_field, "datetime64[ns]")
-            created_col_val = self._data.get_value_column(created_field)
-            current_created = self._data.at[self._data.get_index(), created_col_val] if created_col_val in self._data.columns else None
-            if current_created is None or pd.isna(current_created):
+            current_created = self._data.get_value_column(created_field)
+            if pd.isna(current_created) or current_created == "":
                 self._data.set_column(created_field)
-                self._data.set_value(today_val)
+                self._data.set_value(now)
         except Exception as exc:
             log.debug("Could not set created field %r: %s", created_field, exc)
 
