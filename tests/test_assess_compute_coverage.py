@@ -51,7 +51,7 @@ class TestPreprocess:
         frame = MagicMock()
         frame.index = pd.Index([0, 1])
         frame.__setitem__ = MagicMock()
-        frame.filter_row = MagicMock()
+        frame.filter_rows = MagicMock()
 
         def fake_prep(compute_spec, data=None):
             if compute_spec.get("function") == "noop":
@@ -66,7 +66,7 @@ class TestPreprocess:
         with patch("lynguine.assess.compute.Compute.preprocess", return_value=None):
             with patch.object(compute, "prep", side_effect=fake_prep):
                 compute.preprocess(frame, iface)
-        frame.filter_row.assert_called_once()
+        frame.filter_rows.assert_called_once()
         frame.__setitem__.assert_called()
 
 

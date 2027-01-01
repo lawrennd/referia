@@ -114,9 +114,8 @@ def _expand(root: Path, base: Path, paths: Iterable[str]) -> tuple[list[str], li
         if rel == SNAPSHOTS_DIRNAME or rel.startswith(SNAPSHOTS_DIRNAME + "/"):
             continue
         if target.is_dir():
-            files.extend(
-                _rel(root, p) for p in sorted(target.rglob("*")) if p.is_file()
-            )
+            inside = (_rel(root, p) for p in sorted(target.rglob("*")) if p.is_file())
+            files.extend(r for r in inside if r is not None)
         elif target.is_file():
             files.append(rel)
         else:
@@ -155,13 +154,13 @@ def snapshot_stage_files(
     files += extra
     records = stage_records_path(root, stage_id)
     rel_records = _rel(root, records)
-    if records.is_file():
-        files.append(rel_records)
-    else:
-        store_missing.append(rel_records)
-    seen: set[str] = set()
-    unique = [f for f in files if f and not (f in seen or seen.add(f))]
-    return {"files": unique, "missing": sorted(set(store_missing + extra_missing) - seen)}
+    if rel_records is not None:
+        if records.is_file():
+            files.append(rel_records)
+        else:
+            store_missing.append(rel_records)
+    unique = list(dict.fromkeys(f for f in files if f))
+    return {"files": unique, "missing": sorted(set(store_missing + extra_missing) - set(unique))}
 
 
 def git_ignores(root: Path, relpath: str) -> bool | None:

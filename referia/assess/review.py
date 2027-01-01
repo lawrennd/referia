@@ -45,7 +45,7 @@ import matplotlib.pyplot as plt
 
 from ipywidgets import jslink, jsdlink, Layout
 
-from lynguine import log
+from lynguine.log import Logger
 from lynguine.util.misc import to_valid_var
 from lynguine.config.context import Context
 from lynguine.assess.display import WidgetCluster, DisplaySystem
@@ -71,7 +71,7 @@ if TYPE_CHECKING:
     import lynguine.config.interface
 
 cntxt = Context(name="referia")
-log = log.Logger(
+log = Logger(
     name=__name__,
     level=cntxt["logging"]["level"],
     filename=cntxt["logging"]["filename"],
@@ -423,27 +423,7 @@ def expand_loop_review(details, reviewer):
             return_details.append(sub_score)
     return return_details
 
-    
-    
 
-def nodes(chain, index=None):
-    """Display the series of nodes """
-    data = {}
-    reviewer = {}
-    oldkey=None
-    while len(chain)>0:
-        key, directory=chain.pop()
-        data[key] = data.Data(directory=directory)
-        if index is None and data[key].index is not None:
-            index = data[key].index[0]
-        # 2026-12-27_legacy-calls-with-wrong-arguments
-        reviewer[key] = Reviewer(index, data[key], directory=directory, viewer_inherit=False)  # ty: ignore[unknown-argument]
-        if oldkey is not None:
-            reviewer[oldkey].add_downstream_display(reviewer[key])
-        reviewer[key].run()
-        oldkey = key
-                                
-                
 class LoadWidgetCluster(WidgetCluster):
     """A widget cluster for loading widgets."""
     pass
@@ -1162,8 +1142,8 @@ class Reviewer(DisplaySystem):
                 return string
             elif template["use"] == "scorer" or template["use"] == "review":
                 return self._widgets.to_markdown()
-        else:
-            return self._data.view_to_value(template)
+            raise ValueError(f"Unknown \"use\" in template: \"{template['use']}\".")
+        return self._data.view_to_value(template)
         
     # Seems redundant, schedule for remove.
     # def view_review(self):
@@ -1340,8 +1320,9 @@ class Reviewer(DisplaySystem):
             compute_index = data.get_compute_index(self.index)
             if "compute" in self._interface and data is not None:
                 if compute_index is not None:
-                    if self.column_name is not None:
-                        self._system.compute.run_onchange(data, compute_index, self.column_name)
+                    column = self.get_column()
+                    if column is not None:
+                        data.compute.run_onchange(data, compute_index, column)
 
 
     def value_updated(self):

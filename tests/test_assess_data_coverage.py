@@ -125,7 +125,6 @@ class TestColumnAndElementOps:
 
     def test_drop_column(self):
         cdf = _writable_frame()
-        cdf.isglobal = MagicMock(return_value=False)
         cdf.ismutable = MagicMock(return_value=True)
         cdf.drop_column("notes")
         assert "notes" not in cdf._d["writedata"].columns
@@ -134,7 +133,6 @@ class TestColumnAndElementOps:
 
     def test_filter_rows(self):
         cdf = _writable_frame()
-        cdf.isglobal = MagicMock(return_value=False)
         pdf = cdf.to_pandas()
         cond = pdf["score"] > 1.5
         cdf.filter_rows(cond)
@@ -225,13 +223,6 @@ class TestIndexAndSubseries:
         assert idx == cdf.index[0]
         mock_set.assert_called_once_with(cdf.index[0])
 
-    def test_append_row_concat(self):
-        cdf = _writable_frame()
-        cdf.compute_append = MagicMock()
-        df = cdf._d["writedata"]
-        new = cdf._append_row(df, index="new_row")
-        assert "new_row" in new.index
-
     def test_series_from_value(self):
         cdf = _writable_frame()
         series = cdf._series_from_value(cdf.to_pandas(), value="const", name="c")
@@ -313,7 +304,6 @@ class TestAddColumnPaths:
 
     def test_drop_column_immutable(self):
         cdf = _writable_frame()
-        cdf.isglobal = MagicMock(return_value=False)
         cdf.ismutable = MagicMock(return_value=False)
         with pytest.raises(KeyError, match="read only"):
             cdf.drop_column("notes")
@@ -429,4 +419,4 @@ class TestComputePrePostHooks:
         cdf = _writable_frame()
         cdf.compute = MagicMock()
         cdf.preprocess()
-        cdf.compute.preprocess.assert_called_once_with(data=cdf)
+        cdf.compute.preprocess.assert_called_once_with(data=cdf, interface=cdf.interface)

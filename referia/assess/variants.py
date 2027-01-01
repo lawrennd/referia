@@ -567,6 +567,8 @@ def _place_shared(source: Path, target: Path, mode: str) -> None:
 def _variant_parameters(stage: Mapping[str, Any], changes: Mapping[str, Any]) -> Any:
     """The stage's parameters file content with *changes* applied."""
     path = _parameters_path(stage)
+    if path is None:
+        raise VariantError(f"stage {stage.get('id')} declares no parameters file")
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if isinstance(data, Mapping) or data is None:
         merged = dict(data or {})
@@ -970,7 +972,7 @@ def variant_statuses(
         else:
             state = str(last.get("state"))
         if folder is None or manifest is None:
-            fresh = {"status": "not_run", "changed": [], "rerun_from": None, "reused": {}}
+            fresh: dict[str, Any] = {"status": "not_run", "changed": [], "rerun_from": None, "reused": {}}
         else:
             fresh = _against_declaration(_freshness(folder, seen), manifest, variant, stages)
         entries.append({

@@ -1,10 +1,10 @@
 ---
 id: "2026-12-27_retire-unimportable-template-module"
 title: "Remove or repair referia/template.py and Sys.extract_file"
-status: "Proposed"
+status: "In Progress"
 priority: "Low"
 created: "2026-12-27"
-last_updated: "2026-12-27"
+last_updated: "2027-01-01"
 category: "infrastructure"
 related_cips: ["0041"]
 owner: "Neil D. Lawrence"
@@ -46,3 +46,8 @@ removes 22 of the ty findings counted in CIP-0041.
 ### 2026-12-27
 
 Task created.
+
+### 2027-01-01
+
+`template.py` is removed. Nothing in this repository, its notebooks or the related
+repositories imports it. `Sys.extract_file` is still to do.

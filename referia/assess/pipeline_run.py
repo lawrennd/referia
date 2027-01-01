@@ -940,7 +940,7 @@ def execute_run(
                     if out.failures
                     else []
                 )
-                counts = {
+                counts: dict[str, Any] = {
                     "total": out.n_total,
                     "ok": out.n_ok,
                     "failed": out.n_fail,

@@ -2,6 +2,8 @@ import os
 import sys
 import glob
 import traceback
+from collections.abc import Callable
+from typing import Any
 
 import IPython
 import ipywidgets as ipyw
@@ -12,12 +14,12 @@ from lynguine.util.misc import markdown2html, html2markdown
 
 from .misc import notempty, yyyymmddToDatetime, datetimeToYyyymmdd, filename_to_binary
 
-from lynguine import log
+from lynguine.log import Logger
 from lynguine.config.context import Context
 
 
 cntxt = Context(name="referia")
-log = log.Logger(
+log = Logger(
     name=__name__,
     level=cntxt["logging"]["level"],
     filename=cntxt["logging"]["filename"],
@@ -203,7 +205,7 @@ class ReferiaWidget():
         :type args: dict
         """
         
-        self._parent = None
+        self._parent: Any = None
         self.private = True
 
         # Set the widget function. Should be a valid ipywidget function.
@@ -467,7 +469,7 @@ class ReferiaStatefulWidget(ReferiaWidget):
         log.debug(f"Binding on_value_change event for widget {self._ipywidget}.")
         self._ipywidget.observe(self.on_value_change, names="value")
 
-    def on_value_change(self, value):
+    def on_value_change(self, change):
         """
         Observer for when value changes.
         """
@@ -1949,6 +1951,48 @@ class StaticImageViewer(ReferiaWidget):
         return False
 
     
+# The calls below set these names, one for each entry in list_stateful_widgets.
+IntSlider: Callable[..., FieldWidget]
+FloatSlider: Callable[..., FieldWidget]
+Checkbox: Callable[..., FieldWidget]
+Flag: Callable[..., FieldWidget]
+PngImageFile: Callable[..., FieldWidget]
+Text: Callable[..., FieldWidget]
+Textarea: Callable[..., FieldWidget]
+IntText: Callable[..., FieldWidget]
+BoundedFloatText: Callable[..., FieldWidget]
+Combobox: Callable[..., FieldWidget]
+Dropdown: Callable[..., FieldWidget]
+Label: Callable[..., FieldWidget]
+Layout: Callable[..., FieldWidget]
+HTML: Callable[..., FieldWidget]
+RadioButtons: Callable[..., FieldWidget]
+Select: Callable[..., FieldWidget]
+SelectMultiple: Callable[..., FieldWidget]
+HTMLMath: Callable[..., FieldWidget]
+Markdown: Callable[..., FieldWidget]
+DatePicker: Callable[..., FieldWidget]
+ElementIntSlider: Callable[..., ElementWidget]
+ElementFloatSlider: Callable[..., ElementWidget]
+ElementCheckbox: Callable[..., ElementWidget]
+ElementFlag: Callable[..., ElementWidget]
+ElementPngImageFile: Callable[..., ElementWidget]
+ElementText: Callable[..., ElementWidget]
+ElementTextarea: Callable[..., ElementWidget]
+ElementIntText: Callable[..., ElementWidget]
+ElementBoundedFloatText: Callable[..., ElementWidget]
+ElementCombobox: Callable[..., ElementWidget]
+ElementDropdown: Callable[..., ElementWidget]
+ElementLabel: Callable[..., ElementWidget]
+ElementLayout: Callable[..., ElementWidget]
+ElementHTML: Callable[..., ElementWidget]
+ElementRadioButtons: Callable[..., ElementWidget]
+ElementSelect: Callable[..., ElementWidget]
+ElementSelectMultiple: Callable[..., ElementWidget]
+ElementHTMLMath: Callable[..., ElementWidget]
+ElementMarkdown: Callable[..., ElementWidget]
+ElementDatePicker: Callable[..., ElementWidget]
+
 populate_widgets(list_stateful_widgets)
 populate_element_widgets(list_stateful_widgets)
 

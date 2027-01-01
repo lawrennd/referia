@@ -5,7 +5,7 @@ import re
 import datetime
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import traceback
 
@@ -461,7 +461,7 @@ class CustomDataFrame(data.CustomDataFrame):
                 self._global_consts = ds
             else:
                 if self._global_consts.name != ds.name:
-                    self._global_consts.name += "_" + ds.name
+                    self._global_consts.name = f"{self._global_consts.name}_{ds.name}"
                     ds.name = self._global_consts.name
                 self._global_consts = pd.DataFrame(self._global_consts).T.join(pd.DataFrame(ds).T, rsuffix=rsuffix).loc[ds.name]
                     
@@ -531,41 +531,6 @@ class CustomDataFrame(data.CustomDataFrame):
                 log.error(errmsg)
                 raise ValueError(errmsg)
 
-    def _remove_index_duplicates(self):
-        """
-        Rename the index of any duplicates
-
-        :return: None
-        """
-        existlist=[]
-        count=0
-        indseries = pd.Series(self.index)
-        for i, ind in indseries.items():
-            if ind not in existlist:
-                existlist.append(ind)
-                count=0
-                continue
-            else:
-                count+=1
-                indseries.at[i] = str(ind) + "_" + str(count)
-        self.index = indseries
-
-       
-    def _load_allocation(self):
-        """
-        Load in the primary data source as a data frame.
-
-        :return: None
-        """
-        # Augment the data with default augmentation as "outer"
-        if "allocation" in self.interface:
-            self._augment_data(self.interface["allocation"], how="outer", concat=True, axis=0)
-            self._remove_index_duplicates()
-        else:
-            errmsg = f"No \"allocation\" field in config file."
-            log.error(errmsg)
-            raise ValueError(f"No \"allocation\" field in config file.")
-            
     def _load_additional(self):
         """
         Load in the additional data sources as data frames.
@@ -706,7 +671,7 @@ class CustomDataFrame(data.CustomDataFrame):
         
 
         
-    def set_index(self, value : str) -> None:
+    def set_index(self, index : Any) -> None:
         """
         Set the current index and trigger associated computations.
         
@@ -722,8 +687,8 @@ class CustomDataFrame(data.CustomDataFrame):
         The pre-compute and post-compute steps are particularly important for maintaining
         data consistency and implementing review workflows.
         
-        :param value: The index value to set as current
-        :type value: str
+        :param index: The index value to set as current
+        :type index: str
         :return: None
         :rtype: None
         
@@ -738,7 +703,7 @@ class CustomDataFrame(data.CustomDataFrame):
         
         # If index has changed, run post computes (computes that take place after review).
         # post-computes are run on the index we're changing from
-        if self.get_index() is not None and value != self.get_index():
+        if self.get_index() is not None and index != self.get_index():
             log.debug(f"Calling post-compute on index \"{self.get_index()}\".")
             try:
                 self.compute_post()
@@ -749,7 +714,7 @@ class CustomDataFrame(data.CustomDataFrame):
                 raise e
         # Call parent to set index
         orig_index = self.get_index()
-        super().set_index(value)
+        super().set_index(index)
 
         # If index has changed, run pre computes (computes that take place before review).
         # pre-computes are run on the index we're changing to
@@ -798,7 +763,7 @@ class CustomDataFrame(data.CustomDataFrame):
 
 
 
-    def get_index(self) -> str:
+    def get_index(self) -> Any:
         """
         Index getter
 
@@ -860,7 +825,7 @@ class CustomDataFrame(data.CustomDataFrame):
     def preprocess(self):
         """Run any preprocessing computations."""
         if self.compute is not None:
-            self.compute.preprocess(data=self)
+            self.compute.preprocess(data=self, interface=self.interface)
 
     def compute_pre(self) -> None:
         """Run review UI ``type: precompute`` hooks on the focused index.
@@ -926,20 +891,6 @@ class CustomDataFrame(data.CustomDataFrame):
         else:
             log.info(f"No subindex available.")
             self.add_series_row()
-
-    def generate_subindex(self):
-        """Generate a new subindex for use."""
-        # Store state
-        ind = self.get_index()
-        selector = self.get_selector()
-        col = self.get_column()
-        # Generate subindex
-        self._subindex_generator()
-        # Restore state
-        self.set_index(ind)
-        self.set_selector(selector)
-        self.set_column(col)
-
 
     def set_series_value(self, value, column):
         """Set a value in the write series data frame"""
@@ -1028,7 +979,7 @@ class CustomDataFrame(data.CustomDataFrame):
         elif not self.ismutable(column_name):
             raise KeyError(f"Attempting to drop column \"{column_name}\" which is read only.")
         for typ, data in self._d.items():
-            if not self.isglobal(column_name):
+            if not self._is_singleton_store(typ):
                 if column_name in data.columns:
                     log.debug(f"Dropping column \"{column_name}\" from _{typ}.")
                     self._d[typ].drop(column_name, axis=1, inplace=True)
@@ -1039,7 +990,7 @@ class CustomDataFrame(data.CustomDataFrame):
 
     def filter_rows(self, condition):
         for typ in self._d:
-            if not self.isglobal(typ):
+            if not self._is_singleton_store(typ):
                  self._d[typ] = self._d[typ][condition]
            
     def get_shape(self):
@@ -1063,7 +1014,7 @@ class CustomDataFrame(data.CustomDataFrame):
 
     def set_value_by_element(self, value, element):
         """Set the value of an element from the under focus cell (e.g. a list entry or a dict entry)."""
-        orig_value = self.get_value()
+        orig_value: Any = self.get_value()
         if type(element) is int and type(orig_value) is not list:
             log.warning("Value wasn't a list and element was set as integer, so converting to a list.")
             orig_value = [orig_value]
@@ -1072,7 +1023,7 @@ class CustomDataFrame(data.CustomDataFrame):
             log.warning("Value wasn't a dictionary and element was set as string, so converting to a dictionary.")
             orig_value = {"original": orig_value}
 
-        if type(element) is int and not len(orig_value)>element:
+        if type(element) is int and isinstance(orig_value, list):
             while not len(orig_value)>element:
                 orig_value.append(None)
         orig_value[element] = value
@@ -1174,7 +1125,8 @@ class CustomDataFrame(data.CustomDataFrame):
         #     log.warning(f"\"{column}\" not selected in self._writeseries or in self._writedata or in self._cache or in self._data returning \"None\"")
         #     return None
 
-    def add_column(self, column, data=None):
+    # lynguine's version has a colspec; this one chooses the store itself.
+    def add_column(self, column, data=None):  # ty: ignore[incompatible-method-override]
         """
         Add a column to the data structure.
 
@@ -1194,7 +1146,7 @@ class CustomDataFrame(data.CustomDataFrame):
             log.error(errmsg)
             raise ValueError(errmsg)
 
-        if self._strict_columns and not self.autocache:
+        if not self.autocache:
             errmsg = f"Cannot add column \"{column}\" to data due to strict_columns being set and/or autocache being switched off."
             log.error(errmsg)
             raise ValueError(errmsg)
@@ -1224,18 +1176,6 @@ class CustomDataFrame(data.CustomDataFrame):
             log.debug(f"\"{column}\" being set to \"{dtype}\".")
             self._writeseries[column] = self._writeseries[column].astype(dtype)
 
-    def _append_row(self, df, index):
-        row = pd.DataFrame(columns=df.columns, index=pd.Index([index], name=df.index.name))
-        # Handle the fact that the index is stored as a column also
-        if df.index.name in row:
-            row[df.index.name] = index
-        if self.mutable:
-            # Only precompute if something to write to
-            self.compute_append(index=index, row=row)
-        # was return df.append(row) before append deprecation
-        return concat_preserving_dtypes(df, row)
-
-
     def add_series_row(self, index=None, values=None):
         """
         Add a row to the series.
@@ -1253,7 +1193,7 @@ class CustomDataFrame(data.CustomDataFrame):
         for typ in self.types["series"]:
             if typ in self._d:
                 series_df = self._d[typ]
-                new_row = pd.DataFrame(index=[index])
+                new_row = pd.DataFrame(index=pd.Index([index]))
                 for col in series_df.columns:
                     new_row[col] = values.get(col) if values else None
                 # Add new row at end so it is updated when subindex is None
@@ -1261,7 +1201,8 @@ class CustomDataFrame(data.CustomDataFrame):
                 self._d[typ] = concat_preserving_dtypes(series_df, new_row)
         # Set the subindex to None so that last row is now selected.
         log.debug(f"Set subindex to None to select added row.")
-        self.set_subindex(None)
+        # lynguine annotates this as int, but documents None as the last row.
+        self.set_subindex(None)  # ty: ignore[invalid-argument-type]
         log.debug(f"Triggering pre-computation on this row.")
         self.compute_pre()
 
@@ -1344,7 +1285,7 @@ class CustomDataFrame(data.CustomDataFrame):
                 log.warning(f"No match of regular expression \"{regexp}\" to \"{source}\".")
         return series
     
-    def _finalize_df(self, df : "CustomDataFrame", interface  : Interface, strict_columns : bool = None) -> "CustomDataFrame":
+    def _finalize_df(self, df : Any, interface  : Any, strict_columns : bool | None = None) -> Any:
         """
         This function augments the raw data and sets the index of the data frame.
         :param df: The data frame to be augmented.
@@ -1380,7 +1321,8 @@ class CustomDataFrame(data.CustomDataFrame):
                 errmsg = f"Incorrect form of index."
                 log.error(errmsg)
                 raise ValueError(errmsg)
-        df = super()._finalize_df(df, interface, strict_columns)
+        # Annotated as a CustomDataFrame, but pandas data comes back as pandas.
+        df = cast(Any, super()._finalize_df(df, interface, strict_columns))
 
         # if "selector" in interface:
         #     if isinstance(interface["selector"], str):
@@ -1445,8 +1387,7 @@ class CustomDataFrame(data.CustomDataFrame):
 
             
         if index_column_name in df.columns:
-            # 2026-12-27_legacy-calls-with-wrong-arguments
-            df.set_index(df[index_column_name], inplace=True)  # ty: ignore[unknown-argument]
+            df.set_index(df[index_column_name], inplace=True)
             del df[index_column_name]
 
 
@@ -1497,7 +1438,7 @@ class CustomDataFrame(data.CustomDataFrame):
             # selector_column_name = interface["selector"]
             # selectorcol = list(set(df[selector_column_name]))
             # selector = pd.Index(range(len(selectorcol)))
-            newdf = pd.DataFrame(index=index, columns=[index_column_name, "entries"])
+            newdf = pd.DataFrame(index=index, columns=pd.Index([index_column_name, "entries"]))
             newdf[index_column_name] = indexcol
             newinterface = interface.copy()
             del newinterface["series"]
@@ -1549,12 +1490,12 @@ class CustomDataFrame(data.CustomDataFrame):
             log.debug(f"No output flow in interface data types are \"{', '.join(self._d.keys())}\".")
             return 0
 
-    def scored(self) -> int:
+    def scored(self) -> int | None:
         """
         Return the number of scored entries in the data frame.
 
-        :return: The number of scored entries.
-        :rtype: int
+        :return: The number of scored entries, or None if the interface has no ``scored``.
+        :rtype: int or None
         """
         
         if "scored" in self.interface:
@@ -1640,5 +1581,5 @@ class CustomDataFrame(data.CustomDataFrame):
             flow_kwargs["project_root"] = project_root
         if run_date is not None:
             flow_kwargs["run_date"] = run_date
-        return super().compute_from_flow(interface, **flow_kwargs)
+        return cast(Compute, super().compute_from_flow(interface, **flow_kwargs))
            

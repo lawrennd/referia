@@ -1563,7 +1563,8 @@ def subject_grain_propose_split(
     for ck in child_keys:
         uq_by_topic[ck] = proposed
     # Seal metadata for Confirm; genealogy already applied in topic_parent.
-    he = out.get("history_entry") if isinstance(out.get("history_entry"), dict) else {}
+    he = out.get("history_entry")
+    he = he if isinstance(he, dict) else {}
     pending_proposal = {
         "kind": "split",
         "accepted": False,

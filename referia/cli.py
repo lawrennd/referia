@@ -1046,7 +1046,7 @@ def _run(args):
         try:
             roots = prepare_variants(
                 args.root,
-                None if all_variants else [variant],
+                None if all_variants or variant is None else [variant],
                 variants_file=args.variants_file,
             )
         except VariantError as exc:
@@ -1210,13 +1210,14 @@ def _run(args):
             try:
                 sources = set(_reused_here(plan).values())
                 failed = sorted(
-                    n for n, r in results if n in sources and (r is None or not r.ok)
+                    n for n, r in results
+                    if n is not None and n in sources and (r is None or not r.ok)
                 )
                 if failed:
                     raise PipelineRunError(
                         f"reuses {', '.join(failed)}, which did not finish"
                     )
-                if sources:
+                if sources and name is not None:
                     # Those variants have run since this one was planned.
                     prepare_variants(args.root, [name], variants_file=args.variants_file)
                     confirmed, plan = plan, _plan(plan.root)

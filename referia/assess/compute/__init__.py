@@ -1,6 +1,7 @@
 import pandas as pd
 
 from dataclasses import dataclass, fields as dataclass_fields
+from typing import Any
 
 from lynguine.assess.compute import Compute as LynguineCompute
 from lynguine.assess.compute import ComputeOutcome, ComputePlan
@@ -56,7 +57,7 @@ try:
     LLM_AVAILABLE = True
 except ImportError:
     LLM_AVAILABLE = False
-    get_llm_manager = None
+    get_llm_manager: Any = None
     LLMError = Exception
 
 from ...exceptions import ComputeError
@@ -267,7 +268,7 @@ class Compute(LynguineCompute):
         if compute_profile is None:
             compute_profile = iface_profile if iface_profile is not None else "restricted"
 
-        super_kwargs = {
+        super_kwargs: dict[str, Any] = {
             "compute_profile": compute_profile,
             "load_seed_components": load_seed_components,
             "minimum_evidence": minimum_evidence,
@@ -842,7 +843,7 @@ class Compute(LynguineCompute):
             image = file.read()
         return image
     
-    def preprocess(self, data, interface):
+    def preprocess(self, data, interface=None):
         """
         Run all preprocess computations.
         
@@ -850,11 +851,14 @@ class Compute(LynguineCompute):
 
         :param data: The data to be processed.
         :type data: lynguine.assess.data.CustomDataFrame
-        :param interface: The interface to be used.
+        :param interface: The interface to be used. Without one, only the parent's
+            stored operations run.
         :type interface: lynguine.config.interface.Interface
         :return: None
         """
         super().preprocess(data, interface)
+        if interface is None or "compute" not in interface:
+            return
         ##### Copied raw need to run on all elements.
         ## preprocess
         for op in ["preprocessor", "augmentor", "sorter"]:
@@ -863,8 +867,7 @@ class Compute(LynguineCompute):
                 if not isinstance(computes, list):
                     computes = [computes]
                 for compute in computes:
-                    # 2026-12-27_legacy-calls-with-wrong-arguments
-                    compute_prep = self.prep(compute)  # ty: ignore[missing-argument]
+                    compute_prep = self.prep(compute, data)
                     fargs = compute_prep["args"]
                     if "field" in compute:
                         data[compute["field"]] = compute_prep["function"](data, **fargs)
@@ -876,14 +879,13 @@ class Compute(LynguineCompute):
         if "filter" in interface["compute"]:
             computes = interface["compute"]["filter"]
             if not isinstance(computes, list):
-                computes = [computes]    
-                for compute in computes:
-                    # 2026-12-27_legacy-calls-with-wrong-arguments
-                    compute_prep = self.prep(compute)  # ty: ignore[missing-argument]
-                    fargs = compute_prep["args"]
-                    newfilt = compute_prep["function"](data, **fargs)
-                    filt = (filt & newfilt)
-            data.filter_row(filt)
+                computes = [computes]
+            for compute in computes:
+                compute_prep = self.prep(compute, data)
+                fargs = compute_prep["args"]
+                newfilt = compute_prep["function"](data, **fargs)
+                filt = (filt & newfilt)
+            data.filter_rows(filt)
 
     def run(self, data, interface, *, index=None, selector=None, subindex=None):
         """
@@ -1417,7 +1419,7 @@ class Compute(LynguineCompute):
         """
         
         def llm_complete(text: str, model: str = "gpt-4o-mini", temperature: float = 0.7,
-                        max_tokens: int = None, system_prompt: str = None, **kwargs) -> str:
+                        max_tokens: int | None = None, system_prompt: str | None = None, **kwargs) -> str:
             """
             General-purpose LLM text completion.
             
@@ -1440,7 +1442,7 @@ class Compute(LynguineCompute):
             )
         
         def llm_summarise(text: str, model: str = "gpt-4o-mini", temperature: float = 0.3,
-                         max_tokens: int = 150, system_prompt: str = None, **kwargs) -> str:
+                         max_tokens: int = 150, system_prompt: str | None = None, **kwargs) -> str:
             """
             Summarise text using an LLM.
             
@@ -1470,7 +1472,7 @@ class Compute(LynguineCompute):
             )
         
         def llm_extract(text: str, extraction_type: str, model: str = "gpt-4o-mini",
-                       temperature: float = 0.2, system_prompt: str = None, **kwargs) -> str:
+                       temperature: float = 0.2, system_prompt: str | None = None, **kwargs) -> str:
             """
             Extract structured information from text.
             
@@ -1499,7 +1501,7 @@ class Compute(LynguineCompute):
             )
         
         def llm_classify(text: str, categories: list, model: str = "gpt-4o-mini",
-                        temperature: float = 0.1, system_prompt: str = None, **kwargs) -> str:
+                        temperature: float = 0.1, system_prompt: str | None = None, **kwargs) -> str:
             """
             Classify text into one of the provided categories.
             
@@ -1532,8 +1534,8 @@ class Compute(LynguineCompute):
                 **kwargs
             )
         
-        def llm_chat(text: str, context: str = None, model: str = "gpt-4o-mini",
-                    temperature: float = 0.7, system_prompt: str = None, **kwargs) -> str:
+        def llm_chat(text: str, context: str | None = None, model: str = "gpt-4o-mini",
+                    temperature: float = 0.7, system_prompt: str | None = None, **kwargs) -> str:
             """
             Chat-style interaction with context.
             
@@ -1564,8 +1566,8 @@ class Compute(LynguineCompute):
         
         def llm_pdf_review(filename: str, directory: str = "", review_type: str = "general",
                           max_chars: int = 30000, model: str = "gpt-4o-mini",
-                          temperature: float = 0.3, system_prompt: str = None,
-                          include_history: bool = False, history: str = None,
+                          temperature: float = 0.3, system_prompt: str | None = None,
+                          include_history: bool = False, history: str | None = None,
                           **kwargs) -> str:
             """
             Extract text from a PDF and generate an LLM-based review/summary.
@@ -1679,15 +1681,15 @@ class Compute(LynguineCompute):
             )
         
         def llm_custom_query(custom_prompt: str, filename: str, 
-                            start_page: int = None, end_page: int = None,
+                            start_page: int | None = None, end_page: int | None = None,
                             directory: str = "",
                             model: str = "gpt-4o-mini", 
                             max_chars: int = 50000,
                             temperature: float = 0.7,
-                            system_prompt: str = None,
+                            system_prompt: str | None = None,
                             include_query: bool = False,
                             include_history: bool = False,
-                            history: str = None,
+                            history: str | None = None,
                             **kwargs) -> str:
             """
             Answer a custom user prompt about a chapter using LLM.

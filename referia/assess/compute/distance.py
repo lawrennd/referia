@@ -301,7 +301,7 @@ def _pseudo_f(D2: np.ndarray, groups: np.ndarray) -> tuple[float, float]:
 
 
 def permanova(
-    emd_matrix, groups: Sequence, n_perm: int = 999, seed: int = 0
+    emd_matrix, groups: Sequence | np.ndarray, n_perm: int = 999, seed: int = 0
 ) -> dict[str, float]:
     """One-way PERMANOVA on a distance matrix."""
     groups = np.asarray(list(groups))
@@ -328,7 +328,7 @@ def permanova(
 
 
 def permdisp(
-    emd_matrix, groups: Sequence, n_perm: int = 999, seed: int = 0
+    emd_matrix, groups: Sequence | np.ndarray, n_perm: int = 999, seed: int = 0
 ) -> dict[str, Any]:
     """Test whether groups differ in multivariate dispersion."""
     groups = np.asarray(list(groups))
