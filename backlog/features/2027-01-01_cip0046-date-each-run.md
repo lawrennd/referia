@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0046-date-each-run"
 title: "Give each run a date, and record it"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -36,7 +36,7 @@ that reason.
 - [x] An older `run.yml` with no date still loads, and the date shows as not recorded
 - [x] A new day does not change a stage's freshness
 - [x] A run started from a `RunButton` has a date, recorded in the same way
-- [ ] `uv.lock` uses a lynguine that gives the date to computes inside buttons
+- [x] `uv.lock` uses a lynguine that gives the date to computes inside buttons
 
 ## Implementation Notes
 
@@ -63,5 +63,5 @@ The code and tests are done. `referia provenance STAGE --index ROW` also shows t
 was not recorded.
 
 The tests found a fault in lynguine: a compute inside a `PopulateButton` did not get `run_date`
-(lynguine task `2027-01-01_run-date-in-application-args`). Seven tests here fail until `uv.lock`
-includes its fix, and all pass with it.
+(lynguine task `2027-01-01_run-date-in-application-args`). Seven tests here failed
+until `uv.lock` included its fix (lynguine PR 198), and now pass.
