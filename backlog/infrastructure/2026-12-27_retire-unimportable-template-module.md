@@ -1,7 +1,7 @@
 ---
 id: "2026-12-27_retire-unimportable-template-module"
 title: "Remove or repair referia/template.py and Sys.extract_file"
-status: "In Progress"
+status: "Completed"
 priority: "Low"
 created: "2026-12-27"
 last_updated: "2027-01-01"
@@ -30,7 +30,7 @@ Two pieces of code in the package have no working callers:
 
 ## Acceptance Criteria
 
-- [ ] Each is either removed, or repaired and tested
+- [x] Each is either removed, or repaired and tested
 
 ## Implementation Notes
 
@@ -51,3 +51,6 @@ Task created.
 
 `template.py` is removed. Nothing in this repository, its notebooks or the related
 repositories imports it. `Sys.extract_file` is still to do.
+
+`Sys.extract_file` is removed, with the test that only covered it. Nothing in this repository or
+the related ones calls it.
