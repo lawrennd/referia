@@ -501,6 +501,7 @@ def test_worker_gives_the_same_state_and_is_replaced_if_it_dies(study, tmp_path)
 
 def _serve_and_end_slowly(connection):
     """Stands in for the worker on a busy machine, where ending takes seconds."""
+    connection.send("started")
     with contextlib.suppress(EOFError):
         connection.recv()
     time.sleep(2)
@@ -511,6 +512,9 @@ def test_worker_that_is_slow_to_end_is_not_killed(monkeypatch):
     worker = StateWorker()
     worker._start()
     last = worker._process
+    # Starting can take longer than the time that is allowed for ending.
+    assert worker._connection.poll(60), "the process did not start"
+    assert worker._connection.recv() == "started"
     worker.close()
     assert last.exitcode == 0
 
