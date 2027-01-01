@@ -111,6 +111,7 @@ for stage in ordered stages:
 - `skip_filled`, `skip_empty`, `refresh_if`, `batch` and `concurrency` keep their meanings. Since #128, "… all" also runs filled rows whose Refresh box is ticked, and a run does the same. A ticked row whose `skip_empty` input is empty has its old result cleared if the stage's own check marked it, and is kept with a warning if not.
 - `grain: corpus` (button `args`) marks a button whose compute reads whole columns and writes singleton outputs, such as clustering or lens grouping. A run visits the first row only, which avoids a per-row precompute that scales with the table size. The default, `grain: row`, is unchanged.
 - `--dry-run` counts ticked rows, because ticks left in a saved store would otherwise cause unexpected LLM calls.
+- `--dry-run` and the run page count a button as external if any function it calls is, including those in `function_args`. Functions that declare no effect are named, and their rows are counted apart as unknown. They do not ask for confirmation, except in a stage that cannot be counted yet, where only the built-ins in `LOCAL_BUILTIN_FUNCTIONS` are taken to be local.
 - A failed row stops the run after its stage has saved. `--allow-partial` continues and lists the failures.
 
 ### Runs and a running server

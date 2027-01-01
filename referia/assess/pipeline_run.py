@@ -34,10 +34,12 @@ from referia.assess.runner import (
     plan_populate_button,
     read_stop_request,
     records_saved_by_flush,
+    compute_functions_with_unknown_effect,
     kept_rows_warning,
     name_rows,
     rows_still_marked,
     run_populate_all_rows,
+    unregistered_compute_functions,
 )
 from referia.assess.row_records import stage_records_path, write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
@@ -101,10 +103,19 @@ class StagePlan:
     # Execute field -> functions the selected compute profile lacks. Filled when
     # the plan is counted, from the raw config for a stage that did not open.
     unregistered: dict[str, list[str]] = dc_field(default_factory=dict)
+    # Execute field -> functions that declare no effect, filled the same way.
+    unknown_effects: dict[str, list[str]] = dc_field(default_factory=dict)
 
     @property
     def n_external_rows(self) -> int:
         return sum(b.n_to_run for b in self.buttons if b.has_external_effect)
+
+    @property
+    def n_unknown_rows(self) -> int:
+        """Rows that may call an external service, apart from ``n_external_rows``."""
+        return sum(
+            b.n_to_run for b in self.buttons if b.unknown_effects and not b.has_external_effect
+        )
 
 
 @dataclass
@@ -136,6 +147,15 @@ class RunPlan:
     @property
     def n_external_rows(self) -> int:
         return sum(s.n_external_rows for s in self.run_stages)
+
+    @property
+    def n_unknown_rows(self) -> int:
+        return sum(s.n_unknown_rows for s in self.run_stages)
+
+    @property
+    def unknown_effect_functions(self) -> dict[str, dict[str, list[str]]]:
+        """Functions in the run stages that do not say what they affect, by button."""
+        return {s.id: s.unknown_effects for s in self.run_stages if s.unknown_effects}
 
     @property
     def uncounted_external_stages(self) -> list[str]:
@@ -362,26 +382,24 @@ def _raw_execute_buttons(
     return found
 
 
-def _raw_execute_unregistered(
-    meta: Mapping[str, Any], execute: Sequence[str], reviewer: Any | None
+def _raw_execute_functions(
+    meta: Mapping[str, Any],
+    execute: Sequence[str],
+    reviewer: Any | None,
+    find: Callable[[Any, Any], list[str]],
 ) -> dict[str, list[str]]:
-    """Unregistered functions of the raw *execute* buttons, by field.
+    """What *find* returns for the compute of each raw *execute* button, by field.
 
-    *reviewer* is any stage already opened under the same compute profile;
-    without one the registry is unknown and nothing is reported.
+    *reviewer* is any stage already opened under the same compute profile. It
+    supplies the function registry, which is unknown without one.
     """
-    from referia.assess.runner import (
-        build_populate_compute_spec,
-        unregistered_compute_functions,
-    )
+    from referia.assess.runner import build_populate_compute_spec
 
     out: dict[str, list[str]] = {}
     for name, spec in _raw_execute_buttons(meta, execute).items():
-        missing = unregistered_compute_functions(
-            reviewer, build_populate_compute_spec(dict(spec), name)
-        )
-        if missing:
-            out[name] = missing
+        found = find(reviewer, build_populate_compute_spec(dict(spec), name))
+        if found:
+            out[name] = found
     return out
 
 
@@ -392,10 +410,16 @@ def _raw_execute_may_be_external(
 
     Buttons that only exist after template expansion cannot be found in the
     raw config and count as possibly external. *reviewer* (any stage already
-    opened under the same compute profile) supplies the effect registry; without
-    it only the ``llm_`` name prefix marks a function external.
+    opened under the same compute profile) supplies the effect registry. A
+    function whose effect is not known counts as possibly external, unless it
+    is a built-in known to work only on local files and values.
     """
-    from referia.assess.runner import build_populate_compute_spec, populate_compute_effects
+    from referia.assess.runner import (
+        LOCAL_BUILTIN_FUNCTIONS,
+        build_populate_compute_spec,
+        compute_functions_with_unknown_effect,
+        compute_spec_has_external_effect,
+    )
 
     found = _raw_execute_buttons(meta, execute)
     for name in execute:
@@ -403,7 +427,10 @@ def _raw_execute_may_be_external(
         if spec is None:
             return True
         compute = build_populate_compute_spec(dict(spec), name)
-        if "external" in populate_compute_effects(reviewer, compute):
+        if compute_spec_has_external_effect(reviewer, compute):
+            return True
+        unknown = compute_functions_with_unknown_effect(reviewer, compute)
+        if set(unknown) - LOCAL_BUILTIN_FUNCTIONS:
             return True
     return False
 
@@ -529,14 +556,20 @@ def plan_run(
                 plan.unregistered = {
                     b.field: list(b.unregistered) for b in plan.buttons if b.unregistered
                 }
+                plan.unknown_effects = {
+                    b.field: list(b.unknown_effects) for b in plan.buttons if b.unknown_effects
+                }
             except Exception as exc:
                 plan.error = f"{type(exc).__name__}: {exc}"
                 plan.buttons = []
                 plan.uncounted_external = _raw_execute_may_be_external(
                     meta, plan.execute, registry_reviewer
                 )
-                plan.unregistered = _raw_execute_unregistered(
-                    meta, plan.execute, registry_reviewer
+                plan.unregistered = _raw_execute_functions(
+                    meta, plan.execute, registry_reviewer, unregistered_compute_functions
+                )
+                plan.unknown_effects = _raw_execute_functions(
+                    meta, plan.execute, registry_reviewer, compute_functions_with_unknown_effect
                 )
         stages.append(plan)
     # Planning opens whole stage tables; free them before execution opens them again.

@@ -842,8 +842,12 @@ def _format_run_plan(plan) -> str:
             lines.append(f"    rows not counted (inputs not ready): {stage.error}")
             if stage.uncounted_external:
                 lines.append("    may call an external service  [external]")
+            for field, names in stage.unknown_effects.items():
+                lines.append(f"    {field}: effect unknown: {', '.join(names)}")
         for btn in stage.buttons:
             ext = "  [external]" if btn.has_external_effect else ""
+            if btn.unknown_effects:
+                ext += f"  [effect unknown: {', '.join(btn.unknown_effects)}]"
             ticked = f", {btn.n_ticked_refresh} ticked for refresh" if btn.n_ticked_refresh else ""
             lines.append(
                 f"    {btn.field}: {btn.n_to_run} of {btn.n_total} row(s) to run"
@@ -857,6 +861,8 @@ def _format_run_plan(plan) -> str:
                 "the selected compute profile; every row would fail"
             )
     lines.append(f"Rows calling an external service: {plan.n_external_rows}")
+    if plan.n_unknown_rows:
+        lines.append(f"Rows whose effect is not known: {plan.n_unknown_rows}")
     if plan.uncounted_external_stages:
         lines.append(
             "Plus uncounted rows in: " + ", ".join(plan.uncounted_external_stages)
@@ -878,6 +884,8 @@ def _run_plan_json(plan) -> dict:
         "run_date": plan.run_date.isoformat(),
         "variant": (plan.variant or {}).get("name"),
         "n_external_rows": plan.n_external_rows,
+        "n_unknown_rows": plan.n_unknown_rows,
+        "unknown_effect_functions": plan.unknown_effect_functions,
         "uncounted_external_stages": plan.uncounted_external_stages,
         "missing_ancestors": plan.missing_ancestors,
         "unregistered_functions": plan.unregistered_functions,
@@ -900,6 +908,7 @@ def _run_plan_json(plan) -> dict:
                         "n_to_clear": len(b.to_clear),
                         "n_kept": len(b.kept),
                         "external": b.has_external_effect,
+                        "unknown_effects": list(b.unknown_effects),
                     }
                     for b in s.buttons
                 ],
@@ -1124,6 +1133,7 @@ def _run(args):
                         for p, name in zip(plans, names)
                     ],
                     "n_external_rows": n_external,
+                    "n_unknown_rows": sum(p.n_unknown_rows for p in plans),
                     "uncounted_external_stages": uncounted,
                 }
             else:
