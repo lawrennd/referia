@@ -7,6 +7,7 @@ created: "2027-01-01"
 last_updated: "2027-01-01"
 category: "infrastructure"
 related_cips: ["0041"]
+github_prs: [253]
 owner: "Neil D. Lawrence"
 dependencies:
 - "2026-12-27_cip0041-ty-gate"
@@ -68,3 +69,9 @@ Task created.
 ty passes with no exceptions list, on macOS and in an environment like the CI job's. The
 two unused methods are removed, and Excel documents now raise `NotImplementedError`. Each
 new test fails on the old code. Full suite, on `main` at `57ad8bf`: 3,313 passed. Waiting on a PR and CI.
+
+### 2027-01-01 (coverage)
+
+PR 253 passes CI. Tests added for the changed lines that Codecov reported as uncovered.
+`_load_allocation` and `_remove_index_duplicates` are removed: nothing calls them, and
+they set a read-only property. Full suite with `main` at `bff28c3`: 3,343 passed.

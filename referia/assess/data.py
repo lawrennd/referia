@@ -531,42 +531,6 @@ class CustomDataFrame(data.CustomDataFrame):
                 log.error(errmsg)
                 raise ValueError(errmsg)
 
-    def _remove_index_duplicates(self):
-        """
-        Rename the index of any duplicates
-
-        :return: None
-        """
-        existlist=[]
-        count=0
-        indseries = pd.Series(self.index)
-        for i, ind in indseries.items():
-            if ind not in existlist:
-                existlist.append(ind)
-                count=0
-                continue
-            else:
-                count+=1
-                indseries.at[i] = str(ind) + "_" + str(count)
-        # Only the unused _load_allocation calls this.
-        self.index = indseries  # ty: ignore[invalid-assignment]
-
-       
-    def _load_allocation(self):
-        """
-        Load in the primary data source as a data frame.
-
-        :return: None
-        """
-        # Augment the data with default augmentation as "outer"
-        if "allocation" in self.interface:
-            self._augment_data(self.interface["allocation"], how="outer", concat=True, axis=0)
-            self._remove_index_duplicates()
-        else:
-            errmsg = f"No \"allocation\" field in config file."
-            log.error(errmsg)
-            raise ValueError(f"No \"allocation\" field in config file.")
-            
     def _load_additional(self):
         """
         Load in the additional data sources as data frames.

@@ -311,10 +311,8 @@ def read_output_stores(stage_path: Path, meta: Mapping[str, Any]) -> list:
 
     frames = []
     for block in _iter_write_blocks(meta):
-        key = _store_path_key(block)
-        if key is None:
-            continue
-        path = stage_path.parent / os.path.expandvars(key)
+        # _iter_write_blocks yields only blocks that have a path.
+        path = stage_path.parent / os.path.expandvars(str(_store_path_key(block)))
         try:
             df = read_check_store(path)
         except (FileNotFoundError, ValueError):
