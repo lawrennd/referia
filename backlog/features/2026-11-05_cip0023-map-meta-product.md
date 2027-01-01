@@ -1,10 +1,10 @@
 ---
 id: "2026-11-05_cip0023-map-meta-product"
 title: "CIP-0023: Map referia writes declared pipeline_meta product"
-status: "Ready"
+status: "Abandoned"
 priority: "High"
 created: "2026-11-05"
-last_updated: "2026-11-05"
+last_updated: "2027-01-01"
 category: "features"
 related_cips: ["0023", "0024"]
 owner: "Neil D. Lawrence"
@@ -66,3 +66,9 @@ store as input.
 ### 2026-11-05
 
 Task created after CIP-0023 update (map chrome as product design).
+
+### 2027-01-01
+
+Abandoned, with Neil's agreement, when CIP-0023 was revised. `choices.yml`, in Phase 3 of
+CIP-0023, will say which settings may vary, so a separate store of parameter metadata is
+not needed. `dods-ai-dialogue` keeps its `pipeline.yml` until Phase 3 replaces it.
