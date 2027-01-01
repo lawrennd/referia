@@ -4,7 +4,7 @@ title: "Older code calls functions with the wrong arguments"
 status: "Proposed"
 priority: "Low"
 created: "2026-12-27"
-last_updated: "2026-12-27"
+last_updated: "2027-01-01"
 category: "bugs"
 related_cips: ["0041"]
 owner: "Neil D. Lawrence"
@@ -27,7 +27,7 @@ if it ran:
 | Where | Problem |
 |---|---|
 | `assess/compute/__init__.py`, `Compute.preprocess` (two calls) | `self.prep(compute)` leaves out `data` |
-| `assess/review.py` and `assess/review_new.py`, `nodes` | `Reviewer(...)` is given `directory`, which it does not accept |
+| `assess/review.py`, `nodes` | `Reviewer(...)` is given `directory`, which it does not accept |
 
 `nodes` has a second fault: its local `data = {}` hides the `data` module that the next
 lines use. Nothing in the repository calls it.

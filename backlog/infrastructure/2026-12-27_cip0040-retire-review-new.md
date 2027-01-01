@@ -2,10 +2,10 @@
 id: "2026-12-27_cip0040-retire-review-new"
 title: "Decide whether to remove review_new.py"
 category: "infrastructure"
-status: "Proposed"
+status: "In Progress"
 priority: "Low"
 created: "2026-12-27"
-last_updated: "2026-12-27"
+last_updated: "2027-01-01"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies: []
@@ -23,10 +23,10 @@ deleting later. No module in the package imports it.
 
 ## Acceptance Criteria
 
-- [ ] The decision and reason are recorded in CIP-0040
-- [ ] If removed, any behaviour worth keeping is in `review.py` first
-- [ ] If removed, `tests/test_create_viewer_dispatch.py` covers `review.py` only
-- [ ] If kept, the module says what it is for
+- [x] The decision and reason are recorded in CIP-0040
+- [x] If removed, any behaviour worth keeping is in `review.py` first
+- [x] If removed, `tests/test_create_viewer_dispatch.py` covers `review.py` only
+- [x] If kept, the module says what it is for (not kept)
 
 ## Implementation Notes
 
@@ -44,3 +44,8 @@ repositories for imports, which a search of this one cannot find.
 ### 2026-12-27
 
 Task created with Proposed status.
+
+### 2027-01-01
+
+Removed, with its two tests. A search of the local checkouts and notebooks found no other
+import. The equivalent tests for `review.py` remain.
