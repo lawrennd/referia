@@ -6,9 +6,10 @@ from .assess.compute import Compute
 from .assess.review import Reviewer
 from . import system
 
+from .util import dates
 from .util.jupyter import expand_cell
 
-def Scorer(index=None, data=None, user_file="_referia.yml", directory="."):
+def Scorer(index=None, data=None, user_file="_referia.yml", directory=".", run_date=None):
     """
     Return a CustomDataFrame object.
 
@@ -16,6 +17,10 @@ def Scorer(index=None, data=None, user_file="_referia.yml", directory="."):
     :type user_file: str
     :param directory: The directory to look for the user file in.
     :type directory: str
+    :param run_date: The date to give the flow, a ``datetime.date`` (CIP-0046). By
+        default, today's date in UTC. A flow that sets its own keeps it.
+        It is not used if *data* is given, because that is already loaded.
+    :type run_date: datetime.date
     :return: The CustomDataFrame object.
     """
 
@@ -25,7 +30,7 @@ def Scorer(index=None, data=None, user_file="_referia.yml", directory="."):
     )
     
     if data is None:
-        data = CustomDataFrame.from_flow(interface)
+        data = CustomDataFrame.from_flow(interface, run_date=run_date or dates.utc_today())
     if index is None:
         index = data.index[0]
     sys = system.Sys(interface)
