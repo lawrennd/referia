@@ -276,6 +276,7 @@ def _validate_checks_declaration(
     from referia.assess.stage_checks import (
         CheckSpecError,
         check_columns,
+        expected_count,
         parse_checks,
         read_check_store,
         store_path,
@@ -291,7 +292,7 @@ def _validate_checks_declaration(
             base, line_no, context, "invalid_checks", f"checks: {exc}",
             "Give each check a unique name, a store, a measure (rows, missing, "
             "distinct, min, max, value or items; all but rows need a column) and at "
-            "least one of expect, min, max or max_change.",
+            "least one of expect, expect_from, min, max or max_change.",
         )
         return
 
@@ -306,6 +307,15 @@ def _validate_checks_declaration(
                 base, line_no, context, "unknown_check_store",
                 f"check {check.name!r} measures {check.store!r}, which this stage does not declare",
                 f"Name one of this stage's stores (declared: {known}).",
+            )
+            return
+        try:
+            expected_count(check, yml_path.parent)
+        except ValueError as exc:
+            _set_check_error(
+                base, line_no, context, "unknown_check_count",
+                f"check {check.name!r}: {exc}",
+                "Name the study's choices file and one of its products, or use expect.",
             )
             return
         path = store_path(yml_path.parent, check.store)

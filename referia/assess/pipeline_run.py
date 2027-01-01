@@ -53,6 +53,7 @@ from referia.assess.stage_checks import (
     CheckSpecError,
     StageCheck,
     evaluate_check,
+    expected_count,
     latest_accepted_value,
     parse_checks,
 )
@@ -499,6 +500,12 @@ def plan_run(
                 plan.checks = parse_checks(meta.get("checks"))
             except CheckSpecError as exc:
                 raise PipelineRunError(f"{sid}: {exc}") from exc
+            for check in plan.checks:
+                # A mistake in the choices file is found now, not after the stage has run.
+                try:
+                    expected_count(check, Path(path).parent)
+                except ValueError as exc:
+                    raise PipelineRunError(f"{sid}: check {check.name!r}: {exc}") from exc
         if plan.run and count_rows and plan.execute:
             try:
                 reviewer = open_stage(path)
