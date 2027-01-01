@@ -19,6 +19,7 @@ Contents
    installation
    quickstart
    usage/config_dialect
+   usage/local_documents
    usage/catalog_schedule
    usage/run_records
    modules/assess
