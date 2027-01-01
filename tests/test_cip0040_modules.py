@@ -1,4 +1,4 @@
-"""Modules split out of the web routes stand on their own (CIP-0040)."""
+"""Modules split out of the routes and the reviewer stand on their own (CIP-0040)."""
 
 import ast
 import importlib
@@ -18,6 +18,7 @@ MOVED = {
     "referia.web.reviewers": "referia.web.routes",
     "referia.web.directory": "referia.web.routes",
     "referia.web.populate": "referia.web.routes",
+    "referia.assess.record_documents": "referia.assess.web_review",
 }
 
 
@@ -72,6 +73,9 @@ def test_does_not_import_the_module_it_came_from(module, origin):
 def test_old_imports_give_the_same_objects(module, origin):
     new, old = importlib.import_module(module), importlib.import_module(origin)
     names = [name for name in _names_defined(module) if name != "log"]
+    if module == "referia.assess.record_documents":
+        # The rest were methods, and have new names and arguments.
+        names = ["DOCUMENT_KINDS", "LOCAL_FILE_KINDS", "_pdf_page_count"]
     assert names
     for name in names:
         assert getattr(old, name) is getattr(new, name), name
