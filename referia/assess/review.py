@@ -51,6 +51,7 @@ from lynguine.config.context import Context
 from lynguine.assess.display import WidgetCluster, DisplaySystem
 
 
+from ..util import dates
 from ..util.widgets import (
     IntSlider, FloatSlider, Checkbox, RadioButtons, Text, Textarea, IntText,
     Combobox, Dropdown, Label, HTML, HTMLMath, DatePicker, Markdown, Flag,
@@ -1383,14 +1384,14 @@ class Reviewer(DisplaySystem):
 
         # Update timestamp field.
         log.debug(f"Updating timestamp field.")
-        today_val = pd.to_datetime("today")
+        now = dates.utc_timestamp()
 
         # Set the modified field
         modified_suffix = self._interface["modified_suffix"]
         modified_field = column + "_" + modified_suffix
         self._data.set_dtype(modified_field, "datetime64[ns]")
         self.set_column(modified_field)
-        self.set_value(today_val, trigger_update=False)
+        self.set_value(now, trigger_update=False)
 
         # Set the created field
         log.debug(f"Setting created field.")
@@ -1399,7 +1400,7 @@ class Reviewer(DisplaySystem):
         self._data.set_dtype(created_field, "datetime64[ns]")
         if data.empty(self._data.get_value_column(created_field)):
             self.set_column(created_field)
-            self.set_value(today_val, trigger_update=False)
+            self.set_value(now, trigger_update=False)
 
         
         # Combinator is a combined field based on others
