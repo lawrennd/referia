@@ -522,7 +522,7 @@ def _one_stage_plan(root: Path) -> RunPlan:
 def _step(*records, saved_ok=True, target="out"):
     return SimpleNamespace(
         missing_compute_spec=False, n_total=1, n_ok=1, n_fail=0, n_skipped=0,
-        failures={}, records=list(records), stopped=False, saved_ok=saved_ok, target=target,
+        failures={}, records=list(records), stopped=False, saved_ok=saved_ok, target=target, cleared=[], kept=[],
     )
 
 

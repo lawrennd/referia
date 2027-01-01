@@ -464,11 +464,18 @@ class RunRecord:
         ok: int = 0,
         failed: int = 0,
         skipped: int = 0,
+        cleared: int = 0,
+        kept: int = 0,
+        still_marked: int = 0,
         add: bool = False,
         errors: list | None = None,
         write: bool = True,
     ) -> None:
         """Set (or with *add*, increase) the row counts for one button.
+
+        *cleared* rows had their result emptied because their input is empty.
+        *kept* rows have a result and no input, and *still_marked* rows are
+        marked out of date after the run. Each is written when it is not zero.
 
         *errors* is the grouped failure-cause list from
         :func:`referia.assess.pipeline_run.failure_causes` (CIP-0034).
@@ -487,6 +494,14 @@ class RunRecord:
             button["rows_ok"] = int(ok)
             button["rows_failed"] = int(failed)
             button["rows_skipped"] = int(skipped)
+        for key, count in (
+            ("rows_cleared", cleared), ("rows_kept", kept), ("rows_still_marked", still_marked)
+        ):
+            count = int(count) + (int(button.get(key) or 0) if add else 0)
+            if count:
+                button[key] = count
+            else:
+                button.pop(key, None)
         if run is None:
             button["rows_run"] = button["rows_ok"] + button["rows_failed"]
         else:

@@ -1,10 +1,10 @@
 ---
 id: "2026-12-31_ticked-rows-with-empty-input-keep-old-results"
 title: "A row marked for refresh keeps its old result when its input is now empty"
-status: "Proposed"
+status: "In Progress"
 priority: "High"
 created: "2026-12-31"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 category: "bugs"
 related_cips: ["002D"]
 owner: "Neil Lawrence"
@@ -48,13 +48,13 @@ pattern are still exposed.
 
 ## Acceptance Criteria
 
-- [ ] After a run, a ticked row whose input is empty no longer holds a result made from an earlier input, and its box is cleared
-- [ ] The same holds with `--refresh` and for the single-row button on the page
-- [ ] A row with an empty input and no result is still skipped, and is not counted as work to do
-- [ ] Clearing a row makes no external call
-- [ ] The dry run and the run summary say how many rows were, or will be, cleared
-- [ ] A run cannot be reported as complete, without a warning, while rows of a stage it ran are still marked out of date
-- [ ] The case above is a test, and it fails without the fix
+- [x] After a run, a row ticked by the stage's check whose input is empty no longer holds a result made from an earlier input, and its box is cleared
+- [x] The same holds with `--refresh` and for the single-row button on the page
+- [x] A row with an empty input and no result is still skipped, and is not counted as work to do
+- [x] Clearing a row makes no external call
+- [x] The dry run and the run summary say how many rows were, or will be, cleared
+- [x] A run cannot be reported as complete, without a warning, while rows of a stage it ran are still marked out of date
+- [x] The case above is a test, and it fails without the fix
 
 ## Implementation Notes
 
@@ -75,6 +75,23 @@ pattern are still exposed.
 - Backlog: `2026-12-22_populate-badge-counts-empty-rows` (how rows with no input are counted)
 
 ## Progress Updates
+
+### 2027-01-01
+
+Decided: clear a result only when a compute marked the row. If a person ticked the box, keep the
+result and warn.
+
+- The stored box does not say who ticked it, and a check may keep a tick made by hand. So the
+  check that writes the box is run again for the row, without storing anything and without
+  being told that the box is ticked. Edit timestamps were not used, because they are also
+  written when a populate clears the box.
+- Kept as well: rows of a stage with no check, or whose check calls a service, has no declared
+  effect or fails, and with `--refresh`, rows whose box is not ticked. Each is in the warning.
+- The fields are emptied first and the box last. Emptied fields get no edit timestamps.
+- `grain: corpus` buttons are left alone, because one row's input does not decide their result.
+- Also fixed: a run recorded too few `rows_skipped`, by the number of rows in its last batch.
+- Not changed: the row record of a cleared value stays in `_runs/records` until the row is run
+  again.
 
 ### 2026-12-31
 

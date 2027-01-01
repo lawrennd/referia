@@ -125,11 +125,13 @@ from referia.assess.run_record import SOURCE_PAGE, RunRecord, new_run_id
 from referia.assess.variants import SharedStoreError
 from referia.assess.runner import (
     build_populate_compute_spec as _build_populate_compute_spec,
+    clear_empty_input_result as _clear_empty_input_result,
     clear_refresh_if as _clear_refresh_if,
     column_series as _column_series,
     compute_output_fields as _compute_output_fields,
     count_empty_inputs as _count_empty_inputs,
     count_filled_target as _count_filled_target,
+    find_empty_input_results as _find_empty_input_results,
     flush_after_populate_batch,
     is_persisted_cache_target as _is_persisted_cache_target,
     is_stage_unfinished_in_run,
@@ -3242,7 +3244,7 @@ def _new_page_record(root, stage_id, path, reviewer) -> RunRecord:
 
 
 def _record_page_populate(
-    request, reviewer, field: str, *, ok: bool, error: str | None = None
+    request, reviewer, field: str, *, ok: bool, error: str | None = None, cleared: bool = False
 ) -> str | None:
     """Write a one-row ``_runs/<run_id>/run.yml`` for a single page populate; return its run id."""
     try:
@@ -3253,7 +3255,8 @@ def _record_page_populate(
         record = _new_page_record(root, stage_id, path, reviewer)
         record.stage_code(stage_id, reviewer, write=False)
         record.button_counts(
-            stage_id, field, total=1, ok=int(ok), failed=int(not ok), write=False
+            stage_id, field, total=1, ok=int(ok and not cleared), failed=int(not ok),
+            cleared=int(cleared), write=False,
         )
         if ok:
             record.stage_saved(stage_id, write=False)
@@ -3275,6 +3278,8 @@ def _record_page_populate_all(
     n_fail: int = 0,
     n_skipped: int = 0,
     n_total: int = 0,
+    n_cleared: int = 0,
+    n_kept: int = 0,
     saved_ok: bool = True,
     final: bool = False,
 ) -> dict:
@@ -3315,10 +3320,12 @@ def _record_page_populate_all(
             total=n_total,
             ok=keys["run_ok"],
             failed=keys["run_fail"],
-            skipped=max(0, int(n_skipped) - prior_ok),
+            skipped=max(0, int(n_skipped) - prior_ok - int(n_cleared)),
+            cleared=n_cleared,
+            kept=n_kept,
             write=False,
         )
-        if saved_ok and (n_ok or n_fail):
+        if saved_ok and (n_ok or n_fail or n_cleared):
             record.stage_saved(stage_id, write=False)
         if not saved_ok:
             record.finish("failed", "batch not saved")
@@ -3338,6 +3345,24 @@ def _record_page_populate_all(
     except Exception as exc:
         log.warning("Could not record populate-all run for %r: %s", field, exc)
     return keys
+
+
+_KEPT_RESULT_REASON = "no check marked it out of date"
+
+
+def _empty_input_notes_html(n_cleared: int, n_kept: int) -> str:
+    """Say how many results were cleared, or kept, because their input is empty."""
+    notes = ""
+    if n_cleared:
+        notes += (
+            f'<span class="status-ok">{int(n_cleared)} cleared: the input is now empty.</span>'
+        )
+    if n_kept:
+        notes += (
+            f'<span class="status-warning">{int(n_kept)} row(s) have a result but no input, '
+            f"and it is kept because {_KEPT_RESULT_REASON}.</span>"
+        )
+    return notes
 
 
 def _run_populate_all_and_respond(
@@ -3369,6 +3394,9 @@ def _run_populate_all_and_respond(
     n_total = len(working)
     populated: list = []
     saved_ok = True
+    # Counted over the batches of one pass, which a pause does not end.
+    n_cleared = int(remembered.get("n_cleared", 0) or 0) if remembered.get("in_pass") else 0
+    n_kept = int(remembered.get("n_kept", 0) or 0) if paused else 0
 
     if not paused:
         step = run_populate_step_batch(
@@ -3389,7 +3417,9 @@ def _run_populate_all_and_respond(
         n_skipped = step.n_skipped
         n_classified = step.n_classified
         n_empty = step.n_empty
-        populated = step.populated
+        populated = [*step.cleared, *step.populated]
+        n_cleared += len(step.cleared)
+        n_kept = len(step.kept)
         seen = step.overwrite_seen
         saved_ok = step.saved_ok
     else:
@@ -3408,6 +3438,7 @@ def _run_populate_all_and_respond(
             run_keys = _record_page_populate_all(
                 request, reviewer, field, remembered, paused=False,
                 n_ok=n_ok, n_fail=n_fail, n_skipped=n_skipped, n_total=n_total,
+                n_cleared=n_cleared, n_kept=n_kept,
                 saved_ok=saved_ok, final=True,
             )
             _remember_populate_progress(reviewer, field, {**remembered, **run_keys})
@@ -3424,6 +3455,7 @@ def _run_populate_all_and_respond(
     run_keys = _record_page_populate_all(
         request, reviewer, field, remembered, paused=paused,
         n_ok=n_ok, n_fail=n_fail, n_skipped=n_skipped, n_total=n_total,
+        n_cleared=n_cleared, n_kept=n_kept,
         saved_ok=saved_ok, final=not chain,
     )
     if not paused and saved_ok:
@@ -3435,6 +3467,9 @@ def _run_populate_all_and_respond(
         "n_classified": n_classified,
         "n_empty": n_empty,
         "n_total": n_total,
+        "n_cleared": n_cleared,
+        "n_kept": n_kept,
+        "in_pass": chain or paused,
         **run_keys,
     }
     if not skip_filled:
@@ -3456,6 +3491,7 @@ def _run_populate_all_and_respond(
         paused=paused,
         chain=chain,
     )
+    chip += _empty_input_notes_html(n_cleared, n_kept)
     if not saved_ok:
         chip += (
             '<span class="status-error">&#10007; Batch not saved to disk; '
@@ -3502,6 +3538,7 @@ def _run_populate_and_respond(
                 f"{html.escape(_populate_once_blocked_message(btn_spec))}</span>"
             )
 
+    clearing = False
     skip_empty = _populate_skip_empty_field(btn_spec)
     if skip_empty:
         try:
@@ -3509,20 +3546,41 @@ def _run_populate_and_respond(
         except Exception:
             points = None
         if not _populate_input_nonempty(points):
-            return HTMLResponse(
-                '<span class="status-warning">No points to classify.</span>'
+            index = reviewer.get_index()
+            found = _find_empty_input_results(
+                reviewer, field, btn_spec, [index],
+                ticked={index} if _refresh_if_checked(reviewer, btn_spec) else set(),
             )
+            if found.kept:
+                return HTMLResponse(
+                    '<span class="status-warning">No input. The result is kept because '
+                    f"{_KEPT_RESULT_REASON}.</span>"
+                )
+            if not found.to_clear:
+                return HTMLResponse(
+                    '<span class="status-warning">No points to classify.</span>'
+                )
+            clearing = True
+            updated_cols = [*updated_cols, _populate_refresh_if_field(btn_spec)]
 
     try:
         with collect_row_records() as row_records:
-            reviewer.run_populate({"compute": compute_spec})
+            if clearing:
+                _clear_empty_input_result(reviewer, field, btn_spec)
+            else:
+                reviewer.run_populate({"compute": compute_spec})
         _clear_refresh_if(reviewer, btn_spec)
     except Exception as exc:
         _log_route_error("Populate", exc, field=field)
         _record_page_populate(request, reviewer, field, ok=False, error=type(exc).__name__)
         return HTMLResponse(_user_error_html("Populate"))
-    run_id = _record_page_populate(request, reviewer, field, ok=True)
+    run_id = _record_page_populate(request, reviewer, field, ok=True, cleared=clearing)
     _queue_page_row_records(reviewer, row_records, run_id)
+    status_html = (
+        '<span class="status-ok">&#10003; Cleared: the input is now empty.</span>'
+        if clearing
+        else _populate_status_html(reviewer, updated_cols, button_field=field)
+    )
 
     try:
         layout = reviewer.get_display_layout()
@@ -3541,7 +3599,7 @@ def _run_populate_and_respond(
             row_index = reviewer.get_index()
         except Exception:
             row_index = None
-        parts = [_populate_status_html(reviewer, updated_cols, button_field=field)]
+        parts = [status_html]
         if row_index is not None:
             parts.extend(_listing_row_oob_parts(reviewer, [row_index], path_prefix))
         # Row buttons target the panel; retarget so loaded pages survive.
@@ -3558,7 +3616,7 @@ def _run_populate_and_respond(
         except Exception:
             pass
 
-    parts = [_populate_status_html(reviewer, updated_cols, button_field=field)]
+    parts = [status_html]
     # Dedupe OOB fragments by DOM id so multiple updated_cols watching the
     # same Plotly pane / chrome dropdown do not fight HTMX.
     oob_by_id: dict[str, str] = {}

@@ -34,6 +34,9 @@ from referia.assess.runner import (
     plan_populate_button,
     read_stop_request,
     records_saved_by_flush,
+    kept_rows_warning,
+    name_rows,
+    rows_still_marked,
     run_populate_all_rows,
 )
 from referia.assess.row_records import stage_records_path, write_stage_records
@@ -163,6 +166,10 @@ class StageResult:
     checks: list[dict[str, Any]] = dc_field(default_factory=list)
     saved: bool = False
     error: str | None = None
+    # Rows whose result was emptied because their input is now empty.
+    n_cleared: int = 0
+    # Rows that may hold an out-of-date result after the run, in words.
+    warnings: list[str] = dc_field(default_factory=list)
     # For a variant stage: whether its results now count as current.
     current: bool | None = None
 
@@ -709,6 +716,31 @@ def _write_saved_records(
         pending[:] = [r for r in pending if id(r) not in written]
 
 
+def _note_rows_still_marked(
+    reviewer: Any,
+    stage_id: str,
+    finished: Sequence[tuple[dict, Any, dict[str, Any]]],
+    sres: StageResult,
+    record: RunRecord,
+) -> None:
+    """Warn about rows that the run left marked out of date.
+
+    Failed rows and kept rows are reported already, so they are left out.
+    """
+    reported: set[Any] = set()
+    for _spec, out, _counts in finished:
+        reported.update(out.failures, out.kept)
+    for spec, out, counts in finished:
+        rows = rows_still_marked(reviewer, spec, apart_from=reported)
+        if not rows:
+            continue
+        reported.update(rows)
+        record.button_counts(stage_id, out.field, **counts, still_marked=len(rows))
+        sres.warnings.append(
+            f"{out.field}: {len(rows)} row(s) are still marked out of date: {name_rows(rows)}"
+        )
+
+
 def execute_run(
     plan: RunPlan,
     *,
@@ -812,6 +844,7 @@ def execute_run(
             record.stage_code(stage.id, reviewer)
             pending_records: list = []  # rows whose record is not written yet
             stopped = False
+            finished: list[tuple[dict, Any, dict[str, Any]]] = []
             for spec in reviewer.resolve_execute_specs():
                 if _stop_requested(plan.root, lock.run_id):
                     stopped = True
@@ -867,15 +900,20 @@ def execute_run(
                     if out.failures
                     else []
                 )
-                record.button_counts(
-                    stage.id,
-                    field,
-                    total=out.n_total,
-                    ok=out.n_ok,
-                    failed=out.n_fail,
-                    skipped=out.n_skipped,
-                    errors=causes or None,
-                )
+                counts = {
+                    "total": out.n_total,
+                    "ok": out.n_ok,
+                    "failed": out.n_fail,
+                    "skipped": max(0, out.n_skipped - len(out.cleared)),
+                    "cleared": len(out.cleared),
+                    "kept": len(out.kept),
+                    "errors": causes or None,
+                }
+                record.button_counts(stage.id, field, **counts)
+                finished.append((spec, out, counts))
+                sres.n_cleared += len(out.cleared)
+                if out.kept:
+                    sres.warnings.append(kept_rows_warning(field, out.kept))
                 sres.executed.append(field)
                 sres.n_ok += out.n_ok
                 sres.n_fail += out.n_fail
@@ -884,13 +922,17 @@ def execute_run(
                     sres.failure_causes[field] = causes
                 emit(
                     "button_finished",
-                    {"stage": stage.id, "field": field, "n_ok": out.n_ok, "n_fail": out.n_fail},
+                    {"stage": stage.id, "field": field, "n_ok": out.n_ok, "n_fail": out.n_fail,
+                     "n_cleared": len(out.cleared)},
                 )
                 if out.stopped:
                     stopped = True
                     break
             if not stopped and _stop_requested(plan.root, lock.run_id):
                 stopped = True
+            if not stopped:
+                # After every button, because two buttons can share one box.
+                _note_rows_still_marked(reviewer, stage.id, finished, sres, record)
             if variant is not None:
                 _check_variant_writes(plan.root, stage.id, stage.path, stage_metas.get(stage.id, {}))
             reviewer.save_flows()
@@ -911,7 +953,7 @@ def execute_run(
             emit(
                 "stage_saved",
                 {"stage": stage.id, "n_ok": sres.n_ok, "n_fail": sres.n_fail,
-                 "executed": list(sres.executed)},
+                 "executed": list(sres.executed), "warnings": list(sres.warnings)},
             )
             if stage.checks:
                 reviewer = None  # checks re-read the saved stores
@@ -939,7 +981,7 @@ def execute_run(
                     lock.run_id,
                     inputs_read,
                     refreshed=bool(plan.refresh),
-                    recomputed=sres.n_ok > 0,
+                    recomputed=sres.n_ok > 0 or sres.n_cleared > 0,
                     code=code_run,
                 )
         else:

@@ -44,6 +44,7 @@ from referia.assess.run_record import RunRecord
 from referia.assess.runner import (
     STOP_MODES,
     RunNotActiveError,
+    kept_rows_warning,
     read_active_run_lock,
     read_run_status,
     request_run_stop,
@@ -142,7 +143,9 @@ def _plan_html(plan: RunPlan, name: str) -> str:
         for button in stage.buttons:
             ext = " [external]" if button.has_external_effect else ""
             parts.append(
-                f"{button.field}: {button.n_to_run} of {button.n_total} row(s) to run{ext}"
+                f"{button.field}: {button.n_to_run} of {button.n_total} row(s) to run"
+                + (f", {len(button.to_clear)} to clear (input now empty)" if button.to_clear else "")
+                + ext
             )
         if stage.error:
             parts.append("rows not counted (inputs not ready)")
@@ -172,6 +175,12 @@ def _plan_html(plan: RunPlan, name: str) -> str:
             + ", ".join(plan.uncounted_external_stages)
             + "."
         )
+    warnings += [
+        f"{stage.id}/{kept_rows_warning(button.field, button.kept)}."
+        for stage in plan.run_stages
+        for button in stage.buttons
+        if button.kept
+    ]
     for stage_id, by_field in plan.unregistered_functions.items():
         for field, functions in by_field.items():
             warnings.append(
@@ -297,6 +306,25 @@ def _known_run_id(request: Request, root: Path, requested: str) -> str | None:
     return None
 
 
+def _old_rows_html(root: Path, run_id: str) -> str:
+    """Warn about rows that the run cleared, kept or left marked, from its run.yml."""
+    record = RunRecord.load(root, run_id)
+    if record is None:
+        return ""
+    notes = []
+    for stage in record.data.get("stages") or []:
+        for button in (stage.get("buttons") or []) if isinstance(stage, dict) else []:
+            name = f"{stage.get('id')}/{button.get('field')}"
+            for key, text in (
+                ("rows_cleared", "cleared, because the input is now empty"),
+                ("rows_kept", "have a result but no input; the result was kept"),
+                ("rows_still_marked", "still marked out of date"),
+            ):
+                if button.get(key):
+                    notes.append(f"{name}: {int(button[key])} row(s) {text}.")
+    return "".join(f'<p class="run-warning">{_esc(note)}</p>' for note in notes)
+
+
 def _failed_checks_html(root: Path, run_id: str) -> str:
     """List the run's checks that did not pass, from its run.yml (CIP-0030)."""
     record = RunRecord.load(root, run_id)
@@ -410,6 +438,7 @@ def _status_html(request: Request, root: Path, name: str, run_id: str | None) ->
         _processes(request).pop(run_id, None)
         if status.get("error"):
             lines.append(f'<p class="status-error">{_esc(status["error"])}</p>')
+        lines.append(_old_rows_html(root, run_id))
         lines.append(_failed_checks_html(root, run_id))
         lines.append('<a class="widget-button" href="">Reload page</a>')
         return f'<div class="run-status run-{_esc(state)}">{"".join(lines)}</div>'
