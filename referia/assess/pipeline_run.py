@@ -18,6 +18,7 @@ import gc
 import logging
 import os
 from dataclasses import dataclass, field as dc_field
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -56,6 +57,7 @@ from referia.assess.stage_checks import (
     parse_checks,
 )
 from referia.config.candidates import resolve_candidate_paths
+from referia.util import dates
 
 log = logging.getLogger(__name__)
 
@@ -111,6 +113,8 @@ class RunPlan:
     counted: bool = False
     # The ``variant.yml`` manifest when *root* is a ``_variants/<name>/`` folder (CIP-002F).
     variant: dict[str, Any] | None = None
+    # The date that every stage is planned and run with (CIP-0046).
+    run_date: date = dc_field(default_factory=lambda: dates.utc_today())
 
     @property
     def run_stages(self) -> list[StagePlan]:
@@ -273,6 +277,7 @@ def open_stage_reviewer(
     *,
     compute_profile: str | None = None,
     candidate_paths: Sequence[str] | None = None,
+    run_date: date | None = None,
 ):
     """Open one stage from disk the way the root server does.
 
@@ -301,19 +306,21 @@ def open_stage_reviewer(
             compute_profile, candidate_paths, project_root
         ),
         project_root=project_root,
+        run_date=run_date,
     )
 
 
 Opener = Callable[[str], Any]
 
 
-def _default_opener(root: Path, compute_profile, candidate_paths) -> Opener:
+def _default_opener(root: Path, compute_profile, candidate_paths, run_date: date) -> Opener:
     def _open(stage_path: str):
         return open_stage_reviewer(
             stage_path,
             root,
             compute_profile=compute_profile,
             candidate_paths=candidate_paths,
+            run_date=run_date,
         )
 
     return _open
@@ -404,13 +411,18 @@ def plan_run(
     compute_profile: str | None = None,
     candidate_paths: Sequence[str] | None = None,
     opener: Opener | None = None,
+    run_date: date | None = None,
 ) -> RunPlan:
     """Order the study's stages and, with *count_rows*, dry-run each button.
+
+    *run_date* is the date that flows are given, by default today's in UTC.
+    :func:`execute_run` takes it from the plan, so both use the same one.
 
     Counting opens every stage in the run range from its current state on
     disk. A stage whose inputs an earlier stage in the run has yet to write
     may fail to open; its ``error`` records why and its counts stay empty.
     """
+    run_date = run_date or dates.utc_today()
     root_path = Path(root).expanduser().resolve()
     if not root_path.is_dir():
         raise PipelineRunError(f"study root {root_path} is not a directory")
@@ -463,7 +475,7 @@ def plan_run(
         # (it was refused above if the caller named it).
         run -= primary_only
         _refuse_unowned(variant, [s for s in scope if s in run])
-    open_stage = opener or _default_opener(root_path, compute_profile, candidate_paths)
+    open_stage = opener or _default_opener(root_path, compute_profile, candidate_paths, run_date)
 
     stages: list[StagePlan] = []
     registry_reviewer: Any | None = None
@@ -517,7 +529,8 @@ def plan_run(
     reviewer = registry_reviewer = None
     gc.collect()
     return RunPlan(
-        root=root_path, stages=stages, refresh=refresh, counted=count_rows, variant=variant
+        root=root_path, stages=stages, refresh=refresh, counted=count_rows, variant=variant,
+        run_date=run_date,
     )
 
 
@@ -738,7 +751,9 @@ def execute_run(
             f"--accept names no check in this run: {', '.join(unknown)}"
         )
 
-    open_stage = opener or _default_opener(plan.root, compute_profile, candidate_paths)
+    open_stage = opener or _default_opener(
+        plan.root, compute_profile, candidate_paths, plan.run_date
+    )
     emit = on_event or (lambda _event, _info: None)
     run_stages = plan.run_stages
     variant = plan.variant
@@ -766,6 +781,7 @@ def execute_run(
         lock.run_id,
         options={"refresh": bool(plan.refresh), "allow_partial": bool(allow_partial)},
         launched_by=launched_by,
+        run_date=plan.run_date,
     )
     if variant is not None:
         record.set_variant(variant["name"], variant["primary_root"])
@@ -792,6 +808,7 @@ def execute_run(
             )
             reviewer = open_stage(stage.path)
             record.stage_parameters(stage.id, reviewer, write=False)
+            record.stage_run_date(stage.id, reviewer, write=False)
             record.stage_code(stage.id, reviewer)
             pending_records: list = []  # rows whose record is not written yet
             stopped = False

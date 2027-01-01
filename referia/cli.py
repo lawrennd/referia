@@ -22,6 +22,16 @@ import time
 log = logging.getLogger(__name__)
 
 
+def _run_date(text: str):
+    """The value of ``--run-date``."""
+    from referia.util.dates import parse_iso_date
+
+    try:
+        return parse_iso_date(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="referia",
@@ -243,6 +253,17 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="STAGE",
         help="Run a single stage (same as --from STAGE --to STAGE).",
+    )
+    run.add_argument(
+        "--run-date",
+        dest="run_date",
+        type=_run_date,
+        default=None,
+        metavar="YYYY-MM-DD",
+        help=(
+            "Date to give the flows as run_date, for example to repeat an "
+            "earlier run (default: today's date in UTC) (CIP-0046)."
+        ),
     )
     run.add_argument(
         "--dry-run",
@@ -774,7 +795,7 @@ def _migrate(args):
 
 
 def _format_run_plan(plan) -> str:
-    lines = [f"Study root: {plan.root}"]
+    lines = [f"Study root: {plan.root}", f"Run date: {plan.run_date.isoformat()}"]
     for stage in plan.stages:
         if not stage.run:
             state = "missing output: " + ", ".join(stage.missing_outputs) if stage.missing_outputs else "saved"
@@ -819,6 +840,7 @@ def _format_run_plan(plan) -> str:
 def _run_plan_json(plan) -> dict:
     return {
         "root": str(plan.root),
+        "run_date": plan.run_date.isoformat(),
         "variant": (plan.variant or {}).get("name"),
         "n_external_rows": plan.n_external_rows,
         "uncounted_external_stages": plan.uncounted_external_stages,
@@ -940,6 +962,11 @@ def _run(args):
     """Implement ``referia run`` subcommand (CIP-002D; variants CIP-002F)."""
     import json
 
+    from referia.util import dates
+
+    # Taken once, so that every variant and stage has the same date (CIP-0046).
+    run_date = args.run_date or dates.utc_today()
+
     from referia.assess.pipeline_run import PipelineRunError, execute_run, plan_run
     from referia.assess.runner import RunAlreadyActiveError
     from referia.assess.snapshots import SnapshotError
@@ -991,6 +1018,7 @@ def _run(args):
             refresh=args.refresh,
             compute_profile=args.compute_profile,
             candidate_paths=args.candidate_paths,
+            run_date=run_date,
         )
 
     plans = []

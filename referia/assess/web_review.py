@@ -421,6 +421,7 @@ class WebReviewer:
         compute_profile: str | None = None,
         candidate_paths: list[str] | None = None,
         project_root: str | None = None,
+        run_date: date | None = None,
     ) -> None:
         import os
         from pathlib import Path
@@ -429,6 +430,7 @@ class WebReviewer:
 
         self._directory = str(Path(directory).resolve())
         self._operator_compute_profile = compute_profile
+        self._operator_run_date = run_date
         self._operator_candidate_paths = (
             list(candidate_paths) if candidate_paths is not None else None
         )
@@ -486,6 +488,7 @@ class WebReviewer:
                 compute_profile=self._operator_compute_profile,
                 candidate_paths=self._operator_candidate_paths,
                 project_root=self._operator_project_root,
+                run_date=self._operator_run_date,
             )
         finally:
             os.chdir(_orig)
@@ -1880,6 +1883,7 @@ class WebReviewer:
                 compute_profile=getattr(self, "_operator_compute_profile", None),
                 candidate_paths=getattr(self, "_operator_candidate_paths", None),
                 project_root=getattr(self, "_operator_project_root", self._directory),
+                run_date=getattr(self, "_operator_run_date", None),
             )
         finally:
             os.chdir(_orig)
