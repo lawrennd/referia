@@ -42,7 +42,14 @@ from referia.assess.variants import (
     variant_stage_states,
 )
 
-__all__ = ["STATE_LABELS", "FileCache", "pipeline_progress", "pipeline_state"]
+__all__ = [
+    "STATE_LABELS",
+    "FileCache",
+    "branch_folders",
+    "pipeline_progress",
+    "pipeline_state",
+    "rerun_command",
+]
 
 # Every state a cell can have, in the words shown to people.
 STATE_LABELS = {
@@ -67,10 +74,35 @@ def pipeline_progress(study_root: str | Path) -> list[dict[str, Any]]:
     Reads only ``lock.json`` and ``status.json`` of the primary run and of
     each variant folder.
     """
+    return [
+        run
+        for name, folder in branch_folders(study_root).items()
+        for run in _progress(name, folder)
+    ]
+
+
+def branch_folders(study_root: str | Path) -> dict[str, Path]:
+    """The folder of the primary run and of each variant that has been built."""
     root = Path(study_root).expanduser().resolve()
     folders = {PRIMARY_NAME: root}
     folders.update((name, folder) for name, _, folder in declared_and_built(root, []) if folder)
-    return [run for name, folder in folders.items() for run in _progress(name, folder)]
+    return folders
+
+
+def rerun_command(branch: Mapping[str, Any]) -> tuple[str, str] | None:
+    """``("To rerun" or "To run", command)`` for a branch that needs it, or ``None``.
+
+    The primary run never does, because referia cannot tell whether it is current.
+    """
+    if branch["primary"] or not branch["declared"]:
+        return None
+    states = {cell["state"] for cell in branch["cells"].values()}
+    command = f"referia run --variant {branch['name']}"
+    if "out_of_date" in states:
+        return "To rerun", f"{command} --refresh"
+    if "not_run" in states:
+        return "To run", command
+    return None
 
 
 def pipeline_state(

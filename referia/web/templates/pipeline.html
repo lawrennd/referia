@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipeline: {{ study }}</title>
+<link rel="stylesheet" href="/static/pipeline.css?v={{ cache_bust }}">
+<script src="https://unpkg.com/htmx.org@2.0.0" crossorigin="anonymous"></script>
+</head>
+<body hx-headers='{"X-Referia-Token": "{{ page_token }}"}'>
+<p class="back"><a href="/">&larr; Back to the study</a></p>
+<h1>Pipeline: {{ study }}</h1>
+{% if variant %}
+<p>This folder is one variant of a study. The pipeline page belongs to the primary study, and
+shows all its variants together. Serve that study to see it.</p>
+{% else %}
+{% include "pipeline_progress.html" %}
+<p id="page-error" class="problem" role="alert" hidden></p>
+<div id="pipeline-results" hx-post="{{ url }}/state" hx-vals='{"part": "results"}'
+     hx-trigger="load, check, pipeline-changed from:body" hx-indicator="#checking">
+  <p>Checking which results are up to date&hellip;</p>
+</div>
+<p class="again">
+  <button type="button" onclick="htmx.trigger('#pipeline-results', 'check')">Check again</button>
+  <span id="checking" class="htmx-indicator" role="status">Checking&hellip;</span>
+</p>
+<script>
+(function () {
+  var chosen = null;
+
+  /* Show why one cell has its state. The choice outlives a refresh of the grid. */
+  function choose(key, move) {
+    var detail = document.getElementById("detail-" + key);
+    if (!detail) return;
+    chosen = key;
+    document.querySelectorAll(".cell-detail").forEach(function (el) { el.hidden = el !== detail; });
+    document.querySelectorAll(".cell").forEach(function (el) {
+      el.setAttribute("aria-pressed", el.dataset.key === key ? "true" : "false");
+    });
+    if (move) document.getElementById("cell-details").scrollIntoView({block: "nearest"});
+  }
+  document.addEventListener("click", function (evt) {
+    var el = evt.target.closest("[data-key]");
+    if (!el) return;
+    evt.preventDefault();
+    choose(el.dataset.key, true);
+  });
+  document.addEventListener("htmx:afterSettle", function (evt) {
+    if (evt.target.id === "pipeline-results" && chosen) choose(chosen, false);
+  });
+
+  var error = document.getElementById("page-error");
+  function say(text) { error.textContent = text; error.hidden = !text; }
+  document.addEventListener("htmx:sendError", function () {
+    say("The server is not answering. What is shown here may be old.");
+  });
+  document.addEventListener("htmx:responseError", function (evt) {
+    say(evt.detail.xhr.status === 403
+      ? "The server refused, because this page is from before it was restarted. Reload the page."
+      : "The server could not do that. Its log has the details.");
+  });
+  document.addEventListener("htmx:afterOnLoad", function () { say(""); });
+})();
+</script>
+{% endif %}
+</body>
+</html>
