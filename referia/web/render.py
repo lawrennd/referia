@@ -1753,6 +1753,49 @@ def render_populate_all_button(
     )
 
 
+def render_populate_all_question(label: str, field: str, question: Any) -> str:
+    """Status-bar question before a populate-all, from a ``BulkQuestion``.
+
+    "Continue" sends back the number of rows that was shown, so the server asks
+    again if more have come into view since.
+    """
+    col_url = _html.escape(_url_path_segment(field), quote=True)
+    n = int(question.n_rows)
+    scope = "." if question.filtered else ", with no filter set."
+    parts = [
+        f"<strong>{_html.escape(str(label))}</strong> will run on "
+        f"{n:,} row{'' if n == 1 else 's'}{scope}"
+    ]
+    if question.external:
+        parts.append("It uses an outside service.")
+    if question.unknown:
+        parts.append("It does not say whether it uses an outside service.")
+    if question.n_replaced:
+        k = int(question.n_replaced)
+        parts.append(
+            f"It replaces the result{'' if k == 1 else 's'} in {k:,} of them."
+        )
+    if question.note:
+        parts.append(_html.escape(str(question.note)))
+    return (
+        f'<div id="populate-all-question" class="status-warning populate-progress">'
+        f"<span>{' '.join(parts)}</span>"
+        f'<button type="button" class="populate-confirm" '
+        f'hx-post="/populate-all/{col_url}" hx-vals="{_confirmed_vals(n)}" '
+        f'hx-target="#status-bar" hx-swap="innerHTML" '
+        f'hx-disabled-elt="this">Continue</button>'
+        f'<button type="button" class="populate-cancel" '
+        f"onclick=\"var b=this.closest('.status-bar');b.innerHTML='';"
+        f"b.classList.remove('visible')\">Cancel</button>"
+        f"</div>"
+    )
+
+
+def _confirmed_vals(n: int) -> str:
+    """Escaped ``hx-vals`` naming how many rows the person agreed to."""
+    return _html.escape(json.dumps({"confirmed": int(n)}), quote=True)
+
+
 def render_populate_progress_chip(
     *,
     label: str,
@@ -1766,29 +1809,33 @@ def render_populate_progress_chip(
     filled_label: str = "classified",
     paused: bool = False,
     chain: bool = False,
+    confirmed: int = 0,
 ) -> str:
     """Status-bar chip for CIP-0021 rolling populate-all.
 
     Phrase text and paths stay out (CIP-000E). ``chain`` adds
     ``hx-trigger="load delay:50ms"`` so HTMX POSTs the next batch.
+    *confirmed* is the number of rows agreed to; the next batch, Pause and
+    Resume send it on, so that the question is asked once.
 
     ``html.escape`` (not the ``_escape`` wrapper) is the CodeQL-recognised
     sanitizer at this HTML sink.
     """
     col_url = _html.escape(_url_path_segment(field), quote=True)
     title = _html.escape(str(label))
+    vals = f'hx-vals="{_confirmed_vals(confirmed)}" ' if confirmed else ""
     body = (
         f"{title} {int(n_done)}/{int(n_total)} "
         f"({int(n_fail)} failed, {int(n_skipped)} complete)."
     )
     pause_or_resume = (
         f'<button type="button" class="populate-resume" '
-        f'hx-post="/populate-all/{col_url}" '
+        f'hx-post="/populate-all/{col_url}" {vals}'
         f'hx-target="#status-bar" hx-swap="innerHTML">Resume</button>'
         if paused
         else (
             f'<button type="button" class="populate-pause" '
-            f'hx-post="/populate-all/{col_url}/pause" '
+            f'hx-post="/populate-all/{col_url}/pause" {vals}'
             f'hx-target="#status-bar" hx-swap="innerHTML">Pause</button>'
         )
     )
@@ -1800,7 +1847,7 @@ def render_populate_progress_chip(
     chain_attrs = ""
     if chain and not paused:
         chain_attrs = (
-            f' hx-post="/populate-all/{col_url}"'
+            f' {vals}hx-post="/populate-all/{col_url}"'
             f' hx-trigger="load delay:50ms"'
             f' hx-target="#status-bar"'
             f' hx-swap="innerHTML"'

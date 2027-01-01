@@ -40,6 +40,8 @@ All routes share a ``WebReviewer`` instance stored in ``app.state.reviewer``.
 ``POST /populate-all/{field}``
     Run that PopulateButton on a batch of unfilled working-set rows
     (``args.batch``, default 10); return a progress chip in ``#status-bar``.
+    Asks first when many rows would use an outside service or lose a result;
+    form field ``confirmed`` is the number of rows agreed to.
 
 ``POST /populate-all/{field}/pause``
     Stop the rolling HTMX chain at a batch boundary; chip shows Resume.
@@ -133,6 +135,7 @@ from referia.assess.runner import (
     flush_after_populate_batch,
     is_persisted_cache_target as _is_persisted_cache_target,
     is_stage_unfinished_in_run,
+    populate_all_question,
     populate_batch_size as _populate_batch_size,
     populate_concurrency as _populate_concurrency,
     read_active_run_lock,
@@ -171,6 +174,7 @@ from referia.web.render import (
     render_viewer_tree,
     iter_spec_leaves,
     populate_all_chrome_html,
+    render_populate_all_question,
     render_populate_progress_chip,
     _populate_once,
     _populate_once_blocked_message,
@@ -2087,6 +2091,14 @@ async def populate_field(request: Request, field: str):
     )
 
 
+async def _confirmed_rows(request: Request) -> int:
+    """How many rows the person agreed to a populate-all running on; 0 if not asked."""
+    try:
+        return max(0, int(str((await request.form()).get("confirmed") or 0)))
+    except ValueError:
+        return 0
+
+
 @router.post("/populate-all/{field}/pause", response_class=HTMLResponse)
 async def pause_populate_all(request: Request, field: str):
     """CIP-0021: stop the rolling chain at a batch boundary."""
@@ -2103,6 +2115,7 @@ async def pause_populate_all(request: Request, field: str):
         request=request,
         templates=_templates(request),
         paused=True,
+        confirmed=await _confirmed_rows(request),
     )
 
 
@@ -2121,6 +2134,7 @@ async def populate_all_field(request: Request, field: str):
         btn_spec,
         request=request,
         templates=_templates(request),
+        confirmed=await _confirmed_rows(request),
     )
 
 
@@ -3349,8 +3363,13 @@ def _run_populate_all_and_respond(
     path_prefix: str = "",
     *,
     paused: bool = False,
+    confirmed: int = 0,
 ) -> HTMLResponse:
-    """Run at most ``args.batch`` rows via the shared populate runner; return a chip."""
+    """Run at most ``args.batch`` rows via the shared populate runner; return a chip.
+
+    Nothing runs until the person has agreed, where ``populate_all_question`` has
+    something to ask. *confirmed* is the number of rows they agreed to.
+    """
     compute_spec = _build_populate_compute_spec(btn_spec, field)
     if compute_spec is None:
         return HTMLResponse(
@@ -3363,9 +3382,15 @@ def _run_populate_all_and_respond(
     seen: set[str] = set()
     if not skip_filled:
         seen = {str(x) for x in (remembered.get("overwrite_seen") or [])}
-    _set_populate_paused(reviewer, field, bool(paused))
 
     working = _working_index_list(reviewer)
+    if not paused:
+        question = populate_all_question(
+            reviewer, field, btn_spec, working, overwrite_seen=seen
+        )
+        if question is not None and question.n_rows > confirmed:
+            return HTMLResponse(render_populate_all_question(label, field, question))
+    _set_populate_paused(reviewer, field, bool(paused))
     n_total = len(working)
     populated: list = []
     saved_ok = True
@@ -3455,6 +3480,7 @@ def _run_populate_all_and_respond(
         filled_label=_populate_filled_label(btn_spec),
         paused=paused,
         chain=chain,
+        confirmed=confirmed,
     )
     if not saved_ok:
         chip += (
@@ -4019,6 +4045,7 @@ async def root_pause_populate_all(request: Request, config_path: str, field: str
         templates=_templates(request),
         path_prefix=_config_path_prefix(config_path),
         paused=True,
+        confirmed=await _confirmed_rows(request),
     )
 
 
@@ -4037,6 +4064,7 @@ async def root_populate_all(request: Request, config_path: str, field: str):
         request=request,
         templates=_templates(request),
         path_prefix=_config_path_prefix(config_path),
+        confirmed=await _confirmed_rows(request),
     )
 
 
