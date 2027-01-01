@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_web-fetch-missing-pdf-on-open"
 title: "Show a box for a PDF that is not on disk, and fetch it when opened"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -33,7 +33,7 @@ not appear until the page was reloaded.
 - [x] A failed fetch gives its reason in the box, with a button to try again.
 - [x] A batch populate redraws the boxes of its rows, but not one being read.
 - [x] A view without `fetch:` behaves as before.
-- [ ] Merged to `main`.
+- [x] Merged to `main`.
 
 ## Implementation Notes
 
@@ -65,3 +65,5 @@ failure. The fetch is a POST, so that a link or a page load cannot start one.
 ### 2027-01-01
 
 Implemented on the branch `pdf-fetch-on-open`.
+
+Merged to `main` in GitHub PR 233.
