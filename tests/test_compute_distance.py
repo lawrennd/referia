@@ -1,4 +1,7 @@
-"""CIP-0016: document histograms, cost, MDS, tests (no POT required)."""
+"""CIP-0016: document histograms, cost, EMD, MDS, tests.
+
+Only ``test_real_distance_with_pot`` needs POT.
+"""
 
 import numpy as np
 import pytest
@@ -317,6 +320,47 @@ def test_missing_pot_raises_instead_of_returning_zeros(
             responsibilities=[[1.0, 0.0], [0.0, 1.0]],
             groups=groups,
         )
+
+
+def _page_distance_function():
+    """The function a review page calls by name, which comes from vongole."""
+    (entry,) = [
+        e
+        for e in Compute({"input": {}})._compute_functions_list()
+        if e["name"] == "run_document_distance_analysis"
+    ]
+    return entry["function"]
+
+
+def test_missing_pot_raises_for_the_function_pages_use(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "ot", None)
+    with pytest.raises(ImportError, match=r"POT is required.*\[distance\]"):
+        _page_distance_function()(
+            embeddings=[[1.0, 0.0], [0.0, 1.0]],
+            doc_ids=["A", "B"],
+            responsibilities=[[1.0, 0.0], [0.0, 1.0]],
+        )
+
+
+@pytest.mark.parametrize("page", [False, True])
+def test_real_distance_with_pot(page):
+    import os
+
+    # CI installs POT, so a missing POT there is a failure, not a skip.
+    if not os.environ.get("CI"):
+        pytest.importorskip("ot")
+    run = _page_distance_function() if page else run_document_distance_analysis
+    packed = run(
+        embeddings=[[1.0, 0.0], [1.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+        doc_ids=["A", "A", "B", "B"],
+        responsibilities=[[1.0, 0.0], [1.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+        min_mass=1.0,
+    )
+    # The topics are at right angles, so moving all mass costs 1. A is all topic 0
+    # and B is half of each, so half the mass moves.
+    np.testing.assert_allclose(packed[5], [[0.0, 0.5], [0.5, 0.0]], atol=1e-9)
 
 
 def test_facade_doc_group_and_phrase_groups(monkeypatch):

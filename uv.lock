@@ -5517,7 +5517,7 @@ wheels = [
 [[package]]
 name = "vongole"
 version = "0.1.0a12"
-source = { git = "https://github.com/lawrennd/vongole.git?branch=main#14d868257c4b60a1b6cccdd206b124bcdc1c7c16" }
+source = { git = "https://github.com/lawrennd/vongole.git?branch=main#89a5b47c1cd69ee598af34943aa5250cdd415e2e" }
 dependencies = [
     { name = "numpy" },
 ]
