@@ -2085,6 +2085,10 @@ class WebReviewer:
         ``order: 100`` on the whole-application ``localpdf`` moves it after
         the extracted sections.
 
+        A ``localpdf`` entry whose record names a file that is not on disk has
+        ``fetch: True`` when the view has a ``fetch:`` block; see
+        :meth:`fetch_record_document`.
+
         :return: List of ``kind``, ``n``, ``label``, ``exists`` dicts.
         """
         entries: list[dict] = []
@@ -2101,6 +2105,12 @@ class WebReviewer:
                     "label": str(label),
                     "exists": bool(path is not None and path.is_file()),
                 }
+                if (
+                    path is not None
+                    and not entry["exists"]
+                    and self._document_fetch_spec(kind, n) is not None
+                ):
+                    entry["fetch"] = True
                 if "visible_if" in view:
                     entry["visible_if"] = view["visible_if"]
                 if kind == "editpdf":
@@ -2170,6 +2180,66 @@ class WebReviewer:
             log.debug("Could not resolve %s[%s]: %s", kind, n, exc)
             return None
         return Path(path).expanduser() if path else None
+
+    def _document_fetch_spec(self, kind: str, n: int) -> dict | None:
+        """Return the ``fetch:`` compute entry of a ``localpdf`` view, if it has one."""
+        if kind != "localpdf":
+            return None
+        views = self._interface_section(kind)
+        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
+            return None
+        spec = views[n].get("fetch")
+        if not isinstance(spec, dict) or not spec.get("function"):
+            return None
+        return spec
+
+    def fetch_record_document(self, kind: str, n: int) -> tuple[bool, str]:
+        """Put the current record's document *n* on disk, if it is not there.
+
+        Runs the view's ``fetch:`` block, a compute entry such as::
+
+            localpdf:
+              - field: pdf_file
+                directory: files/pdf
+                fetch:
+                  function: fetch_pdf
+                  row_args: {url: pdf_url, pdf_file: pdf_file}
+
+        The function saves the file at the path the view shows. Nothing is
+        written to the record, so opening a document leaves no unsaved change;
+        text the function returns is used only as the reason for a failure.
+
+        :return: Whether the file is now on disk, and the reason if it is not.
+        """
+        import os
+
+        path = self.get_record_document(kind, n)
+        if path is None:
+            return False, "the record names no file"
+        if path.is_file():
+            return True, ""
+        spec = self._document_fetch_spec(kind, n)
+        if spec is None:
+            return False, "the file is not on disk"
+        compute = self._data._compute
+        _orig = os.getcwd()
+        try:
+            os.chdir(self._directory)
+            # refresh: without it a filled output column would skip the call.
+            plan = compute.plan(self._data, {**spec, "refresh": True})
+            outcome = compute.call(plan)
+        finally:
+            os.chdir(_orig)
+        if not outcome.ok:
+            raise outcome.error
+        if path.is_file():
+            return True, ""
+        value = outcome.value
+        if isinstance(value, dict):
+            value = list(value.values())
+        if isinstance(value, (list, tuple)):
+            value = "; ".join(v for v in value if isinstance(v, str) and v)
+        return False, value if isinstance(value, str) else ""
 
     def allowed_roots_for_document(self, kind: str, n: int) -> list:
         """Directories that entry *n* of *kind* may legally serve from."""

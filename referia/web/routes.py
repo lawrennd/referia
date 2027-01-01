@@ -50,6 +50,10 @@ All routes share a ``WebReviewer`` instance stored in ``app.state.reviewer``.
 ``POST /edit-pdf/{n}``
     Ensure ``editpdf[n]`` is copied/extracted; return a download link.
 
+``POST /fetch-document/{kind}/{n}``
+    Run a ``localpdf`` entry's ``fetch:`` block when the file is not on disk;
+    return the PDF frame, or the reason and a button to try again.
+
 ``POST /redact-pdf/{n}``
     Ensure ``redactpdf[n]`` is term-redacted into ``storedirectory`` (source
     untouched); return a download link and zero-match warnings.
@@ -157,7 +161,9 @@ from referia.web.render import (
     render_document_actions,
     render_filter_bar,
     render_inline_listing,
+    listing_row_document_oob,
     listing_row_widget_html,
+    render_fetched_document,
     listing_row_extra_specs,
     render_viewer_tree,
     iter_spec_leaves,
@@ -1181,8 +1187,10 @@ def _make_oob(widget_html: str) -> str:
     )
 
 
-def _listing_row_oob_parts(reviewer, indices) -> list[str]:
-    """OOB swaps for every per-row extra widget of *indices* in an inline_list.
+def _listing_row_oob_parts(reviewer, indices, prefix: str = "") -> list[str]:
+    """OOB swaps for the extra widgets and documents of *indices* in an inline_list.
+
+    Documents are included because a populate may have fetched them.
 
     Rows not currently in the DOM (not yet loaded by append paging) are
     ignored by HTMX, so this is safe to send for a whole populate batch.
@@ -1195,13 +1203,14 @@ def _listing_row_oob_parts(reviewer, indices) -> list[str]:
             reviewer.get_review_specs(view_options=view_options)
         )
     except Exception:
-        return []
+        specs = []
     specs = [s for s in specs if isinstance(s, dict) and s.get("field")]
-    if not specs:
-        return []
     parts: list[str] = []
-    for entry in _collect_listing_entries(reviewer, list(indices), ""):
+    for entry in _collect_listing_entries(reviewer, list(indices), prefix):
         data = entry.get("data") or {}
+        pdfs = entry.get("pdfs")
+        if isinstance(pdfs, list):
+            parts.extend(listing_row_document_oob(pdfs, data, entry["index"], prefix))
         for spec in specs:
             parts.append(
                 _make_oob(listing_row_widget_html(spec, data, entry["index"]))
@@ -2201,6 +2210,43 @@ async def get_record_document(
     """Serve one PDF declared in ``localpdf`` / ``editpdf`` for the given record."""
     reviewer = _reviewer(request)
     return _serve_record_document(request, reviewer, kind, n, index)
+
+
+def _run_fetch_document(
+    reviewer, kind: str, n: int, form, path_prefix: str = ""
+) -> HTMLResponse:
+    """Fetch the named record's document *n* and return the opened entry's body."""
+    from fastapi import HTTPException
+
+    if kind != "localpdf":
+        raise HTTPException(status_code=404, detail="Unknown document kind")
+    err = _apply_form_index(reviewer, form, action="Fetch PDF")
+    if err is not None:
+        return err
+    try:
+        ok, note = reviewer.fetch_record_document(kind, n)
+    except Exception as exc:
+        _log_route_error("Fetch PDF", exc, kind=kind, n=n)
+        ok, note = False, "see server log"
+    label = next(
+        (
+            entry["label"]
+            for entry in reviewer.list_pdf_entries()
+            if entry.get("kind") == kind and entry.get("n") == n
+        ),
+        "the PDF",
+    )
+    return HTMLResponse(
+        render_fetched_document(
+            kind, n, label, _current_index(reviewer), path_prefix, ok=ok, note=note
+        )
+    )
+
+
+@router.post("/fetch-document/{kind}/{n}", response_class=HTMLResponse)
+async def fetch_document(request: Request, kind: str, n: int):
+    """Fetch a ``localpdf`` file that is not on disk, when its entry is opened."""
+    return _run_fetch_document(_reviewer(request), kind, n, await request.form())
 
 
 @router.get("/document/{path:path}")
@@ -3381,7 +3427,7 @@ def _run_populate_all_and_respond(
     if populated:
         try:
             if reviewer.get_display_layout() == "inline_list":
-                row_parts = _listing_row_oob_parts(reviewer, populated)
+                row_parts = _listing_row_oob_parts(reviewer, populated, path_prefix)
         except Exception:
             row_parts = []
     return HTMLResponse("\n".join([chip, *row_parts]))
@@ -3459,7 +3505,7 @@ def _run_populate_and_respond(
             row_index = None
         parts = [_populate_status_html(reviewer, updated_cols, button_field=field)]
         if row_index is not None:
-            parts.extend(_listing_row_oob_parts(reviewer, [row_index]))
+            parts.extend(_listing_row_oob_parts(reviewer, [row_index], path_prefix))
         # Row buttons target the panel; retarget so loaded pages survive.
         return HTMLResponse(
             "\n".join(parts),
@@ -3864,6 +3910,19 @@ async def root_edit_pdf(request: Request, config_path: str, n: int):
         return err
     return _run_edit_pdf(
         reviewer, n, path_prefix=_config_path_prefix(config_path)
+    )
+
+
+@root_router.post(
+    "/{config_path:path}/fetch-document/{kind}/{n}", response_class=HTMLResponse
+)
+async def root_fetch_document(request: Request, config_path: str, kind: str, n: int):
+    return _run_fetch_document(
+        _root_reviewer(request, config_path),
+        kind,
+        n,
+        await request.form(),
+        path_prefix=_config_path_prefix(config_path),
     )
 
 
