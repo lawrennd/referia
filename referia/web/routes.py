@@ -2113,32 +2113,31 @@ async def populate_all_field(request: Request, field: str):
 
 
 def _file_response(path: Path, *, as_attachment: bool = False):
-    """Return a FileResponse with a PDF-aware media type.
+    """Return a FileResponse with the type that ``file_types`` gives.
 
-    When *as_attachment* is true, set ``Content-Disposition: attachment`` so
-    the browser downloads rather than navigating/previewing inline.
+    When *as_attachment* is true, or the browser cannot show the type, set
+    ``Content-Disposition: attachment`` so the browser downloads rather than
+    navigating/previewing inline.
 
     Everything but a PDF is sandboxed, so that a script in an HTML or SVG file
     does not run with the review app's origin. The header is on the response,
     not the iframe, so that it also covers "Open in a new tab". PDFs are left
     out because Chromium's viewer does not work in a sandboxed document.
     """
-    import mimetypes
-
     from fastapi.responses import FileResponse
 
-    media, _ = mimetypes.guess_type(path.name)
-    if path.suffix.lower() == ".pdf":
-        media = "application/pdf"
+    from referia.web.file_types import PDF_MEDIA_TYPE, file_type
+
+    media, in_panel = file_type(path)
     headers = {"X-Content-Type-Options": "nosniff"}
-    if media != "application/pdf":
+    if media != PDF_MEDIA_TYPE:
         headers["Content-Security-Policy"] = "sandbox"
     kwargs: dict = {
         "path": str(path),
-        "media_type": media or "application/octet-stream",
+        "media_type": media,
         "headers": headers,
     }
-    if as_attachment:
+    if as_attachment or not in_panel:
         kwargs["filename"] = path.name
         kwargs["content_disposition_type"] = "attachment"
     return FileResponse(**kwargs)
@@ -2175,8 +2174,14 @@ def _serve_record_document(
     When *index* is supplied (from ``?index=`` on the iframe URL), switch to
     that record before resolving the file so each row has a distinct document
     resource identity.
+
+    A ``.pdf`` file that is not a PDF gets a plain message, because the
+    browser's PDF viewer does not say what is wrong.
     """
     from fastapi import HTTPException
+    from fastapi.responses import PlainTextResponse
+
+    from referia.web.file_types import PDF_MEDIA_TYPE, file_type, has_pdf_marker
 
     if kind not in {"localpdf", "editpdf", "redactpdf"}:
         raise HTTPException(status_code=404, detail="Unknown document kind")
@@ -2191,6 +2196,16 @@ def _serve_record_document(
     allowed.append(reviewer._directory)
     if not is_path_under_any_root(path, allowed):
         raise HTTPException(status_code=403, detail="Path outside root rejected")
+    if not os.access(path, os.R_OK):
+        log.warning("Cannot read %s[%s]: %s", kind, n, path)
+        raise HTTPException(status_code=404, detail="File cannot be read")
+    if file_type(path).media_type == PDF_MEDIA_TYPE and not has_pdf_marker(path):
+        log.warning("%s[%s] is not a PDF: %s", kind, n, path)
+        return PlainTextResponse(
+            "This file is not a PDF, although its name ends in .pdf.",
+            status_code=415,
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
     return _file_response(path)
 
 

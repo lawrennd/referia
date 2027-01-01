@@ -30,7 +30,7 @@ Add the `localfile` setting to the document panel and the inline list, and treat
 - [ ] A download link has no frame, so opening its entry does not start a download
 - [ ] `localdocx`, `localvideo` and `localipynb` entries appear in the same way
 - [ ] `localdirectory` is logged as not supported on web pages
-- [ ] A missing file, and a file that is not really a PDF, each have a clear message that suits any type
+- [ ] A missing file has a message that suits any type, and does not say "PDF not found"
 - [ ] Editing a field that an entry depends on refreshes the panel
 - [ ] The limits on which folders a file can come from are the same as for `localpdf`
 - [ ] It works in single-config mode, root-server mode and the inline list
