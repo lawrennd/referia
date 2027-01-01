@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0047-localfile-notebook"
 title: "Open localfile entries in the notebook"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -29,7 +29,7 @@ that a config works in both places. This task is step 3 of CIP-0047.
 - [x] `localpdf`, `localdocx`, `localvideo`, `localipynb` and `localdirectory` work as before
 - [x] A setting with one entry that is not in a list works
 - [x] Tests cover this without opening any program
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 
@@ -59,3 +59,7 @@ same. Three faults were fixed for all the settings:
 
 Relative folders still start from the folder where the notebook runs. Web pages start from the
 config's folder.
+
+### 2027-01-01 (merged)
+
+Merged in PR 234.

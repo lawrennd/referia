@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0047-localfile-docs"
 title: "Document localfile and how to move to it"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -29,7 +29,7 @@ Neither `localpdf` nor the similar settings are described in the README or `docs
 - [x] The documentation says how each type is shown, and that scripts, forms and links that open a new tab do not work in HTML documents
 - [x] It says how to move an entry from `localpdf`, and that an older referia ignores `localfile`
 - [x] It says that a later release will refuse other files in `localpdf` (which release is for the refusal task to decide)
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 
@@ -50,3 +50,7 @@ Task created with Proposed status.
 Added `docs/usage/local_documents.rst`, and `localfile` and `localpdf` sections in the README. The
 release that will refuse other files has not been chosen, so the documentation says "a later
 release".
+
+### 2027-01-01 (merged)
+
+Merged in PR 234.

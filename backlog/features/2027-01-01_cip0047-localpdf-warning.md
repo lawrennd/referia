@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0047-localpdf-warning"
 title: "Warn when localpdf names a file that is not a PDF"
-status: "In Progress"
+status: "Completed"
 priority: "Medium"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -32,7 +32,7 @@ Files that are not PDFs still work under `localpdf`, but the user is told to mov
 - [x] `referia check` warns about a `localpdf` entry with a fixed `file:` that does not end in `.pdf`
 - [x] The warning does not make `referia check` fail
 - [x] PDFs, and records with no file, give no warning
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 
@@ -60,3 +60,7 @@ The log has one line for each entry while the page's data is loaded, whichever r
 
 The table of types moved from `referia/web` to `referia/util`, so that `referia check` does not
 load the web server.
+
+### 2027-01-01 (merged)
+
+Merged in PR 234.
