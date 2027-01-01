@@ -809,6 +809,125 @@ def compute_spec_has_external_effect(reviewer: Any, compute_spec: Any) -> bool:
     return "external" in populate_compute_effects(reviewer, compute_spec)
 
 
+# Built-in functions that declare no effect and work only on local files and
+# values. Any other function without one is treated as unknown, not as harmless.
+LOCAL_BUILTIN_FUNCTIONS = frozenset({
+    "audit_extract_anonymisation",
+    "document_segment",
+    "extract_form_fields",
+    "extract_paper_frontmatter",
+    "extract_references",
+    "pdf_label_values",
+    "pdf_outline_ranges",
+    "render_liquid",
+    "split_paragraph_units",
+    "today",
+})
+
+
+def _has_unknown_effect(reviewer: Any, compute_spec: Any) -> bool:
+    """True when some function in *compute_spec* does not say what it may affect."""
+    registry = _compute_registry(reviewer) or {}
+    for step in _iter_compute_steps(compute_spec):
+        fname = str(step.get("function") or "").strip()
+        if not fname or fname.startswith("llm_") or fname in LOCAL_BUILTIN_FUNCTIONS:
+            continue  # llm_ functions count as external
+        if not (registry.get(fname) or {}).get("effect"):
+            return True
+    return False
+
+
+@dataclass(frozen=True)
+class BulkQuestion:
+    """What to tell someone before a populate-all runs on many rows."""
+
+    n_rows: int
+    filtered: bool
+    external: bool = False
+    unknown: bool = False
+    n_replaced: int = 0
+    note: str = ""
+
+
+def populate_all_question(
+    reviewer: Any,
+    field: str,
+    btn_spec: dict,
+    indices: Sequence[Any],
+    *,
+    overwrite_seen: set[str] | None = None,
+) -> BulkQuestion | None:
+    """What to ask before running *btn_spec* on *indices*; ``None`` to go ahead.
+
+    Asks when more rows than one batch would run and the work has an external
+    effect, has an effect that is not known, or replaces results. ``args.confirm``
+    changes this: ``false`` never asks, ``true`` asks for two rows or more, and
+    a text is a reason to ask that is shown with the question.
+
+    Reads whole columns and does not visit rows, which on a long list would take
+    longer than the first batch.
+    """
+    confirm = (btn_spec.get("args") or {}).get("confirm")
+    always = confirm is True
+    note = ""
+    if isinstance(confirm, str):
+        text = confirm.strip()
+        if text.lower() in {"false", "no", "off"}:
+            confirm = False
+        elif text.lower() in {"true", "yes", "on"}:
+            always = True
+        else:
+            note = text
+    if confirm is False:
+        return None
+
+    working = list(indices)
+    rows = working[:1] if _populate_corpus_grain(btn_spec) else working
+    target = _populate_button_target(btn_spec)
+    n_replaced = 0
+    if _populate_skip_filled(btn_spec):
+        ticked = refresh_ticked_indices(reviewer, btn_spec, rows)
+        split = unfilled_working(reviewer, target, rows, btn_spec, refresh=ticked)
+        if split is not None:
+            rows = split[0]
+    else:
+        seen = overwrite_seen or set()
+        rows = [idx for idx in rows if str(idx) not in seen]
+    skip_empty = _populate_skip_empty_field(btn_spec)
+    inputs = column_series(reviewer, skip_empty) if skip_empty else None
+    if inputs is not None:
+        # Not count_empty_inputs: that finds none until the target column exists.
+        try:
+            values = inputs.reindex(rows).tolist()
+            rows = [i for i, v in zip(rows, values) if _populate_input_nonempty(v)]
+        except Exception:
+            log.debug("Could not read input column %s in one pass", skip_empty)
+    n_rows = len(rows)
+    if not _populate_skip_filled(btn_spec):
+        n_replaced = count_filled_target(reviewer, target, rows, btn_spec) or 0
+
+    threshold = 1 if always else (populate_batch_size(btn_spec) or 10)
+    if n_rows <= threshold:
+        return None
+    compute_spec = build_populate_compute_spec(btn_spec, field)
+    external = compute_spec_has_external_effect(reviewer, compute_spec)
+    unknown = not external and _has_unknown_effect(reviewer, compute_spec)
+    if not (always or external or unknown or n_replaced or note):
+        return None
+    try:
+        filtered = len(working) < len(list(reviewer.index_list()))
+    except Exception:
+        filtered = True
+    return BulkQuestion(
+        n_rows=n_rows,
+        filtered=filtered,
+        external=external,
+        unknown=unknown,
+        n_replaced=n_replaced,
+        note=note,
+    )
+
+
 @dataclass(frozen=True)
 class PopulatePlanSummary:
     """Dry-run row classification and effect summary for one ``PopulateButton``."""

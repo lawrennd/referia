@@ -16,6 +16,14 @@ the stage's saved stores and compares the measure with limits::
 Checks run after the stage saves and before the next stage opens. A failed
 ``stop`` check keeps the stage's output and ends the run. ``max_change``
 compares with the same check in the last accepted run of the same variant.
+
+A count that follows from the study's choices (CIP-0023) is taken from there
+instead of being written in the check::
+
+        expect_from: {choices: _data/10_multiverse/choices.yml, product: fingerprint}
+
+``per: branch`` gives the results in one branch, and ``count: branches`` in
+place of ``product`` gives the number of branches.
 """
 
 from __future__ import annotations
@@ -35,6 +43,7 @@ __all__ = [
     "CheckSpecError",
     "StageCheck",
     "evaluate_check",
+    "expected_count",
     "latest_accepted_value",
     "latest_stage_checks",
     "parse_checks",
@@ -46,7 +55,9 @@ CHECK_MEASURES = ("rows", "missing", "distinct", "min", "max", "value", "items")
 _COLUMN_MEASURES = {"missing", "distinct", "min", "max", "value", "items"}
 _ON_FAIL = ("warn", "stop")
 _LIMIT_KEYS = ("expect", "min", "max", "max_change")
+_EXPECT_FROM_KEYS = {"choices", "product", "count", "per"}
 _KNOWN_KEYS = {
+    "expect_from",
     "name", "store", "where", "measure", "column", "tolerance", "on_fail", "source",
     *_LIMIT_KEYS,
 }
@@ -64,6 +75,7 @@ class StageCheck:
     column: str | None = None
     where: dict[str, Any] = dc_field(default_factory=dict)
     expect: float | None = None
+    expect_from: dict[str, str] | None = None
     tolerance: float | None = None
     min: float | None = None
     max: float | None = None
@@ -76,6 +88,27 @@ def _number(value: Any, what: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise CheckSpecError(f"{what} must be a number, got {value!r}")
     return float(value)
+
+
+def _parse_expect_from(raw: Any, where_at: str) -> dict[str, str]:
+    what = f"{where_at}: expect_from"
+    if not isinstance(raw, Mapping):
+        raise CheckSpecError(f"{what} must name the choices file and a product")
+    unknown = sorted(set(map(str, raw)) - _EXPECT_FROM_KEYS)
+    if unknown:
+        raise CheckSpecError(f"{what} has unknown key(s): {', '.join(unknown)}")
+    for key, value in raw.items():
+        if not isinstance(value, str) or not value.strip():
+            raise CheckSpecError(f"{what}: {key} must be text")
+    if "choices" not in raw:
+        raise CheckSpecError(f"{what} needs choices, the path of the choices file")
+    if ("product" in raw) == ("count" in raw):
+        raise CheckSpecError(f"{what} needs either product, or count: branches")
+    if raw.get("count", "branches") != "branches":
+        raise CheckSpecError(f"{what}: count must be branches, got {raw['count']!r}")
+    if "per" in raw and ("count" in raw or raw["per"] != "branch"):
+        raise CheckSpecError(f"{what}: per must be branch, and needs a product")
+    return {str(k): v.strip() for k, v in raw.items()}
 
 
 def parse_checks(raw: Any) -> list[StageCheck]:
@@ -120,9 +153,14 @@ def parse_checks(raw: Any) -> list[StageCheck]:
         if not isinstance(where, Mapping):
             raise CheckSpecError(f"{where_at}: where must be a mapping of column to value")
         limits = {k: _number(entry[k], f"{where_at}: {k}") for k in _LIMIT_KEYS if entry.get(k) is not None}
-        if not limits:
+        expect_from = None
+        if entry.get("expect_from") is not None:
+            if "expect" in limits:
+                raise CheckSpecError(f"{where_at} has both expect and expect_from; use one")
+            expect_from = _parse_expect_from(entry["expect_from"], where_at)
+        if not limits and expect_from is None:
             raise CheckSpecError(
-                f"{where_at} needs at least one of {', '.join(_LIMIT_KEYS)}"
+                f"{where_at} needs at least one of {', '.join(_LIMIT_KEYS)} or expect_from"
             )
         tolerance = None
         if entry.get("tolerance") is not None:
@@ -145,6 +183,7 @@ def parse_checks(raw: Any) -> list[StageCheck]:
                 column=column,
                 where={str(k): v for k, v in where.items()},
                 expect=limits.get("expect"),
+                expect_from=expect_from,
                 tolerance=tolerance,
                 min=limits.get("min"),
                 max=limits.get("max"),
@@ -170,6 +209,35 @@ def parse_accept(values: Sequence[str] | None) -> dict[str, str]:
 
 def store_path(stage_dir: str | Path, store: str) -> Path:
     return Path(stage_dir) / os.path.expandvars(store)
+
+
+def expected_count(check: StageCheck, stage_dir: str | Path) -> float | None:
+    """The number *check* expects: as written, or counted from the study's choices.
+
+    In a variant the choices are the primary study's, as its variants file is.
+    Raises ``ValueError`` when they cannot be read or lack the product.
+    """
+    if check.expect_from is None:
+        return check.expect
+    from referia.assess.choices import load_choices, multiverse_grid
+    from referia.assess.variants import find_variant_root
+
+    folder = find_variant_root(stage_dir)
+    root = Path(stage_dir) if folder is None else folder.parent.parent
+    path = os.path.expandvars(check.expect_from["choices"])
+    choices = load_choices(root, path)
+    if choices is None:
+        raise ValueError(f"{path} does not exist")
+    grid = multiverse_grid(choices)
+    if "count" in check.expect_from:
+        return float(len(grid["branches"]))
+    size = grid["products"].get(check.expect_from["product"])
+    if size is None:
+        raise ValueError(
+            f"{path} has no product {check.expect_from['product']!r}; "
+            f"it has {', '.join(grid['products'])}"
+        )
+    return float((size["per_branch"] if "per" in check.expect_from else size)["results"])
 
 
 def read_check_store(path: str | Path):
@@ -285,18 +353,25 @@ def evaluate_check(
     else:
         result["value"] = value
         num = _as_float(value)
-        if check.expect is not None:
-            result["expect"] = check.expect
+        try:
+            expect = expected_count(check, stage_dir)
+        except ValueError as exc:
+            expect = None
+            result["problems"].append(f"could not work out what to expect: {exc}")
+        if check.expect_from is not None:
+            result["expect_from"] = dict(check.expect_from)
+        if expect is not None:
+            result["expect"] = expect
             if num is None:
                 result["problems"].append(f"value {value!r} is not a number")
             elif check.tolerance is not None:
                 result["tolerance"] = check.tolerance
-                if abs(num - check.expect) > check.tolerance * abs(check.expect):
+                if abs(num - expect) > check.tolerance * abs(expect):
                     result["problems"].append(
-                        f"{value} is outside {check.expect:g} ± {check.tolerance:g}"
+                        f"{value} is outside {expect:g} ± {check.tolerance:g}"
                     )
-            elif num != check.expect:
-                result["problems"].append(f"{value} is not {check.expect:g}")
+            elif num != expect:
+                result["problems"].append(f"{value} is not {expect:g}")
         if check.min is not None:
             result["min"] = check.min
             if num is None or num < check.min:

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -13,7 +15,15 @@ from fastapi.testclient import TestClient
 
 from referia.assess.pipeline_run import execute_run, open_stage_reviewer, plan_run
 from referia.assess.pipeline_state import pipeline_state
-from referia.assess.runner import plan_populate_button, run_populate_all_rows, run_populate_step_batch
+from referia.assess.runner import (
+    clear_empty_input_result,
+    find_empty_input_results,
+    marked_by_check,
+    plan_populate_button,
+    rows_still_marked,
+    run_populate_all_rows,
+    run_populate_step_batch,
+)
 from referia.cli import main
 from referia.web.app import create_app
 from referia.web.run_routes import _old_rows_html, _plan_html
@@ -317,7 +327,9 @@ def test_populate_all_on_the_page_reports_cleared_and_kept_rows(make):
 def test_cleared_rows_are_counted_over_every_batch(make):
     root = make({"r1": ROWS["r1"], "n0": ROWS["r0"], "n1": ROWS["r0"]}, batch=1)
     with _client(root) as client:
-        texts = [_post(client, "/populate-all/_go").text for _ in range(2)]
+        assert 'id="populate-all-question"' in _post(client, "/populate-all/_go").text
+        assert _saved(root)["r1"][0] == "OLD"  # nothing is cleared before the answer
+        texts = [client.post("/populate-all/_go", data={"confirmed": 2}).text for _ in range(2)]
         assert all("1 cleared" in t for t in texts)
 
 
@@ -354,3 +366,191 @@ def test_the_run_page_shows_cleared_and_kept_rows(make):
     result, _ = _run(root)
     text = _old_rows_html(root, result.run_id)
     assert "1 row(s) cleared" in text and "the result was kept" in text
+
+
+# -- checks of other shapes ---------------------------------------------------
+
+
+def _edit_stage(root, change) -> None:
+    """Apply *change* to the stage's settings."""
+    page = root / "01_stage.md"
+    meta = yaml.safe_load(page.read_text().split("---\n")[1])
+    change(meta)
+    page.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n")
+
+
+def test_a_check_that_writes_several_fields_can_mark_a_row(make):
+    """The tick is read from the box's own place among the outputs."""
+    root = make({"r1": ROWS["r1"], "r2": ROWS["r2"]},
+                check_body='return "why", str(again) == "True" or str(made_from) == "b"')
+    code = root / "_compute" / "__init__.py"
+    code.write_text(code.read_text().replace('outputs="bool"', 'outputs="any"'))
+
+    def change(meta):
+        meta["output"]["columns"].append("reason")
+        meta["compute"][0]["field"] = ["reason", "again"]
+
+    _edit_stage(root, change)
+    reviewer, spec = _open(root)
+    plan = plan_populate_button(reviewer, "_go", spec)
+    assert (plan.to_clear, plan.kept) == (["r1"], ["r2"])
+
+
+def test_a_result_is_kept_when_the_check_reads_the_box_in_a_template(make):
+    """The box cannot be hidden from such a check, so its answer is not used."""
+    root = make({"r1": ("", "OLD", "b", True)})
+
+    def change(meta):
+        check = meta["compute"][0]
+        del check["row_args"]["made_from"]
+        check["view_args"] = {"made_from": {"display": "{again}"}}
+
+    _edit_stage(root, change)
+    reviewer, spec = _open(root)
+    plan = plan_populate_button(reviewer, "_go", spec)
+    assert (plan.to_clear, plan.kept) == ([], ["r1"])
+
+
+# -- reviewers that cannot answer ----------------------------------------------
+
+
+class _Reviewer:
+    """A reviewer over a plain table. Reads listed in *fail* raise."""
+
+    def __init__(self, rows, *, fail=(), fail_index=(), whole_columns=True, **data):
+        self.rows, self.fail, self.fail_index = rows, fail, fail_index
+        self.index = None
+        self.written = []
+        store = {"t": pd.DataFrame.from_dict(rows, orient="index", dtype=object)} if whole_columns else {
+            "t": _SlowTable(next(iter(rows.values())))}
+        self._data = SimpleNamespace(
+            _d=store, set_column=self.written.append, set_value=lambda value: None, **data)
+
+    def index_list(self):
+        return list(self.rows)
+
+    def set_index(self, index):
+        if index in self.fail_index:
+            raise KeyError(index)
+        self.index = index
+
+    def get_value(self, column):
+        if (self.index, column) in self.fail:
+            raise KeyError(column)
+        return self.rows[self.index][column]
+
+    def set_value(self, column, value):
+        self.rows[self.index][column] = value
+
+
+class _SlowTable:
+    """A table whose columns cannot be read in one pass."""
+
+    def __init__(self, columns):
+        self.columns = list(columns)
+
+    def __getitem__(self, column):
+        return SimpleNamespace()
+
+
+def _button(**args):
+    return {"type": "PopulateButton", "field": "_go", "args": {
+        "target": "result", "skip_empty": "inp", "refresh_if": "again",
+        "compute": {"function": "f", "field": "result"}, **args}}
+
+
+def _old(**values):
+    return {"inp": "", "result": "OLD", "again": True, **values}
+
+
+def test_columns_are_read_row_by_row_when_they_cannot_be_read_at_once():
+    reviewer = _Reviewer({"r0": _old(), "r1": _old(), "r2": _old(inp="a")},
+                         whole_columns=False, fail={("r1", "result")})
+    found = find_empty_input_results(
+        reviewer, "_go", _button(), ["r0", "r1", "r2"], ticked={"r0", "r1", "r2"})
+    assert (found.to_clear, found.kept) == ([], ["r0"])
+
+
+def test_a_row_that_cannot_be_opened_is_kept():
+    reviewer = _Reviewer({"r0": _old()}, fail_index={"r0"})
+    found = find_empty_input_results(reviewer, "_go", _button(), ["r0"], ticked={"r0"})
+    assert (found.to_clear, found.kept) == ([], ["r0"])
+
+
+def test_a_button_without_a_compute_has_nothing_to_clear():
+    reviewer = _Reviewer({"r0": _old()})
+    found = find_empty_input_results(
+        reviewer, "_go", _button(compute=None), ["r0"], ticked={"r0"})
+    assert (found.to_clear, found.kept) == ([], [])
+
+
+def test_only_fields_the_button_may_write_are_emptied():
+    """Not the input, the box, an input column, a series or an unknown field."""
+    def ismutable(name):
+        if name == "unknown":
+            raise KeyError(name)
+        return name != "fixed"
+
+    reviewer = _Reviewer({"r0": _old()}, ismutable=ismutable, isseries=lambda name: name == "series")
+    reviewer.set_index("r0")
+    fields = ["result", "inp", "again", "fixed", "series", "unknown", "note"]
+    clear_empty_input_result(
+        reviewer, "_go", _button(compute={"function": "f", "field": fields}))
+    assert reviewer.written == ["result", "note"]
+    assert reviewer.rows["r0"]["again"] is False
+
+
+def _with_check(plan, called=None):
+    """A reviewer whose only check is a precompute, planned by *plan*."""
+    def call(planned):
+        if called is not None:
+            called.append(planned)
+        return SimpleNamespace(ok=True, value=True)
+
+    reviewer = _Reviewer(
+        {"r0": _old()}, _compute=SimpleNamespace(plan=plan, call=call),
+        _precompute=[{"function": "check", "field": "again", "row_args": {"again": "again"}}])
+    reviewer._interface = object()  # cannot be searched for a compute
+    return reviewer
+
+
+@dataclass(frozen=True)
+class _Plan:
+    kwargs: dict
+    effect: str = "pure"
+    needs_context: bool = False
+    multi_output: bool = False
+
+
+def test_a_check_declared_as_a_precompute_is_used_and_not_told_of_the_tick():
+    called = []
+    reviewer = _with_check(lambda data, step: _Plan({"again": True}), called)
+    assert marked_by_check(reviewer, _button())
+    assert [p.kwargs for p in called] == [{"again": False}]
+
+
+def test_a_check_is_not_run_when_the_tick_cannot_be_hidden():
+    called = []
+    reviewer = _with_check(lambda data, step: _Plan({}), called)
+    assert not marked_by_check(reviewer, _button())
+    assert called == []
+
+
+def test_a_check_that_cannot_be_planned_marks_nothing():
+    def plan(data, step):
+        raise ValueError("no such function")
+
+    assert not marked_by_check(_with_check(plan), _button())
+
+
+def test_a_button_without_a_box_has_no_marked_rows():
+    reviewer = _Reviewer({"r0": _old()})
+    spec = _button(refresh_if=None)
+    assert not marked_by_check(reviewer, spec)
+    assert rows_still_marked(reviewer, spec) == []
+
+
+def test_only_the_first_row_of_a_corpus_button_can_still_be_marked():
+    reviewer = _Reviewer({"r0": _old(), "r1": _old()})
+    assert rows_still_marked(reviewer, _button()) == ["r0", "r1"]
+    assert rows_still_marked(reviewer, _button(grain="corpus")) == ["r0"]
