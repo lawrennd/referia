@@ -1514,13 +1514,14 @@ class CustomDataFrame(data.CustomDataFrame):
                     sub_entries = [remove_nan(df.loc[index_name].to_dict())]
                     # Use the mapping to translate entry names.
                 for entry in sub_entries:
-                    map_entry = entry.copy()
-                    del map_entry[index_column_name]
-
-                    for key, key2 in mapping.items():
-                        if key2 in entry:
-                            map_entry[key] = entry[key2]
-                            del map_entry[key2]
+                    # Rename mapped columns, keep the others, and leave out the index.
+                    map_entry = {
+                        column: value for column, value in entry.items()
+                        if column != index_column_name and column not in mapping.values()
+                    }
+                    for name, column in mapping.items():
+                        if column in entry and column != index_column_name:
+                            map_entry[name] = entry[column]
                     entries.append(map_entry)
                 newdf.at[ind, "entries"] = entries
                 newdf.at[ind, index_column_name] = indexcol[ind]
