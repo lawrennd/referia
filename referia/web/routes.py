@@ -3156,6 +3156,7 @@ def _record_page_populate(
         record = RunRecord(root, new_run_id(), SOURCE_PAGE)
         record.stage_started(stage_id, path, write=False)
         record.stage_parameters(stage_id, reviewer, write=False)
+        record.stage_code(stage_id, reviewer, write=False)
         record.button_counts(
             stage_id, field, total=1, ok=int(ok), failed=int(not ok), write=False
         )
@@ -3206,6 +3207,7 @@ def _record_page_populate_all(
             record = RunRecord(root, new_run_id(), SOURCE_PAGE)
             record.stage_started(stage_id, path, write=False)
             record.stage_parameters(stage_id, reviewer, write=False)
+        record.stage_code(stage_id, reviewer, write=False)
         prior_ok = keys["run_ok"]
         keys["run_id"] = record.run_id
         keys["run_ok"] = prior_ok + int(n_ok)

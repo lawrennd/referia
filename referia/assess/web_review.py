@@ -463,6 +463,7 @@ class WebReviewer:
             user_file, self._directory, allowed_roots=_roots
         )
         self._enforce_no_page_candidate_escalation(self._interface)
+        self._study_code: dict[str, dict[str, str]] = {}
 
         from referia.config.site import load_site_constants
 
@@ -488,6 +489,7 @@ class WebReviewer:
             )
         finally:
             os.chdir(_orig)
+        self._note_study_code()
 
         # Jupyter Reviewer registers these while building widgets; web must
         # do the same so soft-fill / extract runs on index change (CoE
@@ -549,6 +551,24 @@ class WebReviewer:
                 )
         except (TypeError, KeyError):
             pass
+
+    def _note_study_code(self) -> None:
+        """Note which of the study's own files the stage's functions were loaded from.
+
+        This is done as soon as they are loaded, because the files can change
+        while the stage is open. Failing to note them does not close the stage.
+        """
+        from referia.assess.study_code import loaded_code, named_functions
+
+        if getattr(self, "_operator_compute_profile", None) != "development":
+            return
+        try:
+            self._study_code = loaded_code(
+                self._operator_project_root, named_functions(self._interface)
+            )
+        except (OSError, ValueError) as exc:
+            self._study_code = {}
+            log.warning("Could not note the study's own code: %s", exc)
 
     def candidates_used(self) -> list[str]:
         """Return candidate compute names invoked by this reviewer (CIP-002A)."""
@@ -1863,6 +1883,7 @@ class WebReviewer:
             )
         finally:
             os.chdir(_orig)
+        self._note_study_code()
 
         self._compute_failures = {}
         self._register_review_computes()

@@ -2,7 +2,7 @@
 author: "Neil Lawrence"
 created: "2026-12-23"
 id: "002F"
-last_updated: "2026-12-25"
+last_updated: "2026-12-30"
 status: "In Progress"
 compressed: false
 related_requirements: ["0010"]
@@ -99,7 +99,7 @@ The save functions themselves should also refuse to write through a link that le
 
 ### Keeping variants current
 
-A variant records the hashes of its shared inputs. These are the config, stores and parameters each owned stage reads, including those it reaches through `inherit`, less anything the variant owns. If the primary run changes, the variant is reported as out of date and is not used until it is rerun.
+A variant records the hashes of its shared inputs. These are the config, stores and parameters each owned stage reads, including those it reaches through `inherit`, less anything the variant owns. If the primary run changes, the variant is reported as out of date and is not used until it is rerun. The hashes of the study's own source files that each stage's candidates use (CIP-002A) are recorded as well, so editing that code makes the stage out of date.
 
 The same applies when a variant's own settings change. Until the folder is rebuilt, the variant is out of date with `variants.yml`. After a rebuild, the stages that hold rows from the old settings are listed under `needs_refresh` in `variant.yml` and become current only when run with `--refresh`. Stages before the earliest changed setting keep their records. (Added 2026-12-25.)
 

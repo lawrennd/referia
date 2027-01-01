@@ -406,6 +406,17 @@ class RunRecord:
         if write:
             self.write()
 
+    def stage_code(self, stage_id: str, reviewer: Any, *, write: bool = True) -> dict[str, str]:
+        """Record the study's own code behind the stage; return its files' digests."""
+        from referia.assess.study_code import all_files, code_in_use, code_record
+
+        code = code_in_use(reviewer)
+        if code:
+            self._stage(stage_id)["code"] = code_record(code)
+            if write:
+                self.write()
+        return all_files(code)
+
     def button_counts(
         self,
         stage_id: str,
