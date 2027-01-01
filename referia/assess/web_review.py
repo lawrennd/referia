@@ -53,20 +53,17 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from lynguine import log as _lynguine_log
+from referia.assess import record_documents
+from referia.assess.record_documents import DOCUMENT_KINDS
+
+# Not used below: kept so that code importing these names from here still works (CIP-0040).
+from referia.assess.record_documents import (  # noqa: F401
+    LOCAL_FILE_KINDS,
+    _pdf_page_count,
+)
 from referia.util import dates
 
 log = logging.getLogger(__name__)
-
-#: Settings that name a file to show as it is (CIP-0047). ``localfile`` takes any
-#: type. The last three are older names for the same thing.
-LOCAL_FILE_KINDS = ("localpdf", "localfile", "localdocx", "localvideo", "localipynb")
-
-#: Every setting that web pages show as a document, in the order they are listed.
-DOCUMENT_KINDS = (
-    "localpdf", "editpdf", "redactpdf",
-    "localfile", "localdocx", "localvideo", "localipynb",
-)
 
 # Widget types that contain nested entries rather than being rendered directly.
 _CLUSTER_TYPES = frozenset(
@@ -110,13 +107,6 @@ def _is_document_action(doc: Any) -> bool:
         if not any(key in doc for key in _DOCUMENT_ACTION_KEYS):
             return False
     return True
-
-
-def _pdf_page_count(path) -> int:
-    """Number of pages in the PDF at *path*, via pdftk."""
-    import pypdftk
-
-    return int(pypdftk.get_num_pages(str(path)))
 
 
 def _visible_if_depends_on(condition: Any, column: str) -> bool:
@@ -2098,93 +2088,23 @@ class WebReviewer:
 
         :return: List of ``{"href": str, "label": str}`` dicts.
         """
-        from unidecode import unidecode
-
-        from referia.util.misc import renderable, tallyable
-
-        entries: list[dict] = []
-        for view in self._interface_section("urls"):
-            if not isinstance(view, dict) or "url" not in view:
-                continue
-            try:
-                urlterm = self._extract_url_term(view, renderable, tallyable)
-                href = unidecode(str(view["url"]) + urlterm.replace(" ", "%20"))
-            except Exception as exc:
-                log.debug("Could not resolve url entry %r: %s", view, exc)
-                continue
-            if not href:
-                continue
-            entries.append({"href": href, "label": href})
-        return entries
+        return record_documents.list_url_entries(
+            self._data, self._interface_section("urls"), self.get_value
+        )
 
     def list_pdf_entries(self) -> list[dict]:
         """Describe the local documents (``DOCUMENT_KINDS``) for the current record.
 
-        Paths are resolved on the server; the returned dicts are metadata for
-        the document panel.  Serving goes through ``/record-document/{kind}/{n}``.
-
-        Entries are listed by kind (in the order of ``DOCUMENT_KINDS``)
-        then config order, unless a view sets a numeric ``order``: entries are
-        then stably sorted by ``order`` (missing counts as 0), so e.g.
-        ``order: 100`` on the whole-application ``localpdf`` moves it after
-        the extracted sections.
-
-        A ``localpdf`` entry whose record names a file that is not on disk has
-        ``fetch: True`` when the view has a ``fetch:`` block; see
-        :meth:`fetch_record_document`.
-
-        ``in_panel`` is False for a type that the browser cannot show, which is
-        offered as a download.  It comes from the file's name: no file is read
-        here, because reading one in a cloud folder downloads it.
-
-        ``use_localfile`` is set on a ``localpdf`` entry whose file is not a PDF.
-
-        :return: List of ``kind``, ``n``, ``label``, ``exists``, ``in_panel`` dicts.
+        See :func:`~referia.assess.record_documents.list_document_entries`.
         """
-        from referia.util.file_types import file_type, is_pdf_name
-
         self._warn_localdirectory_unsupported()
-        entries: list[dict] = []
-        orders: list[float] = []
-        for kind in DOCUMENT_KINDS:
-            for n, view in enumerate(self._interface_section(kind)):
-                if not isinstance(view, dict):
-                    continue
-                path = self.get_record_document(kind, n)
-                label = view.get("name") or (path.name if path is not None else kind)
-                entry = {
-                    "kind": kind,
-                    "n": n,
-                    "label": str(label),
-                    "exists": bool(path is not None and path.is_file()),
-                    "in_panel": path is None or file_type(path).in_panel,
-                }
-                if (
-                    path is not None
-                    and not entry["exists"]
-                    and self._document_fetch_spec(kind, n) is not None
-                ):
-                    entry["fetch"] = True
-                if kind == "localpdf" and entry["exists"] and not is_pdf_name(path):
-                    entry["use_localfile"] = True
-                    self._warn_localpdf_other_type(n, str(label))
-                if "visible_if" in view:
-                    entry["visible_if"] = view["visible_if"]
-                if kind == "editpdf":
-                    page_range = self._editpdf_page_range(view)
-                    if page_range is not None:
-                        entry["pages"] = page_range
-                entries.append(entry)
-                try:
-                    orders.append(float(view.get("order", 0) or 0))
-                except (TypeError, ValueError):
-                    log.warning(
-                        "Ignoring non-numeric order %r on %s[%s]",
-                        view.get("order"), kind, n,
-                    )
-                    orders.append(0.0)
-        ranked = sorted(range(len(entries)), key=lambda i: orders[i])
-        return [entries[i] for i in ranked]
+        entries = record_documents.list_document_entries(
+            self._interface_section, self.get_record_document, self.get_value
+        )
+        for entry in entries:
+            if entry.get("use_localfile"):
+                self._warn_localpdf_other_type(entry["n"], entry["label"])
+        return entries
 
     def _warn_localdirectory_unsupported(self) -> None:
         """Log, once, that web pages do not show ``localdirectory`` entries."""
@@ -2212,130 +2132,61 @@ class WebReviewer:
         Covers each document view's ``field``, ``visible_if`` and, for ``editpdf``,
         the ``pages.first`` / ``pages.last`` range fields.
         """
-        out: set[str] = set()
-        for kind in DOCUMENT_KINDS:
-            for view in self._interface_section(kind):
-                if not isinstance(view, dict):
-                    continue
-                if isinstance(view.get("field"), str):
-                    out.add(view["field"])
-                condition = view.get("visible_if")
-                if isinstance(condition, str):
-                    out.add(condition)
-                elif isinstance(condition, dict) and condition.get("field"):
-                    out.add(str(condition["field"]))
-                pages = view.get("pages")
-                if kind == "editpdf" and isinstance(pages, dict):
-                    for key in ("first", "last"):
-                        if isinstance(pages.get(key), str):
-                            out.add(pages[key])
-        return out
+        return record_documents.document_entry_columns(self._interface_section)
 
     def get_record_document(self, kind: str, n: int):
         """Return the resolved path for entry *n* of *kind* (see ``DOCUMENT_KINDS``).
 
         :return: A :class:`~pathlib.Path` or ``None`` if missing or unresolvable.
         """
-        from pathlib import Path
-
-        views = self._interface_section(kind)
-        if n < 0 or n >= len(views):
-            return None
-        view = views[n]
-        if not isinstance(view, dict):
-            return None
         try:
-            if kind in LOCAL_FILE_KINDS:
-                path = self._resolve_local_file(view)
-            elif kind == "editpdf":
-                path = self._resolve_editpdf_file(view)
-            elif kind == "redactpdf":
-                path = self._resolve_redactpdf_file(view)
-            else:
-                return None
+            return record_documents.find_document(
+                kind,
+                n,
+                self._interface_section(kind),
+                data=self._data,
+                directory=self._directory,
+                index=self._document_index(kind),
+                get_value=self.get_value,
+                copy_file=self._copy_document,
+            )
         except Exception as exc:
             log.debug("Could not resolve %s[%s]: %s", kind, n, exc)
             return None
-        return Path(path).expanduser() if path else None
 
-    def _document_fetch_spec(self, kind: str, n: int) -> dict | None:
-        """Return the ``fetch:`` compute entry of a ``localpdf`` view, if it has one."""
-        if kind != "localpdf":
-            return None
-        views = self._interface_section(kind)
-        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
-            return None
-        spec = views[n].get("fetch")
-        if not isinstance(spec, dict) or not spec.get("function"):
-            return None
-        return spec
+    def _document_index(self, kind: str) -> Any:
+        """The record's index, for the kinds whose file names include it.
+
+        Not read for the others: with no record chosen, ``get_index`` chooses one and
+        runs its computes.
+        """
+        return self.get_index() if kind in ("editpdf", "redactpdf") else None
+
+    def _copy_document(self, *args: Any) -> None:
+        """Copy a file, or some of its pages. Makes ``_system`` only when it is used."""
+        self._system.copy_file(*args)
 
     def fetch_record_document(self, kind: str, n: int) -> tuple[bool, str]:
         """Put the current record's document *n* on disk, if it is not there.
 
-        Runs the view's ``fetch:`` block, a compute entry such as::
-
-            localpdf:
-              - field: pdf_file
-                directory: files/pdf
-                fetch:
-                  function: fetch_pdf
-                  row_args: {url: pdf_url, pdf_file: pdf_file}
-
-        The function saves the file at the path the view shows. Nothing is
-        written to the record, so opening a document leaves no unsaved change;
-        text the function returns is used only as the reason for a failure.
+        See :func:`~referia.assess.record_documents.fetch_document`.
 
         :return: Whether the file is now on disk, and the reason if it is not.
         """
-        import os
-
-        path = self.get_record_document(kind, n)
-        if path is None:
-            return False, "the record names no file"
-        if path.is_file():
-            return True, ""
-        spec = self._document_fetch_spec(kind, n)
-        if spec is None:
-            return False, "the file is not on disk"
-        compute = self._data._compute
-        _orig = os.getcwd()
-        try:
-            os.chdir(self._directory)
-            # refresh: without it a filled output column would skip the call.
-            plan = compute.plan(self._data, {**spec, "refresh": True})
-            outcome = compute.call(plan)
-        finally:
-            os.chdir(_orig)
-        if not outcome.ok:
-            raise outcome.error
-        if path.is_file():
-            return True, ""
-        value = outcome.value
-        if isinstance(value, dict):
-            value = list(value.values())
-        if isinstance(value, (list, tuple)):
-            value = "; ".join(v for v in value if isinstance(v, str) and v)
-        return False, value if isinstance(value, str) else ""
+        return record_documents.fetch_document(
+            self._data,
+            self._directory,
+            self.get_record_document(kind, n),
+            record_documents.document_fetch_spec(
+                kind, self._interface_section(kind), n
+            ),
+        )
 
     def allowed_roots_for_document(self, kind: str, n: int) -> list:
         """Directories that entry *n* of *kind* may legally serve from."""
-        from pathlib import Path
-
-        roots = [Path(self._directory).resolve()]
-        views = self._interface_section(kind)
-        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
-            return roots
-        view = views[n]
-        for key in ("directory", "sourcedirectory", "storedirectory"):
-            raw = view.get(key)
-            if not raw:
-                continue
-            try:
-                roots.append(self._resolve_config_relative_dir(raw))
-            except OSError:
-                continue
-        return roots
+        return record_documents.allowed_roots(
+            self._directory, self._interface_section(kind), n
+        )
 
     def has_plotly_viewer(self) -> bool:
         """True when any ``viewer:`` entry is a ``PlotlyFigure`` (CIP-0011)."""
@@ -2727,250 +2578,6 @@ class WebReviewer:
             return []
         return section if isinstance(section, list) else [section]
 
-    def _extract_file_value(self, view: dict):
-        from referia.util.misc import renderable, tallyable
-
-        if renderable(view):
-            return self._data.view_to_value(view)
-        if tallyable(view):
-            return self._data.tally_to_value(view)
-        if "field" in view:
-            return self.get_value(view["field"])
-        if "file" in view:
-            return view["file"]
-        return None
-
-    def _extract_url_term(self, view: dict, renderable, tallyable) -> str:
-        if "field" in view:
-            val = self.get_value(view["field"])
-            if isinstance(val, str):
-                return val
-        if renderable(view):
-            return str(self._data.view_to_value(view) or "")
-        if tallyable(view):
-            return str(self._data.tally_to_value(view) or "")
-        return ""
-
-    def _resolve_config_relative_dir(self, raw: str | None):
-        """Resolve a YAML directory against the config directory, not process cwd.
-
-        Relative values such as ``../files`` are joined to ``self._directory``.
-        Absolute paths and ``$HOME`` / env-expanded paths are left as absolute.
-        An empty value means the config directory itself.
-        """
-        import os
-        from pathlib import Path
-
-        base = Path(self._directory)
-        text = os.path.expandvars(str(raw or "")).strip()
-        if not text:
-            return base.resolve()
-        directory = Path(text).expanduser()
-        if not directory.is_absolute():
-            directory = base / directory
-        return directory.resolve()
-
-    def _resolve_local_file(self, view: dict):
-        from pathlib import Path
-
-        val = self._extract_file_value(view)
-        if not isinstance(val, str) or not val:
-            return None
-        return self._resolve_config_relative_dir(view.get("directory")) / Path(val)
-
-    def _editpdf_page_range(self, view: dict):
-        """Return ``(first, last)`` from the view's ``pages`` fields, or None when unset."""
-        from referia.util.misc import notempty
-
-        pages = view.get("pages")
-        if not isinstance(pages, dict) or "first" not in pages or "last" not in pages:
-            return None
-        try:
-            first = self.get_value(pages["first"])
-            last = self.get_value(pages["last"])
-            if not (notempty(first) and notempty(last)):
-                return None
-            return int(first), int(last)
-        except (KeyError, TypeError, ValueError):
-            return None
-
-    def _edit_pdf_is_stale(self, dest, view: dict) -> bool:
-        """True when *dest* does not hold the page count the view's range asks for."""
-        page_range = self._editpdf_page_range(view)
-        if page_range is None:
-            return False
-        first, last = page_range
-        try:
-            count = _pdf_page_count(dest)
-        except Exception as exc:
-            log.debug("Could not count pages in %s: %s", dest, exc)
-            return False
-        return count != abs(last - first) + 1
-
-    def _resolve_editpdf_file(self, view: dict):
-        """Serve the page-range extract (rebuilt when stale), else the annotated copy, else the source."""
-        from pathlib import Path
-
-        from referia.util.files import to_valid_file
-        from referia.util.misc import renderable
-
-        val = self._extract_file_value(view)
-        if not isinstance(val, str) or not val:
-            return None
-        source_dir = self._resolve_config_relative_dir(view.get("sourcedirectory"))
-        store_raw = view.get("storedirectory")
-        store_dir = (
-            self._resolve_config_relative_dir(store_raw) if store_raw else None
-        )
-        orig = source_dir / Path(val)
-        if "name" in view:
-            stub = str(view["name"]) + ".pdf"
-        elif renderable(view):
-            stub = self._data.view_to_tmpname(view) + ".pdf"
-        else:
-            stub = orig.name
-        index = self.get_index()
-        dest_name = to_valid_file(str(index)) + "_" + to_valid_file(stub)
-        dest = (store_dir / dest_name) if store_dir is not None else None
-        if dest is not None and dest.is_file() and not self._edit_pdf_is_stale(dest, view):
-            return dest
-        if dest is not None and self._editpdf_page_range(view) is not None and orig.is_file():
-            # A page-range view must not fall back to the whole source PDF.
-            try:
-                return self._prepare_edit_pdf(view)
-            except Exception as exc:
-                log.warning(f"Could not extract pages for editpdf {view.get('name')!r}: {exc}")
-        return orig
-
-    def _redactpdf_dest(self, view: dict):
-        """Destination path for a ``redactpdf`` entry (may not exist yet)."""
-        from pathlib import Path
-
-        from referia.util.files import to_valid_file
-        from referia.util.misc import renderable
-
-        val = self._extract_file_value(view)
-        if not isinstance(val, str) or not val:
-            return None
-        if "storedirectory" not in view or "sourcedirectory" not in view:
-            raise ValueError(
-                "redactpdf entry requires sourcedirectory and storedirectory"
-            )
-        source_dir = self._resolve_config_relative_dir(view.get("sourcedirectory"))
-        store_dir = self._resolve_config_relative_dir(view.get("storedirectory"))
-        orig = source_dir / Path(val)
-        if "name" in view:
-            stub = str(view["name"]) + ".pdf"
-        elif renderable(view):
-            stub = self._data.view_to_tmpname(view) + ".pdf"
-        else:
-            stub = f"redacted_{orig.name}"
-        index = self.get_index()
-        dest_name = to_valid_file(str(index)) + "_" + to_valid_file(stub)
-        return store_dir / dest_name, orig
-
-    @staticmethod
-    def _redactpdf_auto_prepare(view: dict) -> bool:
-        """Whether ``redactpdf`` should prepare on resolve when the view is missing.
-
-        Opt-in via ``auto: true`` or ``prepare: auto`` / ``on_resolve``. Without
-        this flag, the document panel **Prepare redacted view** button remains
-        the only path (Phase A). Soft-fill terms first (Phase B precompute), then
-        auto-prepare builds the store copy before the reviewer reads.
-        """
-        auto = view.get("auto", False)
-        if auto in (True, "true", "yes", 1, "auto", "on_resolve"):
-            return True
-        prepare = view.get("prepare")
-        return prepare in (True, "auto", "on_resolve")
-
-    def _resolve_redactpdf_file(self, view: dict):
-        """Return the redacted view copy when prepared; otherwise ``None``.
-
-        Unlike ``editpdf``, we never fall back to the source — serving the
-        unredacted paper under a redactpdf slot would defeat the purpose.
-
-        When ``auto`` / ``prepare: auto`` is set and terms are present, missing
-        store copies are built via :meth:`ensure_redact_pdf` on resolve.
-        """
-        dest_orig = self._redactpdf_dest(view)
-        if dest_orig is None:
-            return None
-        dest, _orig = dest_orig
-        if dest.is_file():
-            return dest
-        if not self._redactpdf_auto_prepare(view):
-            return None
-        if not self._redact_terms_from_view(view):
-            return None
-        views = self._interface_section("redactpdf")
-        n = None
-        for i, candidate in enumerate(views):
-            if not isinstance(candidate, dict):
-                continue
-            try:
-                if self._redactpdf_dest(candidate) == dest_orig:
-                    n = i
-                    break
-            except Exception:
-                continue
-        if n is None:
-            return None
-        try:
-            prepared, _result = self.ensure_redact_pdf(n)
-            return prepared
-        except Exception as exc:
-            log.debug("auto redactpdf prepare failed for index %s: %s", n, exc)
-            return None
-
-    def _redact_terms_from_view(self, view: dict) -> list:
-        """Build RedactTerms from ``terms_field``, ``terms``, or liquid."""
-        from referia.util.misc import renderable
-
-        raw_terms: list = []
-        if "terms_field" in view:
-            cell = self.get_value(view["terms_field"])
-            if cell is not None and str(cell).strip():
-                raw_terms.extend(
-                    p.strip()
-                    for p in str(cell).replace("|", ";").split(";")
-                    if p.strip()
-                )
-        if "terms" in view:
-            configured = view["terms"]
-            if isinstance(configured, str):
-                raw_terms.extend(
-                    p.strip()
-                    for p in configured.replace("|", ";").split(";")
-                    if p.strip()
-                )
-            elif isinstance(configured, list):
-                raw_terms.extend(configured)
-        if renderable(view) and "terms_field" not in view and "terms" not in view:
-            # Allow liquid-only term lists via the usual renderable keys.
-            rendered = self._data.view_to_value(view)
-            if isinstance(rendered, str) and rendered.strip():
-                raw_terms.extend(
-                    p.strip()
-                    for p in rendered.replace("|", ";").split(";")
-                    if p.strip()
-                )
-
-        terms: list = []
-        for item in raw_terms:
-            if isinstance(item, dict) and item.get("value"):
-                terms.append(item)
-            elif isinstance(item, str) and item.strip():
-                terms.append(
-                    {
-                        "value": item.strip(),
-                        "kind": "name",
-                        "match": "whole_word",
-                        "source": "manual",
-                    }
-                )
-        return terms
-
     def ensure_redact_pdf(self, n: int):
         """Apply ``redactpdf[n]`` into ``storedirectory`` via lynguine ``redact_pdf``.
 
@@ -2978,49 +2585,14 @@ class WebReviewer:
         ``(dest_path, result_dict)`` where ``result_dict`` carries match counts
         and warnings from lynguine.
         """
-        import os
-        from pathlib import Path
-
-        views = self._interface_section("redactpdf")
-        if n < 0 or n >= len(views) or not isinstance(views[n], dict):
-            raise IndexError(f"No redactpdf entry at index {n}")
-        view = views[n]
-        dest_orig = self._redactpdf_dest(view)
-        if dest_orig is None:
-            raise FileNotFoundError(f"No file value for redactpdf[{n}]")
-        dest, orig = dest_orig
-        if not orig.is_file():
-            raise FileNotFoundError(f"Source PDF not found: {orig}")
-
-        terms = self._redact_terms_from_view(view)
-        max_pages = view.get("max_pages")
-        pages = view.get("pages")
-
-        try:
-            from lynguine.access.documents import redact_pdf
-        except ImportError as exc:
-            raise ImportError(
-                "lynguine.access.documents.redact_pdf is required for redactpdf "
-                "(CIP-001A). Install a lynguine build that includes it."
-            ) from exc
-
-        _orig_cwd = os.getcwd()
-        try:
-            os.chdir(self._directory)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            kwargs: dict[str, Any] = {}
-            if max_pages is not None:
-                kwargs["max_pages"] = int(max_pages)
-            if pages is not None:
-                kwargs["pages"] = pages
-            # Always (re)build so term edits take effect; source stays untouched.
-            result = redact_pdf(orig, dest, terms, **kwargs)
-        finally:
-            os.chdir(_orig_cwd)
-
-        if not dest.is_file():
-            raise FileNotFoundError(f"Could not create redacted PDF at {dest}")
-        return dest.resolve(), result
+        return record_documents.ensure_redact_pdf(
+            self._data,
+            self._directory,
+            self.get_index(),
+            self._interface_section("redactpdf"),
+            n,
+            self.get_value,
+        )
 
     def _flatten_entries(
         self, entries: list, out: list, *, preserve_sections: bool = False
@@ -3441,57 +3013,14 @@ class WebReviewer:
         views = self._interface_section("editpdf")
         if n < 0 or n >= len(views) or not isinstance(views[n], dict):
             raise IndexError(f"No editpdf entry at index {n}")
-        return self._prepare_edit_pdf(views[n])
-
-    def _prepare_edit_pdf(self, view: dict):
-        """Copy/extract one ``editpdf`` *view* into its ``storedirectory``."""
-        import os
-        from pathlib import Path
-
-        from referia.util.files import to_valid_file
-        from referia.util.misc import renderable
-
-        val = self._extract_file_value(view)
-        if not isinstance(val, str) or not val:
-            raise FileNotFoundError(f"No file value for editpdf {view.get('name')!r}")
-        if "storedirectory" not in view or "sourcedirectory" not in view:
-            raise ValueError("editpdf entry requires sourcedirectory and storedirectory")
-
-        source_dir = self._resolve_config_relative_dir(view.get("sourcedirectory"))
-        store_dir = self._resolve_config_relative_dir(view.get("storedirectory"))
-        orig = source_dir / Path(val)
-        if "name" in view:
-            stub = str(view["name"]) + ".pdf"
-        elif renderable(view):
-            stub = self._data.view_to_tmpname(view) + ".pdf"
-        else:
-            stub = orig.name
-        index = self.get_index()
-        dest_name = to_valid_file(str(index)) + "_" + to_valid_file(stub)
-        dest = store_dir / dest_name
-
-        _orig = os.getcwd()
-        try:
-            os.chdir(self._directory)
-            store_dir.mkdir(parents=True, exist_ok=True)
-            if not dest.is_file() or self._edit_pdf_is_stale(dest, view):
-                # Build beside dest so a failed rebuild keeps the existing copy.
-                staging = dest.with_name(dest.stem + ".partial.pdf")
-                staging.unlink(missing_ok=True)
-                self._system.copy_file(str(orig), str(staging), view, self._data)
-                if staging.is_file():
-                    os.replace(staging, dest)
-                elif dest.is_file():
-                    log.warning(
-                        "Could not rebuild %s for the current page range; serving the existing copy",
-                        dest,
-                    )
-        finally:
-            os.chdir(_orig)
-
-        if not dest.is_file():
-            raise FileNotFoundError(f"Could not create edit PDF at {dest}")
-        return dest.resolve()
+        return record_documents.prepare_edit_pdf(
+            self._data,
+            self._directory,
+            self.get_index(),
+            views[n],
+            self.get_value,
+            self._copy_document,
+        )
 
     def _value_updated(self, column: str) -> None:
         """Run on-change side-effects for *column* without touching widgets.

@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import pytest
 from fastapi.testclient import TestClient
 
 from referia.config.inherit_view import (
@@ -437,7 +436,6 @@ class TestWebRoutesInheritView:
         assert "Hide inherited" in resp.text
         assert "compose=link" in resp.text
         pos_gp = resp.text.find("Grandparent")
-        pos_parent = resp.text.find(">Parent<")
         pos_child = resp.text.find("childComment")
         assert pos_gp != -1
         assert pos_gp < pos_child
@@ -529,9 +527,6 @@ class TestJupyterYamlCompose:
         child = _write_chain(tmp_path)
         iface = _load_child(child)
         # Query is ignored for Jupyter (callers pass query=None).
-        opts = view_options_for_interface(
-            iface, query={"compose": "stacked"}
-        )
         # This helper *does* honour query when passed; Jupyter passes None.
         web_opts = view_options_for_interface(iface, query={"compose": "stacked"})
         assert web_opts.compose == "stacked"

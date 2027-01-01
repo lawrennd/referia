@@ -1,11 +1,9 @@
 import os
 import yaml
 import json
-import numpy as np
 
 from lynguine import access
 
-import warnings
 
 from lynguine.util.misc import to_valid_var, extract_full_filename, remove_nan
 import lynguine
@@ -34,7 +32,7 @@ log = Logger(
 
 GSPREAD_AVAILABLE=True
 try:
-    import gspread_pandas.conf as gspdconf
+    import gspread_pandas.conf as gspdconf  # noqa: F401 - is it installed?
 except ImportError:
     GSPREAD_AVAILABILE=False
 
@@ -454,7 +452,6 @@ class Interface(lynguine.config.interface.Interface):
         :rtype: same type as obj
         """
         import re
-        import copy
         
         if isinstance(obj, str):
             # Find all %param% placeholders for template parameters

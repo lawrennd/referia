@@ -9,8 +9,6 @@ This test suite verifies that:
 """
 
 import pytest
-import tempfile
-import os
 from referia.config.interface import Interface
 
 

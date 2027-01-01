@@ -8,7 +8,6 @@ cells edited in the session.
 
 import os
 import textwrap
-import time
 from pathlib import Path
 from unittest.mock import MagicMock
 

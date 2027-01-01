@@ -16,7 +16,7 @@ def _no_page_run_records(request, monkeypatch):
     if request.node.get_closest_marker("page_run_records"):
         return
     try:
-        from referia.web import routes
+        from referia.web import populate
     except ImportError:
         return
-    monkeypatch.setattr(routes, "_page_run_target", lambda *_a, **_k: None)
+    monkeypatch.setattr(populate, "_page_run_target", lambda *_a, **_k: None)

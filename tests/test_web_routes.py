@@ -2923,7 +2923,7 @@ class TestHealth:
         assert response.status_code == 200
 
     def test_status_ok_when_reviewer_loaded(self, client):
-        data = response = client.get("/health").json()
+        data = client.get("/health").json()
         assert data["status"] == "ok"
         assert data["reviewer"] == "loaded"
 

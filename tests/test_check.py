@@ -1,6 +1,5 @@
 """Tests for referia.check — config linting module."""
 import json
-import sys
 from pathlib import Path
 
 import pytest

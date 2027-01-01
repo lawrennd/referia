@@ -745,7 +745,7 @@ def test_undo_split_does_not_return_sigma2_and_redraws_at_live_sigma2():
     keys = restored["topic_keys"]
     R = restored["responsibilities"]
     focus = restored["focus_topic"]
-    labels = restored["topic_labels"]
+    assert "topic_labels" in restored
     parent_map = restored["topic_parent"]
     tree = restored["topic_tree"]
     pend = restored["pending_proposal"]
@@ -1518,7 +1518,7 @@ def test_subject_grain_seed_fit_skip_generates_keys():
         force_refit=False,
         focus_topic="T0",
     )
-    uq_map = packed["uq_by_topic"]
+    assert "uq_by_topic" in packed
     spec = packed["uq_spec"]
     keys = packed["topic_keys"]
     labels = packed["topic_labels"]
@@ -1562,7 +1562,7 @@ def test_subject_grain_seed_fit_profile_and_defaults(monkeypatch):
         k=None,
     )
     R = packed["responsibilities"]
-    uq_map = packed["uq_by_topic"]
+    assert "uq_by_topic" in packed
     spec = packed["uq_spec"]
     keys = packed["topic_keys"]
     assert np.asarray(R).shape == (2, 1)

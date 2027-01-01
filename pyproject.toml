@@ -123,15 +123,17 @@ markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
 ]
 
-# CIP-0041 step 1: correctness rules only. Later steps widen ``select``.
+# CIP-0041 steps 1 and 5: correctness and unused code. A later step adds style rules.
 [tool.ruff]
 target-version = "py312"
 line-length = 88
 src = ["referia"]
 
 [tool.ruff.lint]
-# Syntax errors, undefined or unbound names, shadowed definitions, bare excepts.
-select = ["E9", "F811", "F821", "F822", "F823", "E722"]
+# Syntax errors, undefined or unbound names, shadowed definitions, bare excepts,
+# and unused imports, variables and f-string prefixes. Mark an import that is kept for
+# other code with ``# noqa: F401`` and the reason.
+select = ["E9", "F401", "F541", "F811", "F821", "F822", "F823", "F841", "E722"]
 
 [tool.ruff.format]
 quote-style = "double"

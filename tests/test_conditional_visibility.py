@@ -12,7 +12,6 @@ This test suite verifies that:
 
 import pytest
 import tempfile
-import os
 import pandas as pd
 import yaml
 from pathlib import Path
@@ -186,10 +185,10 @@ class TestConditionalVisibility:
         # Now Chapter 1 should be hidden, Chapter 2 visible
         for widget_key in ch1_widgets:
             assert widgets[widget_key].widget.layout.display == 'none', \
-                f"Chapter 1 should be hidden at doc2 (Ch1Present=False)"
+                "Chapter 1 should be hidden at doc2 (Ch1Present=False)"
         for widget_key in ch2_widgets:
             assert widgets[widget_key].widget.layout.display != 'none', \
-                f"Chapter 2 should be visible at doc2 (Ch2Present=True)"
+                "Chapter 2 should be visible at doc2 (Ch2Present=True)"
     
     def test_visibility_with_complex_condition(self, temp_dir):
         """Test visibility with complex condition format (dict with field and equals)."""

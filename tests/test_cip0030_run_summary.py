@@ -430,7 +430,7 @@ def test_record_methods_update_counts(tmp_path):
 # Page record helpers
 # ---------------------------------------------------------------------------
 
-from referia.web import routes as web_routes  # noqa: E402
+from referia.web import populate as web_populate, routes as web_routes  # noqa: E402
 
 
 def _helper_reviewer():
@@ -440,8 +440,8 @@ def _helper_reviewer():
 
 
 def _target_with(monkeypatch, roots, config_file):
-    monkeypatch.setattr(web_routes, "_candidate_study_roots", lambda *_a: roots)
-    monkeypatch.setattr(web_routes, "_reviewer_config_file", lambda _r: config_file)
+    monkeypatch.setattr(web_populate, "_candidate_study_roots", lambda *_a: roots)
+    monkeypatch.setattr(web_populate, "_reviewer_config_file", lambda _r: config_file)
 
 
 @pytest.mark.page_run_records
@@ -472,7 +472,7 @@ def test_page_helpers_log_errors(monkeypatch, caplog):
     def _boom(*_a):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(web_routes, "_page_run_target", _boom)
+    monkeypatch.setattr(web_populate, "_page_run_target", _boom)
     web_routes._record_page_populate(MagicMock(), _helper_reviewer(), "_f", ok=True)
     web_routes._record_page_populate_all(MagicMock(), _helper_reviewer(), "_f", {}, paused=False)
     assert "Could not record page populate run" in caplog.text

@@ -636,7 +636,6 @@ def format_text(results: list[dict[str, Any]], root: str) -> str:
 
     lines.append("")
     for r in errors:
-        sep = "\u2500" * 60
         header = f"\u2514\u2500 {r['relative_path']}"
         if r["line"] is not None:
             header += f"  (line {r['line']})"

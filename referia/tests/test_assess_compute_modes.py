@@ -8,7 +8,7 @@ Related to CIP-0007: Append Mode for Compute Operations
 """
 
 import pytest
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import patch
 import pandas as pd
 from lynguine.assess.data import CustomDataFrame
 

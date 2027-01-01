@@ -312,7 +312,7 @@ def test_pruning_moves_files_other_snapshots_still_use(study):
 
 def test_pruning_records_a_different_path_for_the_heir(study):
     data = (study / "a.csv").read_bytes()
-    first = create_snapshot(study, {"s": {"files": ["a.csv"]}}, reason="r", prune=False).name
+    create_snapshot(study, {"s": {"files": ["a.csv"]}}, reason="r", prune=False)
     (study / "copy.csv").write_bytes(data)
     second = create_snapshot(study, {"s": {"files": ["copy.csv", "a.csv"]}}, reason="r", prune=False).name
     prune_snapshots(study, keep_automatic=1)

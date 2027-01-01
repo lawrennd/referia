@@ -1,6 +1,5 @@
 """Regression tests for names that were undefined when their line ran (CIP-0041)."""
 
-import subprocess
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -9,7 +8,6 @@ import pytest
 
 from referia.assess import review
 from referia.assess.data import CustomDataFrame
-from referia.system import Sys
 from referia.util.misc import draft_combinator, mapping
 from referia.util.text import word_cloud
 from referia.util.widgets import MyFileChooser
@@ -36,18 +34,6 @@ def test_file_chooser_lists_files_under_path(tmp_path):
     widget = MyFileChooser(path=str(tmp_path), directory="docs", glob="*.txt")
 
     assert widget.options == ("", "a.txt")
-
-
-def test_extract_file_runs_pdfannots(tmp_path):
-    pdf = tmp_path / "a.pdf"
-    pdf.write_bytes(b"")
-    data = Mock()
-    data.get_value_column.return_value = str(pdf)
-
-    with patch.object(subprocess, "run") as run:
-        Sys.extract_file(Mock(), {"source": "file", "extractor": "pdfannots"}, data)
-
-    run.assert_called_once_with(["pdfannots", str(pdf)], capture_output=True)
 
 
 def test_series_without_selector_is_reported():

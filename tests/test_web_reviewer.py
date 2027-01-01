@@ -7,11 +7,11 @@ exercise WebReviewer's logic in isolation.
 
 from __future__ import annotations
 
-import types
 import shutil
 from pathlib import Path
 from unittest.mock import MagicMock, patch, PropertyMock
 
+from referia.assess import record_documents
 from referia.web.render import iter_spec_leaves
 
 import pandas as pd
@@ -446,7 +446,7 @@ class TestPersistence:
     def test_save_flows_chdirs_to_review_directory(self):
         """save_flows must chdir to _directory so relative file paths resolve."""
         import os
-        from unittest.mock import patch, call
+        from unittest.mock import patch
 
         reviewer, data, _ = _build_reviewer()
         reviewer._directory = "/fake/review/dir"
@@ -454,7 +454,7 @@ class TestPersistence:
         chdir_calls = []
         orig_getcwd = os.getcwd()
 
-        with patch("os.chdir", side_effect=lambda p: chdir_calls.append(p)) as mock_chdir:
+        with patch("os.chdir", side_effect=lambda p: chdir_calls.append(p)):
             with patch("os.getcwd", return_value=orig_getcwd):
                 reviewer.save_flows()
 
@@ -517,7 +517,7 @@ class TestPersistence:
         layer resolve against the review directory.
         """
         import os
-        from unittest.mock import patch, call
+        from unittest.mock import patch
 
         reviewer, data, _ = _build_reviewer()
         reviewer._directory = "/fake/review/dir"
@@ -1211,7 +1211,6 @@ class TestGetRowData:
 
     def test_nan_values_normalised_to_none(self):
         """NaN (unset float columns) must be normalised to None."""
-        import math
 
         reviewer, _, _ = _build_reviewer(
             col_vals={"score": float("nan")},
@@ -1478,23 +1477,24 @@ class TestDocumentEntries:
         extracted = tmp_path / "pdfs" / "Alice_CV.pdf"
         calls = []
 
-        def fake_prepare(view):
+        def fake_prepare(data, directory, index, view, *_args):
+            assert index == "Alice"
             calls.append(view["name"])
             return extracted
 
-        monkeypatch.setattr(reviewer, "_prepare_edit_pdf", fake_prepare)
-        path = reviewer._resolve_editpdf_file(reviewer._interface_section("editpdf")[0])
+        monkeypatch.setattr(record_documents, "prepare_edit_pdf", fake_prepare)
+        path = reviewer.get_record_document("editpdf", 0)
         assert calls == ["CV"]
         assert path == extracted
 
     def test_editpdf_with_pages_falls_back_when_extraction_fails(self, tmp_path, monkeypatch):
         reviewer, src_pdf = self._paged_editpdf_reviewer(tmp_path)
 
-        def failing_prepare(view):
+        def failing_prepare(*_args):
             raise ValueError("no page numbers")
 
-        monkeypatch.setattr(reviewer, "_prepare_edit_pdf", failing_prepare)
-        path = reviewer._resolve_editpdf_file(reviewer._interface_section("editpdf")[0])
+        monkeypatch.setattr(record_documents, "prepare_edit_pdf", failing_prepare)
+        path = reviewer.get_record_document("editpdf", 0)
         assert path == src_pdf
 
     @staticmethod
@@ -1508,7 +1508,7 @@ class TestDocumentEntries:
         reviewer, _ = self._paged_editpdf_reviewer(tmp_path)
         reviewer._directory = str(tmp_path)
         calls = []
-        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 3)
+        monkeypatch.setattr("referia.assess.record_documents._pdf_page_count", lambda p: 3)
         with patch.object(reviewer._system, "copy_file", side_effect=self._fake_extract(calls)):
             path = reviewer.get_record_document("editpdf", 0)
         dest = (tmp_path / "pdfs" / "Alice_CV.pdf").resolve()
@@ -1521,7 +1521,7 @@ class TestDocumentEntries:
         dest = tmp_path / "pdfs" / "Alice_CV.pdf"
         dest.parent.mkdir()
         dest.write_bytes(b"annotated")
-        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 3)
+        monkeypatch.setattr("referia.assess.record_documents._pdf_page_count", lambda p: 3)
         with patch.object(reviewer._system, "copy_file") as copy:
             assert reviewer.get_record_document("editpdf", 0) == dest
             assert reviewer.ensure_edit_pdf(0) == dest.resolve()
@@ -1535,7 +1535,7 @@ class TestDocumentEntries:
         dest.parent.mkdir()
         dest.write_bytes(b"whole application")
         monkeypatch.setattr(
-            "referia.assess.web_review._pdf_page_count",
+            "referia.assess.record_documents._pdf_page_count",
             lambda p: 3 if Path(p).read_bytes() == b"extract" else 40,
         )
         calls = []
@@ -1550,7 +1550,7 @@ class TestDocumentEntries:
         dest = tmp_path / "pdfs" / "Alice_CV.pdf"
         dest.parent.mkdir()
         dest.write_bytes(b"old extract")
-        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 7)
+        monkeypatch.setattr("referia.assess.record_documents._pdf_page_count", lambda p: 7)
         with patch.object(reviewer._system, "copy_file"), caplog.at_level("WARNING"):
             assert reviewer.ensure_edit_pdf(0) == dest.resolve()
         assert dest.read_bytes() == b"old extract"
@@ -1571,7 +1571,7 @@ class TestDocumentEntries:
         other = tmp_path / "elsewhere"
         other.mkdir()
         monkeypatch.chdir(other)
-        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", lambda p: 3)
+        monkeypatch.setattr("referia.assess.record_documents._pdf_page_count", lambda p: 3)
         calls = []
         with patch.object(reviewer._system, "copy_file", side_effect=self._fake_extract(calls)):
             path = reviewer.get_record_document("editpdf", 0)
@@ -1584,17 +1584,18 @@ class TestDocumentEntries:
         def broken(path):
             raise OSError("pdftk failed")
 
-        monkeypatch.setattr("referia.assess.web_review._pdf_page_count", broken)
+        monkeypatch.setattr("referia.assess.record_documents._pdf_page_count", broken)
         view = reviewer._interface_section("editpdf")[0]
-        assert reviewer._edit_pdf_is_stale(tmp_path / "x.pdf", view) is False
-        assert reviewer._edit_pdf_is_stale(tmp_path / "x.pdf", {"pages": "bad"}) is False
+        stale = record_documents.edit_pdf_is_stale
+        assert stale(tmp_path / "x.pdf", view, reviewer.get_value) is False
+        assert stale(tmp_path / "x.pdf", {"pages": "bad"}, reviewer.get_value) is False
 
     @pytest.mark.skipif(shutil.which("pdftk") is None, reason="pdftk not installed")
     def test_pdf_page_count_with_pdftk(self, tmp_path):
         mpl_pdf = pytest.importorskip("matplotlib.backends.backend_pdf")
         import matplotlib.pyplot as plt
 
-        from referia.assess.web_review import _pdf_page_count
+        from referia.assess.record_documents import _pdf_page_count
 
         pdf = tmp_path / "three.pdf"
         with mpl_pdf.PdfPages(pdf) as pages:
@@ -1840,7 +1841,7 @@ class TestDocumentGeneration:
             reviewer.ensure_edit_pdf(3)
         with pytest.raises(IndexError):
             reviewer.ensure_edit_pdf(-1)
-        with patch.object(reviewer, "_extract_file_value", return_value=None):
+        with patch.object(record_documents, "extract_file_value", return_value=None):
             with pytest.raises(FileNotFoundError):
                 reviewer.ensure_edit_pdf(0)
 

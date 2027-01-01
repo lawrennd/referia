@@ -8,7 +8,7 @@ Liquid / Markdown entries without ``type:`` / ``on:`` remain one-way.
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping, MutableMapping, Sequence
+from typing import Any, Mapping, Sequence
 
 # Figure / image panes (CIP-0011) plus review-style chrome allowed on the
 # viewer side (focus selector, Propose split, etc.).

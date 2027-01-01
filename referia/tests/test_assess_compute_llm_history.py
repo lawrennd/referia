@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 # Test if LLM dependencies are available
 try:
-    from referia.util.llm import LLMManager, get_llm_manager, reset_llm_manager
+    from referia.util.llm import reset_llm_manager
     LLM_AVAILABLE = True
 except ImportError:
     LLM_AVAILABLE = False
@@ -144,7 +144,7 @@ class TestLLMCustomQueryHistory:
         )
         
         # Call function with history enabled but empty string
-        result = custom_query_func(
+        custom_query_func(
             custom_prompt='What are the contributions?',
             filename='chapter.pdf',
             start_page=1,
@@ -184,7 +184,7 @@ class TestLLMCustomQueryHistory:
         )
         
         # Call function with history enabled but None value
-        result = custom_query_func(
+        custom_query_func(
             custom_prompt='What are the contributions?',
             filename='chapter.pdf',
             start_page=1,
@@ -232,7 +232,7 @@ class TestLLMCustomQueryHistory:
         )
         
         # Call function with accumulated history
-        result = custom_query_func(
+        custom_query_func(
             custom_prompt='How does contribution Y relate to contribution X?',
             filename='chapter.pdf',
             start_page=1,
@@ -280,7 +280,7 @@ class TestLLMCustomQueryHistory:
         )
         
         # Call function
-        result = custom_query_func(
+        custom_query_func(
             custom_prompt='Follow-up question',
             filename='chapter.pdf',
             start_page=1,
@@ -467,7 +467,7 @@ class TestLLMPDFReviewHistory:
         )
         
         # Generate questions with summary as context
-        result = pdf_review_func(
+        pdf_review_func(
             filename='chapter.pdf',
             directory='/test/dir',
             review_type='questions',

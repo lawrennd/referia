@@ -196,7 +196,6 @@ def _plan_rewrite(yml_path: Path, root_path: Path) -> dict[str, Any]:
         "changes": [],
     }
     try:
-        text = yml_path.read_text(encoding="utf-8")
         data = read_config_mapping(yml_path)
         if data is None:
             data = {}
