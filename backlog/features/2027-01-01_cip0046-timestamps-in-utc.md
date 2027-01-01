@@ -26,7 +26,7 @@ cannot be compared directly. This task is step 4 of CIP-0046.
 
 ## Acceptance Criteria
 
-- [ ] `_created` and `_modified` are the time now in UTC, in `web_review.py`, `review.py` and `review_new.py`
+- [ ] `_created` and `_modified` are the time now in UTC, in `web_review.py` and `review.py`
 - [ ] They are never the run date, even when `--run-date` is given
 - [ ] The columns keep their type, `datetime64[ns]` with no zone, so files that are already stored still load
 - [ ] Values already stored are not changed
@@ -34,7 +34,7 @@ cannot be compared directly. This task is step 4 of CIP-0046.
 
 ## Implementation Notes
 
-All three reviewers use `pd.to_datetime("today")`. One shared function should replace it.
+Both reviewers use `pd.to_datetime("today")`. One shared function should replace it.
 
 Check whether anything compares these columns with local time or shows them to a user, and list
 what is found here before making the change.
