@@ -54,6 +54,7 @@ import numpy as np
 import pandas as pd
 
 from lynguine import log as _lynguine_log
+from referia.util import dates
 
 log = logging.getLogger(__name__)
 
@@ -128,14 +129,17 @@ def _visible_if_depends_on(condition: Any, column: str) -> bool:
 
 
 def resolve_relative_date(value: Any, *, today: date | None = None) -> str:
-    """Resolve ``today`` / ``today±Nd`` tokens to ISO dates; pass other strings through."""
+    """Resolve ``today`` / ``today±Nd`` tokens to ISO dates; pass other strings through.
+
+    *today* is by default the date in UTC, as for a run (CIP-0046).
+    """
     if value is None:
         return ""
     text = str(value).strip()
     match = _RELATIVE_DATE_RE.match(text)
     if not match:
         return text
-    base = today or date.today()
+    base = today or dates.utc_today()
     sign, amount = match.group(1), match.group(2)
     if sign is None:
         return base.isoformat()
@@ -970,13 +974,16 @@ class WebReviewer:
         """Return resolved ``display.filter_defaults`` (session start / Clear).
 
         Relative date tokens ``today``, ``today-30d``, ``today+30d`` become
-        ISO calendar dates. Boolean values become ``\"true\"`` / ``\"false\"``
-        strings to match the filter-bar form state.
+        ISO calendar dates, counted from the page's date. Boolean values
+        become ``\"true\"`` / ``\"false\"`` strings to match the filter-bar
+        form state.
         """
         raw = self._display_config().get("filter_defaults")
         if not isinstance(raw, dict):
             return {}
-        return resolve_filter_defaults(raw, filter_specs=self.get_filter_specs())
+        return resolve_filter_defaults(
+            raw, today=self.run_date, filter_specs=self.get_filter_specs()
+        )
 
     def get_filter_state(self) -> dict[str, Any]:
         """Return the current session filter/sort UI state."""
@@ -1791,19 +1798,21 @@ class WebReviewer:
         )
 
     def refresh_if_stale(self) -> bool:
-        """Reload when store files changed on disk and nothing here is unsaved.
+        """Reload on a new day, or when store files changed, if nothing here is unsaved.
 
         Called by the web app before serving a cached reviewer so pages
-        show edits made outside the server.  With unsaved edits the reload
-        is left to :meth:`save_flows`, which merges instead.
+        show edits made outside the server, and today's date (CIP-0046).
+        With unsaved edits the reload is left to :meth:`save_flows`, which
+        merges instead, and the page keeps its date.
 
         :return: True if the data was reloaded.
         """
-        if not self._changed_store_files():
+        today = dates.utc_today() if self.run_date is not None else None
+        if today == self.run_date and not self._changed_store_files():
             return False
         if getattr(self, "_pending_row_records", None) or self.has_unsaved_changes():
             return False
-        self.load_flows(reload=True)
+        self.load_flows(reload=True, run_date=today)
         return True
 
     def _merge_external_changes(self) -> dict:
@@ -1870,7 +1879,12 @@ class WebReviewer:
         self._liquid_rows_cache = None
         return {"merged": True, "conflicts": conflicts}
 
-    def load_flows(self, reload: bool = False) -> None:
+    @property
+    def run_date(self) -> date | None:
+        """The date that the flows were given when they loaded (CIP-0046)."""
+        return getattr(self, "_operator_run_date", None)
+
+    def load_flows(self, reload: bool = False, *, run_date: date | None = None) -> None:
         """Reload data from the configured source files.
 
         Re-creates ``self._data`` from the interface configuration, preserving
@@ -1879,12 +1893,15 @@ class WebReviewer:
         :param reload: If True, attempt to restore the active index after
             reloading.  Defaults to False.
         :type reload: bool
+        :param run_date: A new date for the page. By default it keeps its own.
         """
         import os
         from referia.assess.data import CustomDataFrame
 
         self._enforce_no_page_candidate_escalation(self._interface)
         current_index = self._data.get_index() if reload else None
+        if run_date is None:
+            run_date = self.run_date
         _orig = os.getcwd()
         try:
             os.chdir(self._directory)
@@ -1893,10 +1910,12 @@ class WebReviewer:
                 compute_profile=getattr(self, "_operator_compute_profile", None),
                 candidate_paths=getattr(self, "_operator_candidate_paths", None),
                 project_root=getattr(self, "_operator_project_root", self._directory),
-                run_date=getattr(self, "_operator_run_date", None),
+                run_date=run_date,
             )
         finally:
             os.chdir(_orig)
+        if run_date != self.run_date:
+            self._move_to_date(run_date)
         self._note_study_code()
 
         self._compute_failures = {}
@@ -1919,6 +1938,17 @@ class WebReviewer:
         self._run_interface_compute()
         self._run_interface_compute_all_rows()
         self._mark_persisted()
+
+    def _move_to_date(self, run_date: date | None) -> None:
+        """Take *run_date*, and move filters that still have their relative default."""
+        before = self.get_filter_defaults()
+        self._operator_run_date = run_date
+        state = getattr(self, "_filter_state", None)
+        if state is None:
+            return
+        for name, value in self.get_filter_defaults().items():
+            if name in state and state[name] == before.get(name):
+                state[name] = value
 
     # ------------------------------------------------------------------
     # Widget spec extraction

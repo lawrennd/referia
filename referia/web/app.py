@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from referia.config.candidates import resolve_candidate_paths
+from referia.util import dates
 from referia.web.state_worker import StateWorker
 
 log = logging.getLogger(__name__)
@@ -262,6 +263,7 @@ def create_app(
                         if app.state.project_root
                         else None
                     ),
+                    run_date=dates.utc_today(),
                 )
                 n = len(app.state.reviewer.index_list())
                 log.info(
