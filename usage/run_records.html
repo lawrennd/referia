@@ -906,6 +906,11 @@ nothing unsaved. If that happens part-way through filling all rows, the rest is 
 </dd>
 </dl>
 <p><code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">provenance</span> <span class="pre">--index</span></code> shows the date behind each row.</p>
+<p>When a value is changed on a page or in a notebook, referia also stores the time in
+<code class="docutils literal notranslate"><span class="pre">&lt;field&gt;_modified</span></code>, and in <code class="docutils literal notranslate"><span class="pre">&lt;field&gt;_created</span></code> the first time. These are in UTC, and are the
+time of the change, whatever the run date. Earlier versions stored them in the computer’s local
+time. No zone is stored with them, so the two cannot be told apart, and older values are left as
+they were.</p>
 </section>
 <section id="paths">
 <h2>Paths<a class="headerlink" href="#paths" title="Link to this heading"></a></h2>

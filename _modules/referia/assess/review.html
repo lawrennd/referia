@@ -931,6 +931,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">lynguine.assess.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">WidgetCluster</span><span class="p">,</span> <span class="n">DisplaySystem</span>
 
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">..util</span><span class="w"> </span><span class="kn">import</span> <span class="n">dates</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..util.widgets</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">IntSlider</span><span class="p">,</span> <span class="n">FloatSlider</span><span class="p">,</span> <span class="n">Checkbox</span><span class="p">,</span> <span class="n">RadioButtons</span><span class="p">,</span> <span class="n">Text</span><span class="p">,</span> <span class="n">Textarea</span><span class="p">,</span> <span class="n">IntText</span><span class="p">,</span>
     <span class="n">Combobox</span><span class="p">,</span> <span class="n">Dropdown</span><span class="p">,</span> <span class="n">Label</span><span class="p">,</span> <span class="n">HTML</span><span class="p">,</span> <span class="n">HTMLMath</span><span class="p">,</span> <span class="n">DatePicker</span><span class="p">,</span> <span class="n">Markdown</span><span class="p">,</span> <span class="n">Flag</span><span class="p">,</span>
@@ -2354,14 +2355,14 @@
 
         <span class="c1"># Update timestamp field.</span>
         <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Updating timestamp field."</span><span class="p">)</span>
-        <span class="n">today_val</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="s2">"today"</span><span class="p">)</span>
+        <span class="n">now</span> <span class="o">=</span> <span class="n">dates</span><span class="o">.</span><span class="n">utc_timestamp</span><span class="p">()</span>
 
         <span class="c1"># Set the modified field</span>
         <span class="n">modified_suffix</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interface</span><span class="p">[</span><span class="s2">"modified_suffix"</span><span class="p">]</span>
         <span class="n">modified_field</span> <span class="o">=</span> <span class="n">column</span> <span class="o">+</span> <span class="s2">"_"</span> <span class="o">+</span> <span class="n">modified_suffix</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">set_dtype</span><span class="p">(</span><span class="n">modified_field</span><span class="p">,</span> <span class="s2">"datetime64[ns]"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">modified_field</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">today_val</span><span class="p">,</span> <span class="n">trigger_update</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">trigger_update</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
         <span class="c1"># Set the created field</span>
         <span class="n">log</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Setting created field."</span><span class="p">)</span>
@@ -2370,7 +2371,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">set_dtype</span><span class="p">(</span><span class="n">created_field</span><span class="p">,</span> <span class="s2">"datetime64[ns]"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_data</span><span class="o">.</span><span class="n">get_value_column</span><span class="p">(</span><span class="n">created_field</span><span class="p">)):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">set_column</span><span class="p">(</span><span class="n">created_field</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">today_val</span><span class="p">,</span> <span class="n">trigger_update</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">set_value</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">trigger_update</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
         
         <span class="c1"># Combinator is a combined field based on others</span>
