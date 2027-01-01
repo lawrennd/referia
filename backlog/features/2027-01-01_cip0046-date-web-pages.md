@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0046-date-web-pages"
 title: "Give web pages a date that moves on each day"
-status: "Proposed"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -26,14 +26,14 @@ give no `run_date` to their flows. This task is step 2 of CIP-0046.
 
 ## Acceptance Criteria
 
-- [ ] A test first shows the fault: the Today view is out of date on the day after it loaded
-- [ ] A page supplies today's UTC date when it loads or reloads
-- [ ] When a page is opened or refreshed on a new day, it reloads with the new date, if nothing is unsaved
-- [ ] With something unsaved, the page keeps its date and its edits
-- [ ] Pressing a button does not change the date
-- [ ] Both ways of serving do this: a single config, and a folder of them
-- [ ] A populate that is started from a page, for one row or for all, records the page's date in its `run.yml`
-- [ ] Relative filters such as `today-30d` use the UTC date, so that they agree with the Today view
+- [x] A test first shows the fault: the Today view is out of date on the day after it loaded
+- [x] A page supplies today's UTC date when it loads or reloads
+- [x] When a page is opened or refreshed on a new day, it reloads with the new date, if nothing is unsaved
+- [x] With something unsaved, the page keeps its date and its edits
+- [x] Pressing a button does not change the date
+- [x] Both ways of serving do this: a single config, and a folder of them
+- [x] A populate that is started from a page, for one row or for all, records the page's date in its `run.yml`
+- [x] Relative filters such as `today-30d` use the UTC date, so that they agree with the Today view
 
 ## Implementation Notes
 
@@ -54,3 +54,12 @@ Relative filters are worked out in `resolve_relative_date`, which falls back to 
 ### 2027-01-01
 
 Task created with Proposed status.
+
+Done. The first test failed on the code before the change: on the day after the page loaded, the
+Today view still listed the day before's item.
+
+- A page's filters were also worked out once and kept. Those that still have their relative default
+  now move with the page. Filters that the user chose stay as they are.
+- The Reload button loads the data again, so it takes the new date. No other button does.
+- If the page moves to a new day part-way through a populate-all, the first record is closed as
+  stopped and the rest is a new run, because a record has one date.

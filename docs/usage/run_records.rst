@@ -21,8 +21,11 @@ Dates and times
 
       referia run --run-date 2026-10-01
 
-   It is empty for runs started from a button on a page, and missing from records made by
-   earlier versions. In both cases the date was not recorded.
+   For a run started from a button on a page, it is the page's date: the date in UTC when the
+   page last loaded its data. A page moves to a new day when it is next opened or refreshed with
+   nothing unsaved. If that happens part-way through filling all rows, the rest is a new run.
+
+   It is missing or empty in records made by earlier versions, which did not record it.
 
 ``stages[].run_date``
    Only for a stage whose flow sets its own ``run_date``, which is used instead.

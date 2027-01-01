@@ -54,3 +54,9 @@ release".
 ### 2027-01-01 (merged)
 
 Merged in PR 234.
+
+### 2027-01-01 (correction)
+
+PR 233 added `fetch:` to `localpdf` only. The guide said to change nothing else when moving an entry,
+which would have lost the fetch. It now describes `fetch` and says to leave those entries where they
+are.
