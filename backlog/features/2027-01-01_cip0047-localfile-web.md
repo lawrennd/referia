@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_cip0047-localfile-web"
 title: "Show localfile entries on web pages"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -36,7 +36,7 @@ Add the `localfile` setting to the document panel and the inline list, and treat
 - [x] It works in single-config mode, root-server mode and the inline list
 - [x] A browser check shows that an image and a text file appear in the sandboxed frame, and that scripts still do not run
 - [x] An MP4 either plays in the sandboxed frame or is offered as a download
-- [ ] Merged to `main`
+- [x] Merged to `main`
 
 ## Implementation Notes
 
@@ -71,3 +71,7 @@ download. Safari and Firefox were not tried.
 
 The notebook opens every file when a field holds a list. The document panel says "File not found"
 for such a field, as it already did for `localpdf`.
+
+### 2027-01-01 (merged)
+
+Merged in PR 234.

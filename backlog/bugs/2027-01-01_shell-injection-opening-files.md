@@ -1,7 +1,7 @@
 ---
 id: "2027-01-01_shell-injection-opening-files"
 title: "File names and URLs from review data are run by the shell when opened"
-status: "In Progress"
+status: "Completed"
 priority: "High"
 created: "2027-01-01"
 last_updated: "2027-01-01"
@@ -54,7 +54,7 @@ A relative name that starts with `-` was a smaller fault: the program read it as
 - [x] Files and pages still open in the background, in the same programs as before.
 - [x] A failure of `open`, or its absence, does not raise an exception.
 - [x] Tests cover each of these without opening a real program.
-- [ ] Merged to `main`.
+- [x] Merged to `main`.
 
 ## Implementation Notes
 
@@ -85,3 +85,7 @@ Found while adding `localfile` to the notebook (CIP-0047). The fault is older th
 ### 2027-01-01 (fix)
 
 Added the helper and tests on the branch `shell-open-fix`.
+
+### 2027-01-01 (merged)
+
+Merged in PR 235.
