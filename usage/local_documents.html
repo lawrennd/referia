@@ -955,6 +955,9 @@ pages only.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">temp_file</span></code></dt><dd><p>Set to <code class="docutils literal notranslate"><span class="pre">true</span></code> to open a temporary copy. Notebook only.</p>
 </dd>
+<dt><code class="docutils literal notranslate"><span class="pre">fetch</span></code></dt><dd><p>A compute that gets the file if it is missing when the document is opened. Web pages and
+<code class="docutils literal notranslate"><span class="pre">localpdf</span></code> only.</p>
+</dd>
 </dl>
 <p>If a column holds a list of files, the notebook opens all of them. Web pages show “File not
 found”, so use an entry for each file.</p>
@@ -1004,7 +1007,9 @@ it. In these files:</p>
 <h2>Moving from <code class="docutils literal notranslate"><span class="pre">localpdf</span></code> to <code class="docutils literal notranslate"><span class="pre">localfile</span></code><a class="headerlink" href="#moving-from-localpdf-to-localfile" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">localpdf</span></code> used to show any type of file. It is now for PDFs only. Other files are still shown,
 with a warning on the page and in the log, but a later release will stop showing them.</p>
-<p>To move an entry, put it under <code class="docutils literal notranslate"><span class="pre">localfile</span></code> and change nothing else:</p>
+<p>Leave an entry that has a <code class="docutils literal notranslate"><span class="pre">fetch</span></code> block under <code class="docutils literal notranslate"><span class="pre">localpdf</span></code>. <code class="docutils literal notranslate"><span class="pre">localfile</span></code> ignores <code class="docutils literal notranslate"><span class="pre">fetch</span></code> and
+gives no message, so missing files would no longer be fetched.</p>
+<p>To move any other entry, put it under <code class="docutils literal notranslate"><span class="pre">localfile</span></code> and change nothing else:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before</span>
 <span class="nt">localpdf</span><span class="p">:</span>
 <span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">directory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../files</span>
@@ -1017,7 +1022,7 @@ with a warning on the page and in the log, but a later release will stop showing
 </pre></div>
 </div>
 <p>Entries for PDFs can stay where they are. If a column names PDFs for some records and other types
-for the rest, use <code class="docutils literal notranslate"><span class="pre">localfile</span></code>, which also shows PDFs.</p>
+for the rest, use <code class="docutils literal notranslate"><span class="pre">localfile</span></code>, which also shows PDFs, unless the entry has a <code class="docutils literal notranslate"><span class="pre">fetch</span></code> block.</p>
 <p><code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">check</span></code> lists the <code class="docutils literal notranslate"><span class="pre">localpdf</span></code> entries that have a fixed <code class="docutils literal notranslate"><span class="pre">file</span></code> of another type. It
 cannot check a name that comes from a column or a template, so look for the warning on the page.</p>
 <p>Earlier versions of referia ignore <code class="docutils literal notranslate"><span class="pre">localfile</span></code> and give no message. Update referia everywhere the
