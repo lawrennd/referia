@@ -20,7 +20,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Catalog schedule, Today, and Year" href="catalog_schedule.html" />
+    <link rel="next" title="Showing Local Documents" href="local_documents.html" />
     <link rel="prev" title="Quick Start Guide" href="../quickstart.html" /> 
 </head>
 
@@ -77,6 +77,12 @@
 <li class="toctree-l2"><a class="reference internal" href="#cli-check-and-migrate">CLI: check and migrate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#runtime-vs-disk">Runtime vs disk</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#library-api">Library API</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="local_documents.html">Showing Local Documents</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="local_documents.html#naming-the-files">Naming the files</a></li>
+<li class="toctree-l2"><a class="reference internal" href="local_documents.html#how-each-type-is-shown">How each type is shown</a></li>
+<li class="toctree-l2"><a class="reference internal" href="local_documents.html#moving-from-localpdf-to-localfile">Moving from <code class="docutils literal notranslate"><span class="pre">localpdf</span></code> to <code class="docutils literal notranslate"><span class="pre">localfile</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="catalog_schedule.html">Catalog schedule, Today, and Year</a><ul>
@@ -981,6 +987,8 @@ should follow from who owns the value:</p>
 </ul>
 <p>Warnings do not make a configuration invalid, or change the exit status. The web
 reviewer logs the same warnings when it loads a configuration.</p>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> also warns about a <code class="docutils literal notranslate"><span class="pre">localpdf</span></code> entry with a fixed file that is not a PDF. See
+<a class="reference internal" href="local_documents.html"><span class="doc">Showing Local Documents</span></a>.</p>
 <p>Migrate is <strong>dry-run by default</strong>. Add <code class="docutils literal notranslate"><span class="pre">--write</span></code> to change files:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># Insert referia_config_version only (keeps comments and key order)</span>
 <span class="n">referia</span> <span class="n">migrate</span> <span class="o">--</span><span class="n">root</span> <span class="n">PATH</span> <span class="o">--</span><span class="n">stamp</span><span class="o">-</span><span class="n">only</span>
@@ -1020,7 +1028,7 @@ API reference.</p>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="../quickstart.html" class="btn btn-neutral float-left" title="Quick Start Guide" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="catalog_schedule.html" class="btn btn-neutral float-right" title="Catalog schedule, Today, and Year" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="local_documents.html" class="btn btn-neutral float-right" title="Showing Local Documents" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

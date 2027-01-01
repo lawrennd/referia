@@ -101,6 +101,9 @@ should follow from who owns the value:
 Warnings do not make a configuration invalid, or change the exit status. The web
 reviewer logs the same warnings when it loads a configuration.
 
+``check`` also warns about a ``localpdf`` entry with a fixed file that is not a PDF. See
+:doc:`local_documents`.
+
 Migrate is **dry-run by default**. Add ``--write`` to change files::
 
    # Insert referia_config_version only (keeps comments and key order)
