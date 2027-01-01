@@ -203,7 +203,7 @@ def run_analysis_multiverse(
         active_axes=active_axes,
     )
 
-    recs = []
+    recs: list[dict[str, Any]] = []
     for row in points:
         basis = str(row.get("basis") or "").strip()
         if not basis:

@@ -26,7 +26,7 @@ import math
 import os
 import re
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -71,7 +71,7 @@ _record_sink: contextvars.ContextVar[list[RowRecord] | None] = contextvars.Conte
 
 
 @contextlib.contextmanager
-def collect_row_records() -> Iterator[list[RowRecord]]:
+def collect_row_records() -> Generator[list[RowRecord], None, None]:
     """Collect a :class:`RowRecord` for every successful compute applied in the block.
 
     An inner collector hides its records from an outer one.
@@ -329,7 +329,7 @@ def write_stage_records(
             log.warning("Not writing row records: %s", exc)
             return None
     rows = [{**asdict(r), "run_id": str(run_id)} for r in records]
-    new = pd.DataFrame(rows, columns=list(RowRecord.__dataclass_fields__))
+    new = pd.DataFrame(rows, columns=pd.Index(list(RowRecord.__dataclass_fields__)))
     new = new.drop_duplicates(subset=list(RECORD_KEY), keep="last")
     try:
         if path.is_file():

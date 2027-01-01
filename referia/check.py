@@ -463,7 +463,7 @@ def _check_one(
         line_no: int | None = None
         col_no: int | None = None
         try:
-            mark = exc.problem_mark  # type: ignore[attr-defined]
+            mark = getattr(exc, "problem_mark")
             line_no = mark.line      # 0-indexed
             col_no = mark.column     # 0-indexed
         except AttributeError:

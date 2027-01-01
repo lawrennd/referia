@@ -63,10 +63,12 @@ def fit_kmeans(
         labels = np.asarray(est.fit_predict(X), dtype=int)
     R = one_hot_from_labels(labels, k)
     means = l2_normalize_rows(np.asarray(est.cluster_centers_, dtype=float))
+    inertia = est.inertia_
+    assert inertia is not None  # set by fit
     return {
         "responsibilities": R,
         "means": means,
         "labels": labels,
-        "inertia": float(est.inertia_),
+        "inertia": float(inertia),
         "centers": np.asarray(est.cluster_centers_, dtype=float),
     }

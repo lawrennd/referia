@@ -284,7 +284,7 @@ def text_summarizer(text, fraction=0.1):
     len_tokens=int(len(sent_tokens)*fraction)
     
     # Summary for the sentences with maximum score. Here, each sentence in the list is of spacy.span type
-    summary = nlargest(n = len_tokens, iterable = sent_scores,key=sent_scores.get)
+    summary = nlargest(n = len_tokens, iterable = sent_scores, key=lambda sent: sent_scores[sent])
     
     # Prepare for final summary
     final_summary=[word.text for word in summary]

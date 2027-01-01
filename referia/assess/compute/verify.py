@@ -498,7 +498,7 @@ def run_kind_reconstruction(
                 "level": "warn",
                 "message": (
                     f"{label_name} classes "
-                    + ", ".join(weak)
+                    + ", ".join(str(kind) for kind in weak)
                     + " have F1 < 0.35 while another class is recoverable. "
                     "The coder may be dumping leftovers into the weak class."
                 ),

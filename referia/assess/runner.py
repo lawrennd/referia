@@ -273,6 +273,8 @@ def populate_batch_size(spec: dict) -> int:
 def populate_concurrency(spec: dict) -> int:
     """Return ``args.concurrency`` (default 1, serial) for populate-all (CIP-002B)."""
     raw = (spec.get("args") or {}).get("concurrency")
+    if raw is None:
+        return 1
     try:
         n = int(raw)
     except (TypeError, ValueError):

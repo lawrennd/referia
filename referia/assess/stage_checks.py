@@ -280,7 +280,7 @@ def _scalar(value: Any) -> Any:
     return value
 
 
-def _item_count(value: Any, column: str) -> int:
+def _item_count(value: Any, column: str | None) -> int:
     """Number of items in one list cell; an empty cell counts as none."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return 0

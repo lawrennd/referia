@@ -139,7 +139,7 @@ def _combination_settings(records) -> list[dict[str, Any]]:
     """
     settings = [_load_settings(s) for s in records["settings"]]
     if "data_args" in records.columns:
-        names = [None if _is_missing_scalar(v) else set(_split_names(v)) for v in records["data_args"]]
+        names: list[set[str] | None] = [None if _is_missing_scalar(v) else set(_split_names(v)) for v in records["data_args"]]
     else:
         names = [None] * len(settings)
 
@@ -157,7 +157,7 @@ def _combination_settings(records) -> list[dict[str, Any]]:
         for i in members:
             names[i] = varying
 
-    return [{k: v for k, v in s.items() if k not in n} for s, n in zip(settings, names)]
+    return [{k: v for k, v in s.items() if k not in (n or ())} for s, n in zip(settings, names)]
 
 
 def _records_for_field(records, field: str):
@@ -168,7 +168,7 @@ def _records_for_field(records, field: str):
 def _group_records(records) -> list[SettingsGroup]:
     groups: dict[str, SettingsGroup] = {}
     for (_, row), settings in zip(records.iterrows(), _combination_settings(records)):
-        parts = {k: _str_or_empty(row.get(k)) for k in COMBINATION_KEYS}
+        parts: dict[str, Any] = {k: _str_or_empty(row.get(k)) for k in COMBINATION_KEYS}
         key = json.dumps([parts, settings], sort_keys=True, default=str)
         group = groups.get(key)
         if group is None:
@@ -311,7 +311,10 @@ def read_output_stores(stage_path: Path, meta: Mapping[str, Any]) -> list:
 
     frames = []
     for block in _iter_write_blocks(meta):
-        path = stage_path.parent / os.path.expandvars(_store_path_key(block))
+        key = _store_path_key(block)
+        if key is None:
+            continue
+        path = stage_path.parent / os.path.expandvars(key)
         try:
             df = read_check_store(path)
         except (FileNotFoundError, ValueError):
@@ -389,7 +392,7 @@ def index_records(
     run_dates = stage_run_dates(root, stage_id, run_ids)
     out = []
     for _, row in mine.iterrows():
-        entry = {k: _str_or_empty(v) for k, v in row.items()}
+        entry: dict[str, Any] = {str(k): _str_or_empty(v) for k, v in row.items()}
         entry["launched_by"] = launchers.get(entry.get("run_id", ""), UNKNOWN)
         entry["run_date"] = run_dates.get(entry.get("run_id", ""))
         entry["settings"] = _load_settings(row.get("settings"))

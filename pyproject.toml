@@ -141,48 +141,17 @@ quote-style = "double"
 include = ["referia"]
 exclude = [
     "**/tests/**",
-    # Cannot be imported: 2026-12-27_retire-unimportable-template-module.
-    "referia/template.py",
 ]
 
 [tool.ty.environment]
 python-version = "3.12"
 
-# Files not yet clean. Remove entries; do not add them.
-[[tool.ty.overrides]]
-include = [
-    "referia/assess/compute/__init__.py",
-    "referia/assess/compute/distance.py",
-    "referia/assess/compute/embed.py",
-    "referia/assess/compute/kmeans.py",
-    "referia/assess/compute/mppca.py",
-    "referia/assess/compute/multiverse.py",
-    "referia/assess/compute/verify.py",
-    "referia/assess/data.py",
-    "referia/assess/pipeline_run.py",
-    "referia/assess/provenance.py",
-    "referia/assess/review.py",
-    "referia/assess/row_records.py",
-    "referia/assess/run_record.py",
-    "referia/assess/runner.py",
-    "referia/assess/snapshots.py",
-    "referia/assess/stage_checks.py",
-    "referia/assess/variants.py",
-    "referia/assess/viewer_bindings.py",
-    "referia/check.py",
-    "referia/cli.py",
-    "referia/config/interface.py",
-    "referia/system.py",
-    "referia/util/llm.py",
-    "referia/util/plotly_figures.py",
-    "referia/util/text.py",
-    "referia/util/widgets.py",
+[tool.ty.analysis]
+# Optional or macOS-only packages that CI does not install. Checked if they are present.
+allowed-unresolved-imports = [
+    "appscript",
+    "gspread_pandas.**",
+    "mactypes",
+    "ot",
+    "plotly.**",
 ]
-
-[tool.ty.overrides.rules]
-all = "ignore"
-# Calls must still match the function, even in these files.
-missing-argument = "error"
-unknown-argument = "error"
-too-many-positional-arguments = "error"
-parameter-already-assigned = "error"

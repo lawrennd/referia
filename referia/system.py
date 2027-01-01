@@ -16,7 +16,7 @@ import zipfile
 
 import pypdftk as tk
 
-from lynguine import log
+from lynguine.log import Logger
 from lynguine.util.misc import to_camel_case, extract_full_filename, extract_abs_filename, markdown2html, isna
 from lynguine import access
 from lynguine.config.context import Context
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 cntxt = Context(name="referia")
         
-log = log.Logger(
+log = Logger(
     name=__name__,
     level=cntxt["logging"]["level"],
     filename=cntxt["logging"]["filename"]
@@ -236,7 +236,7 @@ class Sys():
         if doctype == "email":
             self.create_email(document, **args)
         if doctype == "excel":
-            self.create_excel(document, **args)
+            raise NotImplementedError("Documents of type \"excel\" are not supported.")
         if doctype == "markdown":
             self.create_markdown(document, **args)
         if doctype == "letter":
@@ -259,7 +259,7 @@ class Sys():
         if doctype == "email":
             self.create_email(document, **args)
         if doctype == "excel":
-            self.create_excel(document, **args)
+            raise NotImplementedError("Documents of type \"excel\" are not supported.")
         if doctype == "markdown":
             self.create_markdown(document, **args)
         if doctype == "letter":
@@ -360,7 +360,7 @@ class Sys():
         self.open_localfile(filename)
 
 
-    def write_zip(self, filename=None, password=None, filelist=None, directorylist=[], compress=4):
+    def write_zip(self, filename, password=None, filelist=None, directorylist=[], compress=4):
         """Write a zip file using the stdlib zipfile module.
 
         Note: Python's zipfile cannot write password-protected (encrypted) zips.
@@ -405,7 +405,7 @@ class Sys():
 
         # attach file
         for a in attach:
-            p = pl.Path(a)
+            p = pl.Path(str(a))
             msg.add_attachment(p)
 
         msg.show()
@@ -414,7 +414,7 @@ class Sys():
         """Move a file for editing or viewing."""
         if os.path.exists(origfile):
             log.debug(f"Moving \"{origfile}\" to \"{destfile}\"")
-            self.move(origfile, destfile)
+            move(origfile, destfile)
         else:
             raise ValueError(f"\"{origfile}\" doesn't exist in move_file.")
 
@@ -424,8 +424,10 @@ class Sys():
         ext = ext.lower()
 
         if os.path.exists(origfile):
-            if ext == ".pdf" and "pages" in view and "first" in view["pages"] and "last" in view["pages"]:
+            if ext == ".pdf" and view is not None and "pages" in view and "first" in view["pages"] and "last" in view["pages"]:
                 # Extract pages from a PDF
+                if data is None:
+                    raise ValueError("copy_file needs data to find the pages to extract.")
                 firstpage = data.get_value_column(view["pages"]["first"])
                 lastpage = data.get_value_column(view["pages"]["last"])
                 if notempty(firstpage) and notempty(lastpage) and notempty(view["field"]):
@@ -567,7 +569,7 @@ class Sys():
             raise ValueError(f"Missing \"field\", \"file\", renderable or tallyable section in the extract field value configuration.")
         return val
         
-    def view_file(self, view : Interface or dict, data : "lynguine.assess.data.CustomDataFrame") -> None:
+    def view_file(self, view : Interface | dict, data : "lynguine.assess.data.CustomDataFrame") -> None:
         """
         View a file containing relevant information to the assessment.
 

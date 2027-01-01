@@ -23,7 +23,7 @@ import subprocess
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import yaml
 
@@ -483,7 +483,7 @@ class RunRecord:
         buttons = self._stage(stage_id)["buttons"]
         button = next((b for b in buttons if b.get("field") == str(field)), None)
         if button is None:
-            button = {"field": str(field), "rows_total": None, "rows_run": 0,
+            button: dict[str, Any] = {"field": str(field), "rows_total": None, "rows_run": 0,
                       "rows_ok": 0, "rows_failed": 0, "rows_skipped": 0}
             buttons.append(button)
         if add:
@@ -521,7 +521,7 @@ class RunRecord:
         if write:
             self.write()
 
-    def stage_checks(self, stage_id: str, results: list[Mapping[str, Any]], *, write: bool = True) -> None:
+    def stage_checks(self, stage_id: str, results: Sequence[Mapping[str, Any]], *, write: bool = True) -> None:
         """Record a stage's check results (CIP-0030 Part 3)."""
         entries = [_plain(dict(r)) for r in results]
         for entry in entries:

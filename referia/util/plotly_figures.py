@@ -8,7 +8,7 @@ figure JSON for the interactive viewer.
 from __future__ import annotations
 
 import re
-from typing import Any, Sequence
+from typing import Any, Sequence, cast
 
 import numpy as np
 
@@ -624,7 +624,7 @@ def _pdist_or_empty(arr: np.ndarray, metric: str):
     except ImportError:
         return None
 
-    y = np.asarray(pdist(arr, metric=metric), float)
+    y = np.asarray(pdist(arr, metric=cast(Any, metric)), float)
     finite = y[np.isfinite(y)]
     if finite.size == 0 or not np.any(finite > 0):
         return None

@@ -46,7 +46,7 @@ def normalize_viewer_entry(
     """
     if not isinstance(spec, Mapping):
         return {}
-    out = dict(spec)
+    out: dict[Any, Any] = dict(spec)
     if True in out and "on" not in out:
         out["on"] = out.pop(True)
     if False in out and "off" not in out:

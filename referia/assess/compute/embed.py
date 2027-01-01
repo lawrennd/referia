@@ -11,7 +11,7 @@ from ...exceptions import ComputeError
 __all__ = ["l2_normalize_vector", "llm_embed", "llm_embed_extraction_phrases"]
 
 
-def l2_normalize_vector(vector: Sequence[float], eps: float = 1e-12) -> list[float]:
+def l2_normalize_vector(vector: Sequence[float] | np.ndarray, eps: float = 1e-12) -> list[float]:
     """Return an L2 unit vector as a JSON-serialisable list."""
     arr = np.asarray(vector, dtype=float).ravel()
     if arr.size == 0:
