@@ -421,6 +421,35 @@ def _build_parser() -> argparse.ArgumentParser:
     var_clean.add_argument("--yes", action="store_true",
                            help="Do not ask for confirmation.")
 
+    choices = subparsers.add_parser(
+        "choices",
+        help="Show what a study's multiverse contains, and check it against the study",
+        description=(
+            "Read the study's choices.yml, count its branches and combinations, and "
+            "list where variants.yml or a stage's parameters differ from it (CIP-0023).  "
+            "Changes nothing.  Exits with 1 if there are differences and 2 if the file "
+            "is missing or has a mistake."
+        ),
+    )
+    choices.add_argument("--root", default=".", metavar="DIR",
+                         help="Primary study root (default: .).")
+    choices.add_argument(
+        "--choices-file",
+        dest="choices_file",
+        default="_data/10_multiverse/choices.yml",
+        metavar="PATH",
+        help="Choices file, relative to --root (default: %(default)s).",
+    )
+    choices.add_argument(
+        "--variants-file",
+        dest="variants_file",
+        default="_data/10_multiverse/variants.yml",
+        metavar="PATH",
+        help="Variant declarations, relative to --root (default: %(default)s).",
+    )
+    choices.add_argument("--format", choices=["text", "json"], default="text",
+                         help="Output format.")
+
     status = subparsers.add_parser(
         "status",
         help="Show which results of each stage and branch are ready",
@@ -540,6 +569,8 @@ def main(argv=None):
         _stop(args)
     elif args.command == "variants":
         _variants(args)
+    elif args.command == "choices":
+        _choices(args)
     elif args.command == "status":
         _status(args)
     elif args.command == "snapshot":
@@ -1339,6 +1370,48 @@ def _variants(args):
 
     print("error: choose a variants command: list, clean", file=sys.stderr)
     sys.exit(2)
+
+
+def _choices(args):
+    """Implement ``referia choices`` (CIP-0023, Phase 3)."""
+    import json
+
+    from referia.assess.choices import ChoicesError, compare_choices
+    from referia.assess.variants import VariantError
+
+    try:
+        found = compare_choices(
+            args.root, choices_file=args.choices_file, variants_file=args.variants_file
+        )
+    except (ChoicesError, VariantError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if args.format == "json":
+        print(json.dumps(found, indent=2, default=str))
+    else:
+        names = [b["name"] for b in found["branches"]]
+        print(f"{len(names)} branches: {', '.join(names)}")
+        for name, size in found["products"].items():
+            notes = [
+                f"{size[key]:,} {text}"
+                for key, text in (("repeats", "repeats not counted"), ("left_out", "left out"))
+                if size[key]
+            ]
+            print(
+                f"{name}: {size['combinations']:,} combinations, {size['results']:,} results"
+                + (f" ({', '.join(notes)})" if notes else "")
+            )
+        for rule in found["excluded"]:
+            where = ", ".join(f"{k} = {v}" for k, v in rule["where"].items())
+            scope = f" from {rule['product']}" if rule["product"] else ""
+            print(f"left out{scope}: {where} ({rule['reason']})")
+        print()
+        if found["agrees"]:
+            print("The study's variants and parameters match these choices.")
+        for difference in found["differences"]:
+            print(f"differs: {difference['text']}")
+    if not found["agrees"]:
+        sys.exit(1)
 
 
 def _status(args):

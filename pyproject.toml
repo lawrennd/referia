@@ -162,7 +162,6 @@ include = [
     "referia/assess/pipeline_run.py",
     "referia/assess/provenance.py",
     "referia/assess/review.py",
-    "referia/assess/review_new.py",
     "referia/assess/row_records.py",
     "referia/assess/run_record.py",
     "referia/assess/runner.py",

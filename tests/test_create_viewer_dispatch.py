@@ -67,14 +67,6 @@ def test_create_viewer_dispatches_plotly_static_and_markdown(reviewer_stub):
     _assert_create_viewer_dispatch("referia.assess.review", reviewer_stub)
 
 
-def test_create_viewer_dispatches_in_review_new():
-    from referia.assess.review_new import Reviewer
-
-    r = Reviewer.__new__(Reviewer)
-    r._widgets = MagicMock()
-    _assert_create_viewer_dispatch("referia.assess.review_new", r)
-
-
 def test_create_viewer_binds_visible_if(reviewer_stub):
     from referia.assess.review import Reviewer
 
@@ -105,31 +97,6 @@ def test_create_viewer_binds_visible_if(reviewer_stub):
     assert widget._visible_if_condition == "ch8Present"
     inner = widget.widget
     assert inner.layout.display == "none"
-
-
-def test_create_viewer_binds_visible_if_in_review_new():
-    from referia.assess.review_new import Reviewer
-
-    r = Reviewer.__new__(Reviewer)
-    r._widgets = MagicMock()
-    r.get_index = lambda: "a"
-    r._data = MagicMock()
-    r._data.at.__getitem__ = lambda _self, key: False
-
-    widget = MagicMock()
-    with patch("referia.assess.review_new.WidgetCluster") as WC, patch(
-        "referia.assess.review_new.Markdown"
-    ) as MD:
-        cluster = MagicMock()
-        WC.return_value = cluster
-        MD.return_value = widget
-        Reviewer._create_viewer(
-            r, [{"liquid": "## Ch8", "visible_if": "ch8Present"}]
-        )
-
-    assert "visible_if" not in MD.call_args.kwargs
-    assert widget._visible_if_condition == "ch8Present"
-    assert widget.widget.layout.display == "none"
 
 
 def test_create_viewer_binds_visible_if_on_plotly_image_and_section(reviewer_stub):
