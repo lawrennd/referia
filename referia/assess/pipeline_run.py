@@ -40,6 +40,7 @@ from referia.assess.runner import (
     rows_still_marked,
     run_populate_all_rows,
     unregistered_compute_functions,
+    update_every_record,
 )
 from referia.assess.row_records import stage_records_path, write_stage_records
 from referia.assess.run_record import RunRecord, source_for_entry_point
@@ -105,6 +106,8 @@ class StagePlan:
     unregistered: dict[str, list[str]] = dc_field(default_factory=dict)
     # Execute field -> functions that declare no effect, filled the same way.
     unknown_effects: dict[str, list[str]] = dc_field(default_factory=dict)
+    # Records whose top-level compute failed or was left out, in words.
+    compute_warnings: list[str] = dc_field(default_factory=list)
 
     @property
     def n_external_rows(self) -> int:
@@ -544,6 +547,14 @@ def plan_run(
             try:
                 reviewer = open_stage(path)
                 registry_reviewer = registry_reviewer or reviewer
+                updates = update_every_record(reviewer)
+                if updates.failures:
+                    cause = failure_causes(updates.failures)[0]["error"]
+                    plan.compute_warnings.append(
+                        f"compute: failed for {len(updates.failures)} record(s): "
+                        f"{name_rows(list(updates.failures))} ({cause})"
+                    )
+                plan.compute_warnings += updates.warnings()
                 for spec in reviewer.resolve_execute_specs():
                     plan.buttons.append(
                         plan_populate_button(
@@ -560,7 +571,7 @@ def plan_run(
                     b.field: list(b.unknown_effects) for b in plan.buttons if b.unknown_effects
                 }
             except Exception as exc:
-                plan.error = f"{type(exc).__name__}: {exc}"
+                plan.error = _error_text(exc)
                 plan.buttons = []
                 plan.uncounted_external = _raw_execute_may_be_external(
                     meta, plan.execute, registry_reviewer
@@ -708,6 +719,12 @@ def _run_stage_checks(
 
 
 STOPPED_AFTER_BATCH = "stopped after batch"
+
+
+def _error_text(exc: BaseException) -> str:
+    """*exc* with its notes, which name the record that a top-level compute failed for."""
+    notes = [str(note) for note in getattr(exc, "__notes__", ())]
+    return f"{type(exc).__name__}: {exc}" + (f" ({'; '.join(notes)})" if notes else "")
 
 
 def _stop_requested(root: Path, run_id: str) -> bool:
@@ -882,6 +899,18 @@ def execute_run(
             record.stage_parameters(stage.id, reviewer, write=False)
             record.stage_run_date(stage.id, reviewer, write=False)
             record.stage_code(stage.id, reviewer)
+            updates = update_every_record(reviewer)
+            if updates.failures:
+                causes = failure_causes(updates.failures, clean=record.shareable_text)
+                sres.n_fail += len(updates.failures)
+                sres.failures["compute"] = [str(i) for i in updates.failures]
+                sres.failure_causes["compute"] = causes
+                record.stage_compute(stage.id, failed=len(updates.failures), errors=causes)
+            if updates.emptied or updates.left_out:
+                sres.warnings += updates.warnings()
+                record.stage_compute(
+                    stage.id, emptied=len(updates.emptied), left_out=updates.left_out
+                )
             pending_records: list = []  # rows whose record is not written yet
             stopped = False
             finished: list[tuple[dict, Any, dict[str, Any]]] = []
@@ -1015,7 +1044,7 @@ def execute_run(
                 result.error = _row_failure_error(sres)
                 break
             if inputs_read is not None:
-                sres.current = not sres.n_fail and record_stage_inputs(
+                sres.current = not sres.n_fail and not updates.emptied and record_stage_inputs(
                     plan.root,
                     stage.id,
                     lock.run_id,
@@ -1029,7 +1058,7 @@ def execute_run(
                 result.state = "partial"
     except Exception as exc:
         result.state = "failed"
-        result.error = f"{type(exc).__name__}: {exc}"
+        result.error = _error_text(exc)
         if result.stages and not result.stages[-1].saved:
             result.stages[-1].error = result.error
         lock.release(state="failed", error=result.error)

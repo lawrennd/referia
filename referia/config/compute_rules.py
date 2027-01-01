@@ -139,7 +139,7 @@ def _describe(place: str, entry: Mapping) -> str:
     return text
 
 
-def _uses_memo(entry: Mapping) -> bool:
+def uses_memo(entry: Mapping) -> bool:
     memo = entry.get("memo")
     return memo is True or (
         isinstance(memo, str) and memo.strip().lower() == "inputs"
@@ -223,7 +223,7 @@ def _precompute_warnings(
             f"Use a button for slow work, or the top-level compute: with memo: inputs "
             f"to keep a value up to date"
         )
-    if _uses_memo(entry):
+    if uses_memo(entry):
         yield (
             f"{label} sets memo, which can replace a value typed by hand. Use the "
             f"top-level compute: to keep a value up to date"
@@ -266,7 +266,7 @@ def _top_level_warnings(
         if functions.get(str(entry["function"])) == "external":
             yield f"{label} calls an outside service without being asked. Use a button"
             continue
-        if not entry.get("refresh") and not _uses_memo(entry):
+        if not entry.get("refresh") and not uses_memo(entry):
             if not listing:
                 yield (
                     f"{label} only fills in blanks. Use type: precompute under "

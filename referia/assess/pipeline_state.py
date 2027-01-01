@@ -360,7 +360,10 @@ def _outcome(
             if check.get("problems"):
                 text += f": {'; '.join(str(p) for p in check['problems'])}"
         reasons.append(text)
-    n_failed = sum(int(b.get("rows_failed") or 0) for b in entry.get("buttons") or [])
+    compute = entry.get("compute") or {}
+    n_failed = sum(
+        int(b.get("rows_failed") or 0) for b in [compute, *(entry.get("buttons") or [])]
+    )
     if n_failed:
         reasons.append(f"{n_failed} row(s) failed")
     n_old = sum(
@@ -370,6 +373,15 @@ def _outcome(
     )
     if n_old:
         reasons.append(f"{n_old} row(s) may still be out of date")
+    if compute.get("rows_emptied"):
+        reasons.append(
+            f"{compute['rows_emptied']} record(s) could not be checked, so may be out of date"
+        )
+    if compute.get("left_out"):
+        reasons.append(
+            f"{', '.join(compute['left_out'])} ran for the first record only, so the others "
+            "may be out of date"
+        )
     if blocked:
         return "failed", reasons, checks
     state = run.get("state")

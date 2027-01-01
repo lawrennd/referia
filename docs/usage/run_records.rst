@@ -60,6 +60,23 @@ These are added when they are not zero:
 A run with kept or still marked rows can be ``completed``, but ``referia run`` prints a warning
 that names them, and so does ``--dry-run`` for the rows that would be kept.
 
+Before the first button, a run works out each ``compute:`` entry that has ``refresh: true`` or
+``memo: inputs`` for every record, whatever the page's layout. If that did not work for all of
+them, the stage has a ``compute`` section:
+
+``rows_failed``, ``errors``
+   Records for which an entry raised an error. They count as failed rows, so the run stops after
+   the stage is saved, unless it has ``--allow-partial``.
+
+``rows_emptied``
+   Records for which an entry with ``on_error: empty`` failed and stored an empty value. Their
+   results may be out of date. ``referia run`` prints a warning, but the run can be ``completed``.
+
+``left_out``
+   Functions that were run for the first record only, because they are ``external`` or do not
+   declare their effect. Put such work on a button. An ``inline_list`` stage runs them for every
+   record.
+
 A check is a compute under the stage's ``compute:`` or ``precompute`` that writes the
 ``refresh_if`` field. It is run again for the row without storing anything, to tell its mark
 from one made by hand. This needs a check with a declared effect of ``pure``, ``pure-seeded`` or
