@@ -930,6 +930,21 @@ included.</p>
 </dl>
 <p>A run with kept or still marked rows can be <code class="docutils literal notranslate"><span class="pre">completed</span></code>, but <code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">run</span></code> prints a warning
 that names them, and so does <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> for the rows that would be kept.</p>
+<p>Before the first button, a run works out each <code class="docutils literal notranslate"><span class="pre">compute:</span></code> entry that has <code class="docutils literal notranslate"><span class="pre">refresh:</span> <span class="pre">true</span></code> or
+<code class="docutils literal notranslate"><span class="pre">memo:</span> <span class="pre">inputs</span></code> for every record, whatever the page’s layout. If that did not work for all of
+them, the stage has a <code class="docutils literal notranslate"><span class="pre">compute</span></code> section:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">rows_failed</span></code>, <code class="docutils literal notranslate"><span class="pre">errors</span></code></dt><dd><p>Records for which an entry raised an error. They count as failed rows, so the run stops after
+the stage is saved, unless it has <code class="docutils literal notranslate"><span class="pre">--allow-partial</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">rows_emptied</span></code></dt><dd><p>Records for which an entry with <code class="docutils literal notranslate"><span class="pre">on_error:</span> <span class="pre">empty</span></code> failed and stored an empty value. Their
+results may be out of date. <code class="docutils literal notranslate"><span class="pre">referia</span> <span class="pre">run</span></code> prints a warning, but the run can be <code class="docutils literal notranslate"><span class="pre">completed</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">left_out</span></code></dt><dd><p>Functions that were run for the first record only, because they are <code class="docutils literal notranslate"><span class="pre">external</span></code> or do not
+declare their effect. Put such work on a button. An <code class="docutils literal notranslate"><span class="pre">inline_list</span></code> stage runs them for every
+record.</p>
+</dd>
+</dl>
 <p>A check is a compute under the stage’s <code class="docutils literal notranslate"><span class="pre">compute:</span></code> or <code class="docutils literal notranslate"><span class="pre">precompute</span></code> that writes the
 <code class="docutils literal notranslate"><span class="pre">refresh_if</span></code> field. It is run again for the row without storing anything, to tell its mark
 from one made by hand. This needs a check with a declared effect of <code class="docutils literal notranslate"><span class="pre">pure</span></code>, <code class="docutils literal notranslate"><span class="pre">pure-seeded</span></code> or
