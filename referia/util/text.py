@@ -5,6 +5,7 @@ import tempfile
 import os
 import random
 import string
+import subprocess
 import warnings
 
 from wordcloud import WordCloud, STOPWORDS
@@ -376,10 +377,11 @@ def pdf_extract_comments(filename, directory="", start_page=1, comment_types=["H
         tmpname = ''.join(random.choices(string.digits+string.ascii_letters, k=8))
         destfile = "_" + tmpname + ".json"
         destname = os.path.join(tmpdirectory, destfile)
-        syscmd = f"pdfannots \"{full_filename}\" -o \"{destname}\" -f json"
+        # No shell: file names come from review data. "--" ends the options.
+        syscmd = ["pdfannots", "-o", destname, "-f", "json", "--", full_filename]
         #self._log.debug(f"Running system command: {syscmd}")
         try:
-            os.system(syscmd)
+            subprocess.run(syscmd)
         except OSError as err:
             errmsg = f"OSError while running {syscmd} is {err}"
             raise ComputeError(errmsg)

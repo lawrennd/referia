@@ -46,6 +46,29 @@ if platform.system() == "Darwin":
     import mactypes as mt
 import pathlib as pl
 
+
+def _open_in_background(target, application=None):
+    """Open a file or URL with the macOS ``open`` command, without raising if it fails.
+
+    Names and URLs come from review data, so they must never pass through a shell.
+
+    :param target: The file name or URL to open.
+    :param application: The program to open it with, or None for the default one.
+    """
+    command = ["open"]
+    if application is not None:
+        command += ["-a", str(application)]
+    # "--" stops a name that starts with "-" from being read as an option.
+    command += ["--background", "--", str(target)]
+    try:
+        result = subprocess.run(command)
+    except (OSError, ValueError) as e:
+        log.warning(f"Error opening \"{target}\": {e}")
+        return
+    if result.returncode != 0:
+        log.warning(f"Error opening \"{target}\": open returned {result.returncode}.")
+
+
 if OSX:
     class Outlook(object):
         def __init__(self):
@@ -149,43 +172,43 @@ class Sys():
             self.open_markdown(filename)
         else:
             log.debug(f"Opening file \"{filename}\".")
-            os.system(f"open --background \"{filename}\"")
+            _open_in_background(filename)
 
 
     def open_directory(self, filename):
         """Use the system viewer to open a directory.""" 
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_markdown(self, filename):
         """Use the system viewer to open a markdown file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_python(self, filename):
         """Use the system viewer to open a python file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_docx(self, filename):
         """Use the system viewer to open a python file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_ipynb(self, filename):
         """Use the system viewer to open a python file."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_pdf(self, filename):
         """Use the system viewer to open a PDF."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_video(self, filename):
         """Use the system viewer to open a video."""
         log.debug(f"Opening file \"{filename}\".")
-        os.system(f"open --background \"{filename}\"")
+        _open_in_background(filename)
 
     def open_url(self, urlname):
         """Use the browser to open URL."""
@@ -195,10 +218,7 @@ class Sys():
             browser="Google Chrome.app" 
 
         log.debug(f"Opening url \"{urlname}\".")
-        try:
-            os.system(f"open -a \"{browser}\" --background \"{urlname}\"")
-        except Exception as e:
-            log.warning(f"Error opening url \"{urlname}\": {e}")
+        _open_in_background(urlname, application=browser)
 
 
     def create_document(self, document, **args):
