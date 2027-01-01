@@ -1,5 +1,8 @@
 # Migrating Your Thesis Review Config to Use LLM
 
+> **Out of date: these steps do not work.** Configurations can no longer call `llm_pdf_review` or
+> `pdf_extract_comments`. See [the current guide](../docs/llm_pdf_review.md).
+
 ## For: ~/OneDrive/referia/theses/examined/introduction/_referia.yml
 
 This guide shows you exactly how to update your existing config to add LLM-powered auto-review.

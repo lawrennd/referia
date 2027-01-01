@@ -1,10 +1,8 @@
 # Example: Using LLM to Auto-Generate Thesis Chapter Reviews
 #
-# CIP-0028 Wave 3: llm_pdf_review / pdf_extract_comments are Python APIs
-# under sole restricted — not YAML-callable unless vongole-admitted.
-# Snippet (not a serveable --directory demo). Historical YAML shape below
-# will fail closed for those names; call helpers from a notebook/driver.
-# See examples/README.md for serveable demos.
+# OUT OF DATE: this does not work. Configurations can no longer call
+# llm_pdf_review or pdf_extract_comments, and the llm: section has no effect.
+# docs/llm_pdf_review.md has a version that works.
 #
 # Setup:
 # 1. Install LLM dependencies: uv sync --extra llm --group dev

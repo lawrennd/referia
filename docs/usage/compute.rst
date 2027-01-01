@@ -17,7 +17,7 @@ The ``referia.assess.compute.Compute`` class inherits from ``lynguine.assess.com
 This inheritance relationship means:
 
 1. All core compute methods from lynguine are available in referia
-2. Referia extends the function registry with additional review-specific functions
+2. A configuration can call the functions registered by lynguine and vongole, and no others
 3. Some methods are overridden to provide referia-specific functionality
 
 Basic Usage
@@ -134,7 +134,6 @@ Referia extends the compute framework with additional methods and functionality:
 
 - ``copy_screen_capture``: Captures screenshots for review processes
 - Extended preprocessing capabilities in ``preprocess``
-- Additional compute functions in ``_compute_functions_list``
 
 .. code-block:: python
 
@@ -143,43 +142,36 @@ Referia extends the compute framework with additional methods and functionality:
     # Capture a screenshot
     image_data = compute.copy_screen_capture()
     
-    # Access the extended function list
-    functions = compute._compute_functions_list()
-    
-    # Use referia-specific compute functions
+    # Call text functions from Python
     from referia.util.text import word_count, named_entities
     word_count_result = word_count("Sample text")
     entities = named_entities("John reviewed the paper")
 
 Available Compute Functions
-------------------------
+---------------------------
 
-Referia includes all lynguine compute functions plus these review-specific functions:
+A configuration can call only registered functions, which come from lynguine and vongole. To list them:
 
-1. **Text Processing**:
-   - ``word_count``: Count words in text
-   - ``text_summarizer``: Generate text summaries
-   - ``paragraph_split``: Split text into paragraphs
-   - ``sentence_split``: Split text into sentences
-   - ``named_entities``: Extract named entities from text
+.. code-block:: bash
 
-2. **Document Processing**:
-   - ``pdf_extract_comments``: Extract comments from PDF files
-   - ``file_from_re``: Find files matching patterns
-   - ``files_from_re``: Find multiple files matching patterns
+    python -c "from referia.config.compute_rules import profile_effects; print(*sorted(profile_effects()), sep='\n')"
 
-3. **Visualization**:
-   - ``histogram``: Create histograms
-   - ``bar_plot``: Create bar plots
+These are some of them:
 
-4. **Numeric primitives (interim assessment compute)**:
-   - ``sum``, ``max``, ``len``, ``map``: Aggregation helpers already in the registry
+1. **Text**: ``word_count``, ``paragraph_split``, ``sentence_split``, ``named_entities``,
+   ``text_summarizer`` and ``render_liquid``
+
+2. **Documents**: ``extract_references``, ``extract_form_fields`` and ``pdf_outline_ranges``
+
+3. **Language models**: ``llm_complete``, ``llm_summarise``, ``llm_extract``, ``llm_classify`` and
+   ``llm_chat``. See ``docs/llm_integration.md``.
+
+4. **Numbers**:
+
+   - ``sum``, ``max``, ``len``: Aggregation helpers already in the registry
    - ``add``, ``subtract``, ``multiply``: Scalar or element-wise arithmetic
    - ``gte``, ``lte``: Threshold compare (pass/fail style fields)
    - ``matmul``, ``dot``: Criteria×weights style products
-
-   These live in referia until **vongole** exists (lynguine CIP-0007). They are
-   **not** part of lynguine's thin access registry.
 
    .. code-block:: yaml
 
@@ -206,78 +198,87 @@ Referia includes all lynguine compute functions plus these review-specific funct
    Runnable demo: ``examples/numeric_scoring/`` (see :doc:`../examples/index`).
 
 Example Configuration
-------------------
+---------------------
 
-Here's an example configuration using both lynguine-inherited and referia-specific compute functions:
+Each entry names a function, the field to fill, and where the function's arguments come from.
+``row_args`` takes them from columns of the record, and ``args`` gives fixed values:
 
 .. code-block:: yaml
 
     compute:
-      # Preprocessing (lynguine functionality)
-      preprocessor:
-        - function: convert_datetime
-          column: submission_date
-      
-      # Referia-specific computation
-      compute:
-        - function: word_count
-          field: word_count
-          args:
-            column: review_text
-        
-        - function: text_summarizer
-          field: summary
-          args:
-            column: review_text
-            max_length: 200
-            
-        - function: named_entities
-          field: entities
-          args:
-            column: review_text
+      - function: word_count
+        field: wordCount
+        memo: inputs
+        row_args:
+          text: review_text
 
-Advanced Usage
------------
+      - function: text_summarizer
+        field: summary
+        memo: inputs
+        row_args:
+          text: review_text
+        args:
+          fraction: 0.2
 
-For more advanced usage, you can:
+      - function: named_entities
+        field: people
+        memo: inputs
+        row_args:
+          text: review_text
+        args:
+          ent_type: PERSON
 
-1. **Create custom compute functions**:
+      # Entries run in order, so this one can use the first result
+      - function: gte
+        field: longEnough
+        memo: inputs
+        row_args:
+          value: wordCount
+        args:
+          threshold: 100
 
-   .. code-block:: python
-   
-       # Define a custom compute function
-       def custom_review_score(review_text, criteria_weight=0.5):
-           # Calculate score based on review text
-           return score
-       
-       # Register the function
-       interface["compute"]["compute"].append({
-           "function": "custom_review_score",
-           "field": "score",
-           "args": {
-               "column": "review_text",
-               "criteria_weight": 0.7
-           }
-       })
+Without the spaCy language model, ``named_entities`` returns an empty list. See :doc:`../installation`.
 
-2. **Chain computations together**:
+Using your own functions
+------------------------
 
-   .. code-block:: yaml
-   
-       compute:
-         compute:
-           # First computation
-           - function: word_count
-             field: word_count
-             args:
-               column: review_text
-           
-           # Second computation uses result of first
-           - function: histogram
-             field: word_count_histogram
-             args:
-               column: word_count
-               bins: 10
+Put them in ``_compute/__init__.py``, in the folder that you serve, and register each one:
+
+.. code-block:: python
+
+    from vongole import Spec
+    from vongole.candidates import candidate
+
+
+    @candidate("review_score", Spec(
+        inputs={"clarity": "float", "impact": "float", "weight": "float"},
+        outputs="float", effect="pure"))
+    def review_score(clarity, impact, weight=0.5):
+        """A weighted mean of two scores."""
+        return weight * clarity + (1 - weight) * impact
+
+``effect`` says what the function touches: ``pure`` for none, ``read-io`` if it reads files, and
+``external`` if it calls a service. referia asks before it runs external work on many rows.
+
+The configuration calls it like any other:
+
+.. code-block:: yaml
+
+    compute:
+      - function: review_score
+        field: total
+        memo: inputs
+        row_args:
+          clarity: Clarity
+          impact: Impact
+        args:
+          weight: 0.7
+
+These functions are used only with the development profile:
+
+.. code-block:: bash
+
+    referia serve --compute-profile development
 
 Package examples
 ----------------
@@ -286,18 +287,3 @@ Runnable demos under ``examples/`` are listed in :doc:`../examples/index`.
 Open them with ``uv run referia serve --directory examples/<name>``.
 Offline numeric scoring (``add`` / ``multiply`` / ``gte``) lives in
 ``examples/numeric_scoring/``.
-
-Future Extensions
---------------
-
-**LLM Integration (Planned)**
-
-Referia is being extended with Large Language Model capabilities for AI-powered text analysis, summarisation, and generation. Planned functions include:
-
-- ``llm_complete``: General-purpose text completion
-- ``llm_summarise``: AI-powered summarisation
-- ``llm_extract``: Extract structured information
-- ``llm_classify``: Intelligent text classification
-- ``llm_chat``: Conversational interactions
-
-For details, see `CIP-0006: LLM Integration for Compute Framework <../cip/cip0006.md>`_. 

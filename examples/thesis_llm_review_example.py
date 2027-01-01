@@ -2,6 +2,9 @@
 """
 Example: Programmatic LLM-Based Thesis Review
 
+OUT OF DATE: this does not work, because a configuration can no longer call
+llm_pdf_review. docs/llm_pdf_review.md has a version that works.
+
 Optional API sketch for llm_pdf_review. For interactive reviewing, copy
 patterns from thesis_llm_review_example.yml into a real review directory
 and run:

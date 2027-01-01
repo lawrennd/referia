@@ -24,7 +24,7 @@ For a multi-config host, use `uv run referia serve --root <path>`.
 Each directory has its own README with layout and smoke checks. Sphinx
 lists the same map in `docs/examples/index.rst`.
 
-## LLM / thesis snippets (not serveable as-is)
+## LLM snippets (not serveable as-is)
 
 These files illustrate declarative LLM compute and the Python API.
 They are **not** drop-in `--directory` demos (no self-contained
@@ -35,8 +35,7 @@ directory, then serve that directory.
 |------|------|
 | `llm_integration_example.yml` | YAML compute snippets (`llm_summarise`, …) |
 | `llm_usage_example.py` | Optional programmatic LLM manager API |
-| `thesis_llm_review_example.yml` | Thesis chapter review with `llm_pdf_review` PopulateButtons |
-| `thesis_llm_review_example.py` | Optional programmatic thesis review sketch |
+| `thesis_llm_review_example.yml`, `.py` | Out of date: use `docs/llm_pdf_review.md` |
 | `env_template.txt` | Copy to package-root `.env` for API keys |
 
 ```bash
@@ -44,4 +43,5 @@ uv sync --extra llm --group dev
 cp examples/env_template.txt .env   # then edit keys
 ```
 
-Guides: `docs/llm_integration.md`, `docs/llm_pdf_review.md`.
+Guides: `docs/llm_integration.md`, and `docs/llm_pdf_review.md` for a complete review that drafts
+comments on a PDF.

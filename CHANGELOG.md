@@ -38,6 +38,9 @@ for people who have been installing from GitHub.
   - `liquid` is now `render_liquid`.
   - `llm_pdf_review`, `pdf_extract_text` and `pdf_extract_comments` can no longer be called
     from a configuration.
+  - LLM functions go straight to OpenAI. The `llm:` section no longer affects them, so
+    `default_provider`, `default_model`, the cache and **`budget_per_run` do nothing** for a
+    configuration. Set a spending limit in your OpenAI account.
   - To use your own functions, put them in `_compute/` and start referia with
     `--compute-profile development`.
 - **`referia serve` refuses a `--host` that other machines can reach**, because it has no
@@ -60,7 +63,8 @@ for people who have been installing from GitHub.
 - **The spaCy language model is not installed by pip.** `word_count`, `sentence_split`,
   `named_entities` and `text_summarizer` in `referia.util.text` say how to install it.
 - **Scripts, forms and new-tab links no longer work in HTML files shown beside a review.**
-- **Cached LLM replies from earlier versions are ignored**, so those calls are made again once.
+- **Cached LLM replies from earlier versions are ignored**, so `LLMManager` makes those calls again
+  once.
 - **Poetry is replaced by uv** for working on referia itself.
 
 ### Deprecated
@@ -91,8 +95,9 @@ for people who have been installing from GitHub.
 
 **Working with language models**
 
-- **LLM functions in a configuration**, such as `llm_summarise`, `llm_classify` and `llm_extract`,
-  for OpenAI and Anthropic models. Install `referia[llm]` ([CIP-0006](cip/cip0006.md)).
+- **LLM functions in a configuration**, such as `llm_summarise`, `llm_classify` and `llm_extract`.
+  They use OpenAI models. Install `referia[llm]` ([CIP-0006](cip/cip0006.md)). From Python,
+  `LLMManager` also works with Anthropic.
 - **Buttons that fill every row**, several at a time, with progress and Pause
   ([CIP-0021](cip/cip0021.md), [CIP-002B](cip/cip002B.md)).
 
@@ -140,6 +145,8 @@ for people who have been installing from GitHub.
 
 ### Known limitations
 
+- referia does not limit what a configuration spends on a model. `referia run --dry-run` shows how
+  many rows would call one.
 - `referia serve` has no login. Everyone who can reach it shares the same unsaved edits and filters.
 - `referia[llm]` installs `orjson` through LangChain. It had open security reports with no fixed
   release in December 2026.

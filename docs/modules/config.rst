@@ -61,18 +61,24 @@ fields specific to review processes. Prefer the canonical **v2** dialect and dec
 
     # Base configuration (inherited from lynguine)
     input:
-      type: file
-      file: data.csv
-      
+      type: csv
+      filename: data.csv
+      index: Name
+
+    output:
+      type: csv
+      filename: reviews.csv
+      index: Name
+      columns:
+        - Score
+
     # Referia-specific configuration
     review:
-      criteria:
-        - name: clarity
-          weight: 0.3
-        - name: methodology
-          weight: 0.4
-        - name: impact
-          weight: 0.3
+      - type: IntSlider
+        field: Score
+        args:
+          min: 1
+          max: 5
 
 Legacy **v1** convenience keys (``allocation``, ``scores``, ``scorer``, …) still
 load: ``Interface`` normalises them in memory. Use ``referia migrate`` to stamp
