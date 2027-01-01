@@ -897,8 +897,10 @@ run, give its date:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>referia<span class="w"> </span>run<span class="w"> </span>--run-date<span class="w"> </span><span class="m">2026</span>-10-01
 </pre></div>
 </div>
-<p>It is empty for runs started from a button on a page, and missing from records made by
-earlier versions. In both cases the date was not recorded.</p>
+<p>For a run started from a button on a page, it is the page’s date: the date in UTC when the
+page last loaded its data. A page moves to a new day when it is next opened or refreshed with
+nothing unsaved. If that happens part-way through filling all rows, the rest is a new run.</p>
+<p>It is missing or empty in records made by earlier versions, which did not record it.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">stages[].run_date</span></code></dt><dd><p>Only for a stage whose flow sets its own <code class="docutils literal notranslate"><span class="pre">run_date</span></code>, which is used instead.</p>
 </dd>
