@@ -886,6 +886,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
 
@@ -897,6 +898,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">heapq</span><span class="w"> </span><span class="kn">import</span> <span class="n">nlargest</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ComputeError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">notempty</span>
 
 <span class="n">SPACY_MODEL</span> <span class="o">=</span> <span class="s2">"en_core_web_sm"</span>
 
@@ -1213,6 +1215,10 @@
 <span class="sd">    Uses pdfminer.six to extract text from PDF pages. Useful for feeding </span>
 <span class="sd">    PDF content to LLM functions for summarization or analysis.</span>
 
+<span class="sd">    Pages are counted from the first page of this file, not by the numbers printed on</span>
+<span class="sd">    them. An empty page number (``None``, NaN or ``""``) counts as not given. If the file</span>
+<span class="sd">    has no pages in the range, this warns and returns an empty string.</span>
+
 <span class="sd">    :param filename: The filename of the PDF file.</span>
 <span class="sd">    :type filename: str</span>
 <span class="sd">    :param directory: The directory of the PDF file.</span>
@@ -1252,20 +1258,33 @@
     <span class="k">try</span><span class="p">:</span>
         <span class="n">output_string</span> <span class="o">=</span> <span class="n">StringIO</span><span class="p">()</span>
         
-        <span class="c1"># Convert to 0-indexed for pdfminer</span>
-        <span class="n">page_numbers</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">start_page</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">end_page</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">page_numbers</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-            
-            <span class="c1"># We'll extract and filter after since pdfminer wants a set</span>
-            <span class="c1"># For simplicity, just extract all and truncate</span>
-            <span class="k">pass</span>
+        <span class="n">first</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">int</span><span class="p">(</span><span class="n">page</span><span class="p">)</span> <span class="k">if</span> <span class="n">page</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">notempty</span><span class="p">(</span><span class="n">page</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">for</span> <span class="n">page</span> <span class="ow">in</span> <span class="p">(</span><span class="n">start_page</span><span class="p">,</span> <span class="n">end_page</span><span class="p">)</span>
+        <span class="p">)</span>
         
-        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">full_filename</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fp</span><span class="p">:</span>
-            <span class="n">extract_text_to_fp</span><span class="p">(</span><span class="n">fp</span><span class="p">,</span> <span class="n">output_string</span><span class="p">,</span> <span class="n">laparams</span><span class="o">=</span><span class="n">LAParams</span><span class="p">(),</span>
-                             <span class="n">page_numbers</span><span class="o">=</span><span class="n">page_numbers</span><span class="p">)</span>
+        <span class="c1"># pdfminer counts pages from 0. With no end page, the range runs past any PDF.</span>
+        <span class="n">page_numbers</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">first</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">page_numbers</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span>
+                <span class="mi">0</span> <span class="k">if</span> <span class="n">first</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">first</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+                <span class="n">sys</span><span class="o">.</span><span class="n">maxsize</span> <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">last</span><span class="p">,</span>
+            <span class="p">)</span>
+        
+        <span class="c1"># pdfminer reads an empty range as every page, so don't pass it one.</span>
+        <span class="k">if</span> <span class="n">page_numbers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">page_numbers</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">full_filename</span><span class="p">,</span> <span class="s1">'rb'</span><span class="p">)</span> <span class="k">as</span> <span class="n">fp</span><span class="p">:</span>
+                <span class="n">extract_text_to_fp</span><span class="p">(</span><span class="n">fp</span><span class="p">,</span> <span class="n">output_string</span><span class="p">,</span> <span class="n">laparams</span><span class="o">=</span><span class="n">LAParams</span><span class="p">(),</span>
+                                 <span class="n">page_numbers</span><span class="o">=</span><span class="n">page_numbers</span><span class="p">)</span>
         
         <span class="n">text</span> <span class="o">=</span> <span class="n">output_string</span><span class="o">.</span><span class="n">getvalue</span><span class="p">()</span>
+        
+        <span class="c1"># Each page read adds at least a form feed, so no text means no pages.</span>
+        <span class="k">if</span> <span class="n">page_numbers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"File: </span><span class="si">{</span><span class="n">full_filename</span><span class="si">}</span><span class="s2"> has no pages in the range "</span>
+                <span class="sa">f</span><span class="s2">"start_page=</span><span class="si">{</span><span class="n">start_page</span><span class="si">}</span><span class="s2">, end_page=</span><span class="si">{</span><span class="n">end_page</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
         
         <span class="c1"># Apply character limit if specified</span>
         <span class="k">if</span> <span class="n">max_chars</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_chars</span><span class="p">:</span>

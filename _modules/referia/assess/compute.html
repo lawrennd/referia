@@ -890,6 +890,7 @@
 
 <span class="c1"># Re-exports for callers / unittest.mock patch paths (not YAML-callable).</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...config.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">Interface</span>  <span class="c1"># noqa: F401</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">...util.misc</span><span class="w"> </span><span class="kn">import</span> <span class="n">notempty</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.system</span><span class="w"> </span><span class="kn">import</span> <span class="n">most_recent_screen_shot</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">...util.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">pdf_extract_text</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.mppca</span><span class="w"> </span><span class="kn">import</span> <span class="n">subject_grain_propose_split</span>
@@ -2607,8 +2608,8 @@
 <span class="sd">            </span>
 <span class="sd">            :param custom_prompt: The user's custom prompt/question (extracted from data via row_args)</span>
 <span class="sd">            :param filename: PDF filename for the chapter</span>
-<span class="sd">            :param start_page: Starting page of the chapter (optional)</span>
-<span class="sd">            :param end_page: Ending page of the chapter (optional)</span>
+<span class="sd">            :param start_page: First page to read, counted from the first page of the file (optional)</span>
+<span class="sd">            :param end_page: Last page to read, counted in the same way (optional)</span>
 <span class="sd">            :param directory: Directory containing the PDF</span>
 <span class="sd">            :param model: LLM model to use (default: gpt-4o-mini)</span>
 <span class="sd">            :param max_chars: Maximum characters to extract from PDF</span>
@@ -2643,13 +2644,18 @@
 <span class="sd">                      function: llm_custom_query</span>
 <span class="sd">                      view_args:</span>
 <span class="sd">                        filename:</span>
-<span class="sd">                          display: "{Name}_thesis_chapter1.pdf"</span>
+<span class="sd">                          display: "{Name}_thesis.pdf"</span>
 <span class="sd">                      row_args:</span>
 <span class="sd">                        custom_prompt: chapter1CustomPrompt</span>
 <span class="sd">                        start_page: Chapter1FP</span>
+<span class="sd">                        end_page: Chapter1LP</span>
 <span class="sd">                      args:</span>
 <span class="sd">                        directory: $HOME/Documents/theses/examined/</span>
 <span class="sd">                        model: "gpt-4o-mini"</span>
+
+<span class="sd">            Here ``filename`` is the whole thesis. If each chapter is its own PDF, leave</span>
+<span class="sd">            out ``start_page`` and ``end_page``: the chapter's page numbers in the thesis</span>
+<span class="sd">            are not page numbers in that file.</span>
 <span class="sd">            """</span>
             <span class="c1"># 1. Check the user's custom prompt</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">custom_prompt</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">custom_prompt</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
@@ -2668,7 +2674,13 @@
                 <span class="p">)</span>
                 
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">chapter_text</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">chapter_text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-                    <span class="k">return</span> <span class="sa">f</span><span class="s2">"⚠️ Could not extract text from </span><span class="si">{</span><span class="n">filename</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="n">message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"⚠️ Could not extract text from </span><span class="si">{</span><span class="n">filename</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="k">if</span> <span class="n">notempty</span><span class="p">(</span><span class="n">start_page</span><span class="p">)</span> <span class="ow">or</span> <span class="n">notempty</span><span class="p">(</span><span class="n">end_page</span><span class="p">):</span>
+                        <span class="n">message</span> <span class="o">+=</span> <span class="p">(</span>
+                            <span class="sa">f</span><span class="s2">" (start_page=</span><span class="si">{</span><span class="n">start_page</span><span class="si">}</span><span class="s2">, end_page=</span><span class="si">{</span><span class="n">end_page</span><span class="si">}</span><span class="s2">, "</span>
+                            <span class="s2">"counted from the first page of this file)"</span>
+                        <span class="p">)</span>
+                    <span class="k">return</span> <span class="n">message</span>
                     
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
                 <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error extracting PDF in llm_custom_query: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>

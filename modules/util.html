@@ -1085,6 +1085,9 @@ to incorrect splitting because they are used as markers for splitting.</p>
 <dd><p>Extract text content from a PDF file.</p>
 <p>Uses pdfminer.six to extract text from PDF pages. Useful for feeding
 PDF content to LLM functions for summarization or analysis.</p>
+<p>Pages are counted from the first page of this file, not by the numbers printed on
+them. An empty page number (<code class="docutils literal notranslate"><span class="pre">None</span></code>, NaN or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>) counts as not given. If the file
+has no pages in the range, this warns and returns an empty string.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
