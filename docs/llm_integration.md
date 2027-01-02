@@ -107,7 +107,11 @@ llm:
 
 ### Configuration File
 
-Add an `llm` section to your interface configuration:
+> **These settings apply only to calls made from Python**, through `get_llm_manager` (see
+> [Programmatic Usage](#programmatic-usage)). Functions named in YAML send their requests
+> straight to OpenAI. They do not use referia's cache, budget, retry or provider settings.
+
+The settings, as an `llm` section:
 
 ```yaml
 llm:
@@ -226,15 +230,14 @@ compute:
 
 ### llm_chat
 
-Chat-style interaction with context.
+Chat-style interaction over a list of messages.
 
 ```yaml
 compute:
   - function: llm_chat
     field: response
     row_args:
-      text: user_message
-      context: conversation_history
+      messages: conversation
     args:
       model: "gpt-4o-mini"
       temperature: 0.7
@@ -242,8 +245,9 @@ compute:
 ```
 
 **Arguments:**
-- `text` (required): User message
-- `context`: Previous conversation context (optional)
+- `messages` (required): List of messages, each with a `role` and `content`. Here the
+  `conversation` column holds the list. They are joined into one prompt
+- `system_prompt`: System prompt to guide behaviour
 - `model`: Model to use (default: "gpt-4o-mini")
 - `temperature`: Sampling temperature (default: 0.7)
 
@@ -258,6 +262,8 @@ compute:
 
 ### Anthropic Models
 
+Only for calls made from Python. Functions named in YAML always use OpenAI.
+
 - `claude-3-5-sonnet-20241022`: Latest Claude, very capable
 - `claude-3-opus-20240229`: Most powerful Claude
 - `claude-3-sonnet-20240229`: Balanced
@@ -267,7 +273,7 @@ compute:
 
 ### Token Tracking
 
-The system automatically tracks token usage and costs:
+Token usage and costs are estimated for calls made from Python:
 
 ```python
 from referia.util.llm import get_llm_manager
@@ -306,7 +312,8 @@ When the budget is exceeded, a `LLMBudgetError` is raised.
 
 ## Caching
 
-Responses are automatically cached by default to reduce costs and improve performance:
+Responses to calls made from Python are cached by default, to reduce costs and improve
+performance. Calls from YAML are not cached:
 
 - **Cache key**: Hash of (prompt, model, temperature, other parameters)
 - **TTL**: Configurable (default: 1 hour)
@@ -315,14 +322,8 @@ Responses are automatically cached by default to reduce costs and improve perfor
 
 To disable caching for a specific call:
 
-```yaml
-compute:
-  - function: llm_summarise
-    field: summary
-    row_args:
-      text: review_text
-    args:
-      use_cache: false  # Disable caching for this call
+```python
+response = manager.call(prompt="Summarise this text: ...", use_cache=False)
 ```
 
 ## Error Handling
@@ -335,20 +336,6 @@ Failed requests are automatically retried with exponential backoff:
 llm:
   retry_attempts: 3
   retry_backoff: 2  # Wait 1s, 2s, 4s between retries
-```
-
-### Fallback Functions
-
-You can specify a fallback function if LLM fails:
-
-```yaml
-compute:
-  - function: llm_summarise
-    field: summary
-    row_args:
-      text: review_text
-    args:
-      fallback_function: text_summarizer  # Use classical summarizer if LLM fails
 ```
 
 ## Examples
@@ -407,15 +394,16 @@ compute:
 
 ### Example 4: Using Claude
 
-```yaml
-compute:
-  - function: llm_summarise
-    field: claude_summary
-    row_args:
-      text: review_text
-    args:
-      model: "claude-3-haiku-20240307"
-      temperature: 0.3
+Claude models need a call from Python:
+
+```python
+from referia.util.llm import get_llm_manager
+
+summary = get_llm_manager().call(
+    prompt=f"Summarise the following text:\n\n{review_text}",
+    model="claude-3-haiku-20240307",
+    temperature=0.3,
+)
 ```
 
 ## Programmatic Usage
@@ -495,6 +483,7 @@ For implementation details, see:
 
 For issues or questions:
 - Serveable demos (primary UI): `examples/README.md` and `docs/examples/index.rst`
+- Comments on PDFs: [LLM-Powered PDF Review](llm_pdf_review.md)
 - LLM YAML / API snippets: `examples/llm_integration_example.yml`, `examples/llm_usage_example.py`
 - Env keys: `cp examples/env_template.txt .env`
 - Review tests: `referia/tests/test_llm_integration.py`

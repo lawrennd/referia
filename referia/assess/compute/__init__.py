@@ -1591,18 +1591,17 @@ class Compute(LynguineCompute):
             
             **Example**:
             
-            .. code-block:: yaml
+            .. code-block:: python
             
-                compute:
-                  - function: llm_pdf_review
-                    field: ch1GeneralComments
-                    view_args:
-                      filename:
-                        display: "{Name}_thesis_ch1.pdf"
-                    args:
-                      directory: "$HOME/Documents/theses/examined"
-                      review_type: "general"
-                      model: "gpt-4o-mini"
+                review = llm_pdf_review(
+                    "Smith_J_thesis_ch1.pdf",
+                    directory="$HOME/Documents/theses/examined",
+                    review_type="general",
+                    model="gpt-4o-mini",
+                )
+
+            YAML cannot call this function. There, give the document's text to
+            ``llm_complete``: see ``docs/llm_pdf_review.md``.
             """
             # Extract text from PDF
             text = pdf_extract_text(filename, directory=directory, max_chars=max_chars)
@@ -1700,7 +1699,7 @@ class Compute(LynguineCompute):
             Optionally includes previous conversation history as context, enabling
             follow-up questions that reference earlier exchanges.
             
-            :param custom_prompt: The user's custom prompt/question (extracted from data via row_args)
+            :param custom_prompt: The user's custom prompt/question
             :param filename: PDF filename for the chapter
             :param start_page: First page to read, counted from the first page of the file (optional)
             :param end_page: Last page to read, counted in the same way (optional)
@@ -1716,36 +1715,18 @@ class Compute(LynguineCompute):
             
             **Example**:
             
-            .. code-block:: yaml
+            .. code-block:: python
             
-                - type: Textarea
-                  field: chapter1CustomPrompt
-                  args:
-                    description: "Ask a question about Chapter 1"
-                    placeholder: "e.g., What are the key methodological contributions?"
-                
-                - type: Textarea
-                  field: chapter1CustomResponse
-                  args:
-                    description: "LLM Response"
-                
-                - type: PopulateButton
-                  args:
-                    description: "Ask LLM"
-                    target: chapter1CustomResponse
-                    compute:
-                      field: chapter1CustomResponse
-                      function: llm_custom_query
-                      view_args:
-                        filename:
-                          display: "{Name}_thesis.pdf"
-                      row_args:
-                        custom_prompt: chapter1CustomPrompt
-                        start_page: Chapter1FP
-                        end_page: Chapter1LP
-                      args:
-                        directory: $HOME/Documents/theses/examined/
-                        model: "gpt-4o-mini"
+                answer = llm_custom_query(
+                    "What are the key methodological contributions?",
+                    "Smith_J_thesis.pdf",
+                    start_page=15,
+                    end_page=39,
+                    directory="$HOME/Documents/theses/examined",
+                )
+
+            YAML cannot call this function. There, give the document's text to
+            ``llm_complete``: see ``docs/llm_pdf_review.md``.
 
             Here ``filename`` is the whole thesis. If each chapter is its own PDF, leave
             out ``start_page`` and ``end_page``: the chapter's page numbers in the thesis
