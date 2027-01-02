@@ -2,7 +2,6 @@ import pytest
 from referia.assess.compute import Compute  # Adjust the import as necessary
 from lynguine.assess.compute import Compute as LynguineCompute
 from lynguine.assess.data import CustomDataFrame
-from unittest.mock import MagicMock
 import pandas as pd
 import inspect
 

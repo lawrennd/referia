@@ -8,7 +8,7 @@ referia import paths, LLMManager defaults, and local façades
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Mapping, Sequence
 
 from lynguine.access.documents.segment import document_segment
 from vongole.functions import phrases as _vphrases

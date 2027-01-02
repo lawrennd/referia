@@ -24,7 +24,7 @@ from referia.assess.provenance import (
     mixed_settings_status,
     stage_provenance,
 )
-from referia.assess.row_records import RowRecord, read_stage_records, write_stage_records
+from referia.assess.row_records import RowRecord, write_stage_records
 from referia.cli import main as cli_main
 
 from test_cip002d_pipeline_run import _make_study

@@ -9,7 +9,8 @@ from lynguine.config.context import Context
 from lynguine.log import Logger
 
 # Re-exports for callers / unittest.mock patch paths (not YAML-callable).
-from ...config.interface import Interface
+from ...config.interface import Interface  # noqa: F401
+from ...util.misc import notempty
 from ...util.system import most_recent_screen_shot
 from ...util.text import pdf_extract_text
 from .mppca import subject_grain_propose_split
@@ -639,8 +640,6 @@ class Compute(LynguineCompute):
 
     def _study_root(self):
         """Directory of referia stage markdown (study / repo root)."""
-        from pathlib import Path
-
         iface = getattr(self, "_interface", None)
         base = getattr(iface, "directory", None) if iface else None
         return study_root_from_info_dir(
@@ -1703,8 +1702,8 @@ class Compute(LynguineCompute):
             
             :param custom_prompt: The user's custom prompt/question (extracted from data via row_args)
             :param filename: PDF filename for the chapter
-            :param start_page: Starting page of the chapter (optional)
-            :param end_page: Ending page of the chapter (optional)
+            :param start_page: First page to read, counted from the first page of the file (optional)
+            :param end_page: Last page to read, counted in the same way (optional)
             :param directory: Directory containing the PDF
             :param model: LLM model to use (default: gpt-4o-mini)
             :param max_chars: Maximum characters to extract from PDF
@@ -1739,13 +1738,18 @@ class Compute(LynguineCompute):
                       function: llm_custom_query
                       view_args:
                         filename:
-                          display: "{Name}_thesis_chapter1.pdf"
+                          display: "{Name}_thesis.pdf"
                       row_args:
                         custom_prompt: chapter1CustomPrompt
                         start_page: Chapter1FP
+                        end_page: Chapter1LP
                       args:
                         directory: $HOME/Documents/theses/examined/
                         model: "gpt-4o-mini"
+
+            Here ``filename`` is the whole thesis. If each chapter is its own PDF, leave
+            out ``start_page`` and ``end_page``: the chapter's page numbers in the thesis
+            are not page numbers in that file.
             """
             # 1. Check the user's custom prompt
             if not custom_prompt or not str(custom_prompt).strip():
@@ -1764,7 +1768,13 @@ class Compute(LynguineCompute):
                 )
                 
                 if not chapter_text or not chapter_text.strip():
-                    return f"⚠️ Could not extract text from {filename}"
+                    message = f"⚠️ Could not extract text from {filename}"
+                    if notempty(start_page) or notempty(end_page):
+                        message += (
+                            f" (start_page={start_page}, end_page={end_page}, "
+                            "counted from the first page of this file)"
+                        )
+                    return message
                     
             except Exception as e:
                 log.error(f"Error extracting PDF in llm_custom_query: {str(e)}")

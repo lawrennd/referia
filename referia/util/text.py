@@ -6,6 +6,7 @@ import os
 import random
 import string
 import subprocess
+import sys
 import warnings
 from functools import lru_cache
 
@@ -17,6 +18,7 @@ from string import punctuation
 from heapq import nlargest
 
 from ..exceptions import ComputeError
+from .misc import notempty
 
 SPACY_MODEL = "en_core_web_sm"
 
@@ -250,7 +252,6 @@ def text_summarizer(text, fraction=0.1):
     doc = _spacy_model()(text)
     
     ## The score of each word is kept in a frequency table
-    tokens=[token.text for token in doc]
     freq_of_word=dict()
     
     # Text cleaning and vectorization 
@@ -302,6 +303,10 @@ def pdf_extract_text(filename, directory="", start_page=None, end_page=None, max
     Uses pdfminer.six to extract text from PDF pages. Useful for feeding 
     PDF content to LLM functions for summarization or analysis.
 
+    Pages are counted from the first page of this file, not by the numbers printed on
+    them. An empty page number (``None``, NaN or ``""``) counts as not given. If the file
+    has no pages in the range, this warns and returns an empty string.
+
     :param filename: The filename of the PDF file.
     :type filename: str
     :param directory: The directory of the PDF file.
@@ -341,22 +346,33 @@ def pdf_extract_text(filename, directory="", start_page=None, end_page=None, max
     try:
         output_string = StringIO()
         
-        # Convert to 0-indexed for pdfminer
-        page_numbers = None
-        if start_page is not None or end_page is not None:
-            page_numbers = set()
-            start = (start_page - 1) if start_page else 0
-            end = end_page if end_page else float('inf')
-            
-            # We'll extract and filter after since pdfminer wants a set
-            # For simplicity, just extract all and truncate
-            pass
+        first, last = (
+            int(page) if page is not None and notempty(page) else None
+            for page in (start_page, end_page)
+        )
         
-        with open(full_filename, 'rb') as fp:
-            extract_text_to_fp(fp, output_string, laparams=LAParams(),
-                             page_numbers=page_numbers)
+        # pdfminer counts pages from 0. With no end page, the range runs past any PDF.
+        page_numbers = None
+        if first is not None or last is not None:
+            page_numbers = range(
+                0 if first is None else first - 1,
+                sys.maxsize if last is None else last,
+            )
+        
+        # pdfminer reads an empty range as every page, so don't pass it one.
+        if page_numbers is None or page_numbers:
+            with open(full_filename, 'rb') as fp:
+                extract_text_to_fp(fp, output_string, laparams=LAParams(),
+                                 page_numbers=page_numbers)
         
         text = output_string.getvalue()
+        
+        # Each page read adds at least a form feed, so no text means no pages.
+        if page_numbers is not None and not text:
+            warnings.warn(
+                f"File: {full_filename} has no pages in the range "
+                f"start_page={start_page}, end_page={end_page}."
+            )
         
         # Apply character limit if specified
         if max_chars and len(text) > max_chars:
@@ -420,7 +436,7 @@ def pdf_extract_comments(filename, directory="", start_page=1, comment_types=["H
         for entry in data:
             if entry["type"] == "Highlight":
                 if entry["type"] in comment_types:
-                    val += f"* "
+                    val += "* "
                     if "page" in entry:
                         page = entry["page"] + start_page - 1
                         val += f"Page {page}:\n\n"

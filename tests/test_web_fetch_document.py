@@ -84,7 +84,7 @@ class TestReviewer:
         if fetch:
             view["fetch"] = {"function": "fetch_pdf", "row_args": {}}
         reviewer._interface_section = lambda kind: [view] if kind == "localpdf" else []
-        reviewer._resolve_local_file = lambda view: tmp_path / name if name else None
+        reviewer.get_record_document = lambda kind, n: tmp_path / name if name else None
         reviewer._data = SimpleNamespace(_compute=_Compute(action))
         return reviewer
 

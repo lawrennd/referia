@@ -2,10 +2,10 @@
 id: "2026-12-27_cip0040-split-directory-listing"
 title: "Move config discovery and listings out of routes.py"
 category: "infrastructure"
-status: "Proposed"
+status: "Completed"
 priority: "Medium"
 created: "2026-12-27"
-last_updated: "2026-12-27"
+last_updated: "2027-01-01"
 owner: "Neil Lawrence"
 github_issue: ""
 dependencies:
@@ -23,11 +23,11 @@ directory and variant listings (CIP-0040, step 3).
 
 ## Acceptance Criteria
 
-- [ ] The move check passes
-- [ ] Existing imports from `referia.web.routes` still work
-- [ ] Patch targets in the tests point at the new module
-- [ ] The new module does not import `referia.web.routes`
-- [ ] The full test suite passes
+- [x] The move check passes
+- [x] Existing imports from `referia.web.routes` still work
+- [x] Patch targets in the tests point at the new module
+- [x] The new module does not import `referia.web.routes`
+- [x] The full test suite passes
 
 ## Implementation Notes
 
@@ -45,3 +45,7 @@ can move with it.
 ### 2026-12-27
 
 Task created with Proposed status.
+
+### 2027-01-01
+
+Added `web/directory.py`. No test patched a name that moved.

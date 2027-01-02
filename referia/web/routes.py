@@ -113,45 +113,27 @@ from __future__ import annotations
 import html
 import logging
 import os
-import threading
-from datetime import date
 from pathlib import Path
-from collections.abc import Sequence
 from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from referia.assess.row_records import collect_row_records, write_stage_records
-from referia.assess.run_record import SOURCE_PAGE, RunRecord, new_run_id
+from referia.assess.row_records import collect_row_records
 from referia.assess.variants import SharedStoreError
 from referia.assess.runner import (
     build_populate_compute_spec as _build_populate_compute_spec,
     clear_empty_input_result as _clear_empty_input_result,
     clear_refresh_if as _clear_refresh_if,
-    column_series as _column_series,
     compute_output_fields as _compute_output_fields,
-    count_empty_inputs as _count_empty_inputs,
-    count_filled_target as _count_filled_target,
     find_empty_input_results as _find_empty_input_results,
-    flush_after_populate_batch,
-    is_persisted_cache_target as _is_persisted_cache_target,
     is_stage_unfinished_in_run,
     populate_all_question,
-    populate_batch_size as _populate_batch_size,
-    populate_concurrency as _populate_concurrency,
     read_active_run_lock,
     read_run_marker_token,
     refresh_if_checked as _refresh_if_checked,
-    refresh_ticked_indices as _refresh_ticked_indices,
     run_populate_step_batch,
-    unfilled_working as _unfilled_working,
     value_is_filled as _value_is_filled,
-)
-from referia.config.files import (
-    config_in_directory,
-    is_explicit_config_path,
-    iter_configs,
 )
 from referia.assess.web_review import (
     DEFAULT_LIST_PAGE_SIZE,
@@ -164,7 +146,6 @@ from referia.web.path_safety import PathOutsideRootError, safe_path_under_root, 
 from referia.web.render import (
     render_widget,
     render_form,
-    render_viewer,
     render_document_panel,
     render_document_actions,
     render_filter_bar,
@@ -184,17 +165,93 @@ from referia.web.render import (
     _populate_skip_empty_field,
     _populate_input_nonempty,
     _populate_refresh_if_field,
-    _populate_target_filled,
-    _populate_button_filled,
-    _populate_filled_key,
     _populate_filled_label,
-    _checkbox_checked,
+)
+from referia.web.directory import (
+    _configs_under,
+    _current_only_from_param,
+    _filter_configs,
+    _list_sub_configs,
+    _pipeline_link,
+    _render_directory_listing,
+)
+from referia.web.populate import (
+    _KEPT_RESULT_REASON,
+    _empty_input_notes_html,
+    _find_populate_spec,
+    _is_singleton_output_reviewer,
+    _populate_button_target,
+    _populate_empty_counts,
+    _populate_filled_counts,
+    _populate_progress,
+    _populate_status_html,
+    _queue_page_row_records,
+    _record_page_populate,
+    _record_page_populate_all,
+    _remember_populate_progress,
+    _set_populate_paused,
+    _working_index_list,
+    _write_page_row_records,
+)
+from referia.web.responses import (
+    _BROWSER_ERROR_HINT,
+    _esc,
+    _load_failure_hint_for_type,
+    _log_route_error,
+    _user_error_html,
+)
+from referia.web.reviewers import (
+    _candidate_study_roots,
+    _config_path_prefix,
+    _get_cached_reviewer,
+    _resolve_root_config_file,
+    _reviewer,
+    _reviewer_config_file,
+    _root_reviewer,
 )
 from referia.config.inherit_view import (
     inherited_readonly_fields,
     interface_has_parent,
     toggle_html,
     view_options_for_interface,
+)
+
+# Not used below: kept so that code importing these names from here still works (CIP-0040).
+from referia.assess.runner import (  # noqa: F401
+    count_empty_inputs as _count_empty_inputs,
+    count_filled_target as _count_filled_target,
+    is_persisted_cache_target as _is_persisted_cache_target,
+    populate_batch_size as _populate_batch_size,
+    populate_concurrency as _populate_concurrency,
+)
+from referia.web.directory import (  # noqa: F401
+    _PARSE_FAIL_TOOLTIP,
+    _inherit_depth,
+    _list_permalink_configs,
+    _read_config_meta,
+    _topo_sort_group,
+)
+from referia.web.populate import (  # noqa: F401
+    _flush_after_populate_batch,
+    _new_page_record,
+    _page_date_text,
+    _page_run_target,
+    _populate_button_route_key,
+    _populate_paused_fields,
+    _records_stage_id,
+)
+from referia.web.responses import (  # noqa: F401
+    _LOAD_FAIL_GENERIC,
+    _LOAD_FAIL_PATH_ESCAPE,
+    _load_failure_detail,
+)
+from referia.web.reviewers import (  # noqa: F401
+    _REVIEWER_BUILD_LOCK,
+    _build_reviewer,
+    _current_run_marker,
+    _refresh_stale_reviewer,
+    _resolve_config_path,
+    _variant_link_roots,
 )
 
 log = logging.getLogger(__name__)
@@ -236,102 +293,6 @@ def _coerce_form_value(raw: Any, spec: dict | None) -> Any:
         except (TypeError, ValueError):
             return raw
     return raw
-
-
-def _candidate_study_roots(
-    app_state: Any,
-    config_file: Path | None = None,
-    reviewer: Any = None,
-) -> list[Path]:
-    """Return real filesystem directories that may hold ``.referia-run/``."""
-    roots: list[Path] = []
-    seen: set[str] = set()
-
-    def _add(raw: Any) -> None:
-        if not isinstance(raw, (str, os.PathLike)):
-            return
-        text = str(raw).strip()
-        if not text:
-            return
-        try:
-            resolved = Path(text).expanduser().resolve()
-        except OSError:
-            return
-        key = str(resolved)
-        if key not in seen:
-            seen.add(key)
-            roots.append(resolved)
-
-    _add(getattr(app_state, "root", None))
-    _add(getattr(app_state, "directory", None))
-    if isinstance(config_file, Path):
-        _add(config_file.parent)
-    if reviewer is not None:
-        _add(getattr(reviewer, "_directory", None))
-    return roots
-
-
-def _current_run_marker(
-    app_state: Any,
-    config_file: Path | None = None,
-    reviewer: Any = None,
-) -> tuple[Path | None, tuple[int, int] | None]:
-    """Return ``(study_root, marker_token)`` when a run marker exists on disk."""
-    for root in _candidate_study_roots(app_state, config_file, reviewer):
-        token = read_run_marker_token(root)
-        if token is not None:
-            return root, token
-    return None, None
-
-
-def _reviewer_config_file(reviewer: Any) -> Path | None:
-    """Resolve *reviewer*'s config file path when backed by a real directory."""
-    directory = getattr(reviewer, "_directory", None)
-    iface = getattr(reviewer, "_interface", None)
-    user_file = getattr(iface, "user_file", None) if iface is not None else None
-    if isinstance(directory, (str, os.PathLike)) and isinstance(user_file, str) and user_file:
-        try:
-            return (Path(directory) / user_file).expanduser().resolve()
-        except OSError:
-            return None
-    return None
-
-
-def _reviewer(request: Request, *, refresh_stale: bool = False):
-    reviewer = request.app.state.reviewer
-    if reviewer is not None:
-        _root, marker = _current_run_marker(request.app.state, reviewer=reviewer)
-        if marker is not None and getattr(reviewer, "_loaded_run_marker", None) != marker:
-            try:
-                reviewer.load_flows(reload=True)
-                reviewer._loaded_run_marker = marker
-            except Exception:
-                log.exception("Failed to reload single-config reviewer after run marker update")
-        if refresh_stale:
-            _refresh_stale_reviewer(reviewer)
-        return reviewer
-    # Root-server: unprefixed routes (``/record``, ``/save``, …) serve the
-    # hub — permalink ``/`` in CIP-0022 mode, else ``{root}/_referia.md``
-    # or ``{root}/_referia.yml`` (CIP-0010).
-    root = getattr(request.app.state, "root", None)
-    if root is not None:
-        tree = getattr(request.app.state, "permalink_tree", None)
-        if tree is not None:
-            from referia.config.permalinks import lookup_permalink
-
-            if lookup_permalink(tree, "/") is not None:
-                return _root_reviewer(request, "", refresh_stale=refresh_stale)
-        elif config_in_directory(root) is not None:
-            return _root_reviewer(request, "", refresh_stale=refresh_stale)
-    from fastapi import HTTPException
-    raise HTTPException(
-        status_code=503,
-        detail=(
-            "Review session could not be initialised. "
-            "Check the server log for startup errors — likely a missing or "
-            "malformed config, or a data file that could not be loaded."
-        ),
-    )
 
 
 def _templates(request: Request):
@@ -386,58 +347,6 @@ def _find_spec(reviewer, column: str) -> dict | None:
             continue
         return spec
     return None
-
-
-def _populate_button_target(spec: dict) -> str:
-    """Return the effective write-target field for a PopulateButton spec.
-
-    Handles both formats:
-    * Simple: top-level ``field`` key.
-    * Complex: ``args.target`` or ``args.compute.field``.
-
-    ``args.target`` takes priority because the top-level ``field`` may be a
-    button identifier.  When ``compute.field`` is a list, never return the
-    list — fall back to the button id / first column.
-    """
-    args = spec.get("args", {})
-    target = args.get("target")
-    if target:
-        return str(target)
-    compute_field = args.get("compute", {}).get("field")
-    if isinstance(compute_field, list):
-        return str(spec.get("field") or (compute_field[0] if compute_field else ""))
-    if compute_field:
-        return str(compute_field)
-    return str(spec.get("field") or "")
-
-
-def _populate_button_route_key(spec: dict) -> str:
-    """Match POST /populate/{key} to a button (prefer unique button ``field``)."""
-    own = spec.get("field")
-    if own:
-        return str(own)
-    return _populate_button_target(spec)
-
-
-def _find_populate_spec(reviewer, field: str) -> dict | None:
-    """Return the PopulateButton for *field* (button id or write target).
-
-    Prefer an exact match on the button's own ``field`` so Propose / Undo can
-    share a multi-output write target.  Fall back to write-target match for
-    simple YAML where ``field`` is the populate column.
-    """
-    key = str(field)
-    by_id = None
-    by_target = None
-    for spec in reviewer.get_widget_specs():
-        if spec.get("type") != "PopulateButton":
-            continue
-        if _populate_button_route_key(spec) == key:
-            by_id = spec
-            break
-        if by_target is None and _populate_button_target(spec) == key:
-            by_target = spec
-    return by_id or by_target
 
 
 def _find_oob_spec(reviewer, column: str) -> dict | None:
@@ -780,7 +689,6 @@ def _panel_context(
     listing_html = ""
     form_html = ""
     filter_bar_html = ""
-    working = indices
     row_data: dict = {}
     if layout == "inline_list":
         window = _window_for_reviewer(reviewer, request)
@@ -1080,22 +988,11 @@ def _render_index_selector(indices: list, current_index: Any) -> str:
     )
 
 
-def _esc(value: Any) -> str:
-    return html.escape(str(value) if value is not None else "")
-
-
 def _inherited_field_is_readonly(reviewer, column: str) -> bool:
     """CIP-0018: stacked ancestor review is not writable via query or POST."""
     interface = getattr(reviewer, "_interface", None)
     options = view_options_for_interface(interface)
     return str(column) in inherited_readonly_fields(interface, options)
-
-
-def _user_error_html(action: str) -> str:
-    """Generic browser-facing error; details belong in the server log (CIP-000E)."""
-    return (
-        f'<span class="status-error">&#10007; {_esc(action)} failed. See server log.</span>'
-    )
 
 
 def _apply_field_bulk(reviewer, column: str, value: Any) -> None:
@@ -1158,40 +1055,6 @@ def _panel_response(templates, request, ctx: dict) -> HTMLResponse:
     if ctx["compute_status_html"] or ctx["layout"] != "inline_list":
         return _panel_with_oob_status(templates, request, ctx, "")
     return templates.TemplateResponse(request, "review_panel.html", ctx)
-
-
-_BROWSER_ERROR_HINT = "See server log."
-_PARSE_FAIL_TOOLTIP = "Failed to parse. See server log."
-
-# Fixed catalog only (CIP-000E): never interpolate str(exc) or filesystem paths.
-_LOAD_FAIL_GENERIC = "Could not load config. See server log and /errors."
-_LOAD_FAIL_PATH_ESCAPE = (
-    "Could not load config: a configured data path is outside the "
-    "allowed serve roots. See server log and /errors."
-)
-
-
-def _load_failure_detail(exc: BaseException) -> str:
-    """Browser-facing load-failure text keyed by exception type only.
-
-    Must return fixed catalog strings — never ``str(exc)`` — so PathEscape
-    path/root lists stay in the server log (CIP-000E).
-    """
-    if type(exc).__name__ == "PathEscapeError":
-        return _LOAD_FAIL_PATH_ESCAPE
-    return _LOAD_FAIL_GENERIC
-
-
-def _load_failure_hint_for_type(exc_type_name: str) -> str:
-    """Same catalog as :func:`_load_failure_detail`, keyed by type name."""
-    if exc_type_name == "PathEscapeError":
-        return _LOAD_FAIL_PATH_ESCAPE
-    return _BROWSER_ERROR_HINT
-
-
-def _log_route_error(action: str, exc: Exception, **context: Any) -> None:
-    extra = " ".join(f"{k}={v!r}" for k, v in context.items())
-    log.exception("%s failed %s", action, extra)
 
 
 def _make_oob(widget_html: str) -> str:
@@ -1962,17 +1825,6 @@ def _save_status_html(report: Any) -> str:
     )
 
 
-def _refresh_stale_reviewer(reviewer: Any) -> None:
-    """Reload *reviewer* on a new day or if its store files changed (no unsaved edits)."""
-    refresh = getattr(reviewer, "refresh_if_stale", None)
-    if not callable(refresh):
-        return
-    try:
-        refresh()
-    except Exception:
-        log.exception("Failed to reload reviewer for a new day, or after its data files changed on disk")
-
-
 @router.post("/save", response_class=HTMLResponse)
 async def save(request: Request):
     """Persist the current in-memory reviewer state to output files.
@@ -2303,679 +2155,6 @@ async def get_document(request: Request, path: str):
 # ===========================================================================
 
 
-def _variant_link_roots(root: Path) -> list[Path]:
-    """The primary study a variant folder's config links may lead to (CIP-002F).
-
-    Empty for any folder that is not a variant, so the jail is unchanged there.
-    """
-    from referia.assess.variants import VariantError, read_variant_manifest
-
-    try:
-        manifest = read_variant_manifest(root)
-    except (VariantError, OSError, ValueError):
-        return []
-    if manifest is None:
-        return []
-    return [Path(manifest["primary_root"]).expanduser().resolve()]
-
-
-def _resolve_config_path(root: str, url_path: str) -> tuple[Path, str]:
-    """Map a URL path to ``(config_file, user_file)`` under *root*.
-
-    Handles:
-    - ``"theses/examined/introduction"``              → …/introduction/_referia.md or ``_referia.yml``
-    - ``"theses/examined/introduction/"``              → same (trailing slash stripped)
-    - ``"theses/examined/introduction/_referia_v2.yml"`` → explicit yml/md file
-
-    A directory prefers ``_referia.md`` when both files exist.
-
-    Raises ``HTTPException`` 400 for path traversal, 404 if the config is missing.
-    """
-    from fastapi import HTTPException
-
-    root_p = Path(root).resolve()
-    clean = url_path.strip("/")
-
-    try:
-        if clean and is_explicit_config_path(clean):
-            candidate = safe_path_under_root(
-                root_p, clean, link_roots=_variant_link_roots(root_p)
-            )
-            user_file = candidate.name
-        elif clean:
-            config_dir = safe_path_under_root(root_p, clean)
-            found = config_in_directory(config_dir)
-            if found is None:
-                raise HTTPException(status_code=404, detail="Config not found")
-            candidate = found
-            user_file = found.name
-        else:
-            found = config_in_directory(root_p)
-            if found is None:
-                raise HTTPException(status_code=404, detail="Config not found")
-            candidate = found
-            user_file = found.name
-    except PathOutsideRootError:
-        raise HTTPException(status_code=400, detail="Path outside root rejected")
-
-    if not candidate.exists():
-        raise HTTPException(status_code=404, detail="Config not found")
-
-    return candidate, user_file
-
-
-_REVIEWER_BUILD_LOCK = threading.Lock()
-
-
-def _get_cached_reviewer(
-    app_state, config_file: Path, user_file: str, *, refresh_stale: bool = False
-):
-    """Return the ``WebReviewer`` for *config_file*, loading or refreshing from cache.
-
-    Cache entries are keyed by absolute config file path and invalidated when
-    the file's ``mtime`` changes, so editing a ``_referia.yml`` on disk takes
-    effect on the next request without restarting the server.  When
-    *refresh_stale* is True (page and record-panel GETs), a cached reviewer
-    also reloads its data files if they changed on disk and nothing is unsaved;
-    mutation routes leave ``refresh_stale=False`` so external changes made
-    while the page was open are merged (and conflict-checked) on Save.
-
-    Cold builds run one at a time under ``_REVIEWER_BUILD_LOCK``; cache hits
-    do not take the lock.
-    """
-    from fastapi import HTTPException
-
-    key = str(config_file)
-    try:
-        mtime = config_file.stat().st_mtime
-    except OSError as exc:
-        log.exception("Config not accessible: %s", config_file)
-        raise HTTPException(status_code=404, detail="Config not accessible") from exc
-
-    _root, marker = _current_run_marker(app_state, config_file=config_file)
-    cache_stamp: Any = mtime if marker is None else (mtime, marker)
-
-    cached = app_state.reviewer_cache.get(key)
-    if cached is not None and cached[0] == cache_stamp:
-        if refresh_stale:
-            _refresh_stale_reviewer(cached[1])
-        return cached[1]
-
-    # Builds are CPU-bound Python, so concurrent builds share the GIL and slow
-    # each other superlinearly; serialise them, and re-check the cache after
-    # waiting so a request queued behind a build of the same page reuses it.
-    with _REVIEWER_BUILD_LOCK:
-        cached = app_state.reviewer_cache.get(key)
-        if cached is None or cached[0] != cache_stamp:
-            rev = _build_reviewer(app_state, config_file, user_file)
-            if marker is not None:
-                rev._loaded_run_marker = marker
-            app_state.reviewer_cache[key] = (cache_stamp, rev)
-        return app_state.reviewer_cache[key][1]
-
-
-def _build_reviewer(app_state, config_file: Path, user_file: str):
-    """Construct a ``WebReviewer`` for *config_file*; 503 on load failure."""
-    from fastapi import HTTPException
-    from referia.assess.web_review import WebReviewer
-
-    try:
-        # Widen the CIP-000A jail to the serve root (sibling data under
-        # --root, e.g. theses/criteria/) without unbounded_paths.
-        extra_roots = []
-        root = getattr(app_state, "root", None)
-        if root:
-            extra_roots.append(str(root))
-        # CIP-002F: a variant folder is served with the study's folder named as
-        # the project root, so candidate code resolves there.  Last, so it is
-        # also the stop for site constants, as in the runner.
-        project_root = getattr(app_state, "project_root", None)
-        if project_root:
-            extra_roots.append(str(project_root))
-        return WebReviewer(
-            user_file,
-            str(config_file.parent),
-            allowed_roots=extra_roots or None,
-            compute_profile=getattr(app_state, "compute_profile", None),
-            candidate_paths=getattr(app_state, "candidate_paths", None),
-            project_root=(
-                str(project_root)
-                if project_root
-                else str(root) if root else str(config_file.parent)
-            ),
-            run_date=dates.utc_today(),
-        )
-    except Exception as exc:
-        log.exception("Failed to load config %s", config_file)
-        # Record in the in-memory error registry (if it exists on app_state).
-        # Do not store str(exc): the registry feeds /errors HTML (CIP-000E / CodeQL #21).
-        load_errors = getattr(app_state, "load_errors", None)
-        if load_errors is not None:
-            import time as _time
-            load_errors.append({
-                "path": str(config_file),
-                "type": type(exc).__name__,
-                "time": _time.strftime("%Y-%m-%d %H:%M:%S"),
-            })
-        raise HTTPException(
-            status_code=503, detail=_load_failure_detail(exc)
-        ) from exc
-
-
-def _resolve_root_config_file(request: Request, config_path: str) -> tuple[Path, str]:
-    """Resolve ``(config_file, user_file)`` for a root-mode *config_path*."""
-    tree = getattr(request.app.state, "permalink_tree", None)
-    if tree is not None:
-        from fastapi import HTTPException
-        from referia.config.permalinks import lookup_permalink
-
-        entry = lookup_permalink(tree, config_path or "/")
-        if entry is None:
-            raise HTTPException(status_code=404, detail="Config not found")
-        return entry.path, entry.path.name
-    return _resolve_config_path(request.app.state.root, config_path)
-
-
-def _root_reviewer(request: Request, config_path: str, *, refresh_stale: bool = False):
-    """Resolve and return the ``WebReviewer`` for a root-mode request."""
-    config_file, user_file = _resolve_root_config_file(request, config_path)
-    return _get_cached_reviewer(
-        request.app.state, config_file, user_file, refresh_stale=refresh_stale
-    )
-
-
-def _read_config_meta(yml_path: Path) -> dict:
-    """Return display metadata from a ``_referia.yml`` without loading WebReviewer.
-
-    Extracts ``title``, ``description``, ``date``, ``current``, and
-    ``inherit_abs`` via ``yaml.safe_load``.  Any parse error logs the exception
-    and returns ``{"_error": True}`` so a bad yml never breaks the listing page
-    and exception text never reaches the browser (CIP-000E).
-
-    ``date`` is normalised to an ISO-format string (``"YYYY-MM-DD"``).
-    ``current`` is coerced to a plain Python ``bool``.
-    ``inherit_abs`` is the resolved absolute ``Path`` of the inherited config
-    directory, or ``None`` if no ``inherit`` section is present.
-    """
-    try:
-        from referia.config.files import read_config_mapping
-
-        data = read_config_mapping(yml_path)
-        if not isinstance(data, dict):
-            return {}
-        raw_date = data.get("date")
-        date_str: str | None = None
-        if raw_date is not None:
-            try:
-                import datetime
-                if isinstance(raw_date, (datetime.date, datetime.datetime)):
-                    date_str = raw_date.strftime("%Y-%m-%d")
-                else:
-                    # Validate it looks like a date string.
-                    datetime.date.fromisoformat(str(raw_date))
-                    date_str = str(raw_date)
-            except (ValueError, TypeError):
-                pass
-
-        inherit_abs: Path | None = None
-        raw_inherit = data.get("inherit")
-        if isinstance(raw_inherit, dict):
-            rel_dir = raw_inherit.get("directory")
-            if rel_dir:
-                try:
-                    inherit_abs = (yml_path.parent / str(rel_dir)).resolve()
-                except Exception:
-                    pass
-
-        return {
-            "title": data.get("title") or data.get("name"),
-            "description": data.get("description"),
-            "date": date_str,
-            "current": bool(data.get("current", False)),
-            "inherit_abs": inherit_abs,
-        }
-    except Exception as exc:
-        log.warning("Failed to parse config %s: %s", yml_path, exc)
-        return {"_error": True}
-
-
-def _list_sub_configs(root: str, url_path: str) -> list[dict]:
-    """Return all ``_referia.yml`` configs under *url_path* grouped for display.
-
-    Each entry contains:
-
-    * ``url``         — root-relative URL with trailing slash (links to the review)
-    * ``label``       — display label (path relative to the immediate group dir)
-    * ``title``       — human-readable title from ``_referia.yml``, or leaf name
-    * ``description`` — short description, or ``None``
-    * ``date``        — ISO date string from ``_referia.yml``, or ``None``
-    * ``current``     — bool from ``_referia.yml`` ``current`` field
-    * ``group``       — name of the immediate child of *search_base* (section key)
-    * ``group_url``   — root-relative URL with trailing slash for the group dir
-    """
-    root_path = Path(root).resolve()
-    clean = url_path.strip("/")
-    try:
-        search_base = safe_path_under_root(root_path, clean) if clean else root_path
-    except PathOutsideRootError:
-        return []
-    if not search_base.is_dir():
-        return []
-
-    configs: list[dict[str, Any]] = []
-    for yml in iter_configs(search_base):
-        try:
-            rel_from_root = yml.parent.relative_to(root_path)
-            rel_from_base = yml.parent.relative_to(search_base)
-        except ValueError:
-            continue
-
-        parts = rel_from_base.parts
-        if parts:
-            group_name = parts[0]
-            group_abs = search_base / parts[0]
-            label = str(Path(*parts[1:])) if len(parts) > 1 else parts[0]
-        else:
-            group_name = ""
-            group_abs = search_base
-            label = yml.parent.name
-
-        try:
-            group_rel_from_root = group_abs.relative_to(root_path)
-            group_url = "/" + str(group_rel_from_root) + "/"
-        except ValueError:
-            group_url = "/"
-
-        meta = _read_config_meta(yml)
-        configs.append({
-            "url": "/" + str(rel_from_root) + "/",
-            "label": label,
-            "title": meta.get("title") or yml.parent.name,
-            "description": meta.get("description"),
-            "date": meta.get("date"),
-            "current": meta.get("current", False),
-            "group": group_name,
-            "group_url": group_url,
-            "_inherit_abs": meta.get("inherit_abs"),  # resolved Path or None
-            "error": bool(meta.get("_error")),
-            "yml_path": str(yml),
-        })
-
-    # Resolve inherit_abs → root-relative URL and inherit_title.
-    url_to_config = {c["url"]: c for c in configs}
-    for c in configs:
-        inherit_abs = c.pop("_inherit_abs", None)
-        inherit_url: str | None = None
-        inherit_title: str | None = None
-        if inherit_abs is not None:
-            try:
-                inherit_rel = inherit_abs.relative_to(root_path)
-                inherit_url = "/" + str(inherit_rel) + "/"
-                parent_cfg = url_to_config.get(inherit_url)
-                if parent_cfg:
-                    inherit_title = parent_cfg.get("title")
-            except ValueError:
-                # Parent is outside the root tree — keep inherit_url as None
-                # but record that it exists (so we can show a plain label).
-                try:
-                    inherit_title = inherit_abs.name
-                except Exception:
-                    pass
-        c["inherit_url"] = inherit_url
-        c["inherit_title"] = inherit_title
-
-    return configs
-
-
-def _list_permalink_configs(tree) -> list[dict]:
-    """Directory-listing rows from a CIP-0022 permalink tree (hub omitted)."""
-    configs = []
-    for permalink, entry in sorted(tree.items(), key=lambda kv: kv[0]):
-        if permalink == "/":
-            continue
-        path = entry.path
-        meta = _read_config_meta(path)
-        stem = path.stem
-        configs.append({
-            "url": permalink,
-            "label": stem,
-            "title": meta.get("title") or stem,
-            "description": meta.get("description"),
-            "date": meta.get("date"),
-            "current": meta.get("current", False),
-            "group": "",
-            "group_url": "/",
-            "inherit_url": None,
-            "inherit_title": None,
-            "error": bool(meta.get("_error")),
-            "yml_path": str(path),
-        })
-    return configs
-
-
-def _configs_under(request: Request, url_path: str = "") -> list[dict]:
-    tree = getattr(request.app.state, "permalink_tree", None)
-    if tree is not None:
-        return _list_permalink_configs(tree)
-    return _list_sub_configs(request.app.state.root, url_path)
-
-
-def _topo_sort_group(entries: list[dict]) -> list[dict]:
-    """Return *entries* with parents before their children (topological order).
-
-    Entries that form no parent-child relationship keep their original order.
-    Cycles (unlikely but possible with hand-edited YAMLs) are broken by
-    skipping already-visited nodes.
-    """
-    url_set = {e["url"] for e in entries}
-    url_to_entry = {e["url"]: e for e in entries}
-    result: list[dict] = []
-    visited: set[str] = set()
-
-    def visit(url: str) -> None:
-        if url in visited:
-            return
-        visited.add(url)
-        e = url_to_entry.get(url)
-        if e is None:
-            return
-        parent_url = e.get("inherit_url")
-        if parent_url and parent_url in url_set:
-            visit(parent_url)
-        result.append(e)
-
-    for e in entries:
-        visit(e["url"])
-
-    return result
-
-
-def _inherit_depth(url: str, url_set: set, url_to_inherit: dict, _seen: set | None = None) -> int:
-    """Return how many ancestors within *url_set* this entry has (chain depth)."""
-    if _seen is None:
-        _seen = set()
-    if url in _seen:
-        return 0  # cycle guard
-    _seen.add(url)
-    parent = url_to_inherit.get(url)
-    if parent and parent in url_set:
-        return 1 + _inherit_depth(parent, url_set, url_to_inherit, _seen)
-    return 0
-
-
-def _current_only_from_param(current: str | None) -> bool:
-    """Resolve the Current-only listing filter from the ``current`` query param.
-
-    Defaults to on when the param is absent so root listings focus on
-    work-in-progress.  Pass ``current=0`` to show all configs.
-    """
-    return current != "0"
-
-
-def _filter_configs(
-    configs: list[dict],
-    *,
-    after: str | None = None,
-    before: str | None = None,
-    current_only: bool = False,
-) -> list[dict]:
-    """Return only those configs matching the supplied filter criteria.
-
-    * ``after``        — include configs whose ``date`` >= this ISO string
-    * ``before``       — include configs whose ``date`` <= this ISO string
-    * ``current_only`` — if ``True``, include only configs where ``current`` is truthy
-
-    Configs with no ``date`` field pass through date filters unchanged (we
-    cannot exclude what we cannot measure).
-    """
-    import datetime
-
-    result = []
-    for c in configs:
-        if current_only and not c.get("current"):
-            continue
-        cfg_date_str = c.get("date")
-        if cfg_date_str:
-            try:
-                cfg_date = datetime.date.fromisoformat(cfg_date_str)
-                if after:
-                    if cfg_date < datetime.date.fromisoformat(after):
-                        continue
-                if before:
-                    if cfg_date > datetime.date.fromisoformat(before):
-                        continue
-            except ValueError:
-                pass  # malformed date — let it through
-        result.append(c)
-    return result
-
-
-def _pipeline_link(request: Request, url_path: str) -> str | None:
-    """Address of the pipeline page of the study at *url_path*, if it is one (CIP-0045)."""
-    from referia.web.pipeline_routes import has_pipeline, pipeline_url
-
-    try:
-        folder = safe_path_under_root(request.app.state.root, url_path)
-    except PathOutsideRootError:
-        return None
-    return pipeline_url(url_path) if has_pipeline(folder) else None
-
-
-def _render_directory_listing(
-    url_path: str,
-    configs: list[dict],
-    *,
-    after: str | None = None,
-    before: str | None = None,
-    current_only: bool = False,
-    pipeline_link: str | None = None,
-) -> HTMLResponse:
-    """Return an HTML directory-listing page with sections grouped by subdirectory.
-
-    Includes a ``..`` navigation link (except at the root), a filter form for
-    date range and current-only filtering, and renders title, date, and
-    description for each config.
-    """
-    breadcrumb = url_path.strip("/")
-    page_title = breadcrumb or "Referia"
-
-    # ── Parent (up-one) link ────────────────────────────────────────────────
-    if breadcrumb:
-        parts = breadcrumb.split("/")
-        parent = "/" + "/".join(parts[:-1]) + "/" if len(parts) > 1 else "/"
-        up_link = f'<p class="up"><a href="{html.escape(parent, quote=True)}">&uarr; ..</a></p>'
-    else:
-        up_link = ""
-
-    # ── Error banner (shown only when there are parse failures) ─────────────
-    error_count = sum(1 for c in configs if c.get("error"))
-    if error_count:
-        error_banner = (
-            f'<p class="error-banner">'
-            f'&#x26A0;&#xFE0F;&nbsp;{error_count} config(s) failed to parse. '
-            f'<a href="/errors">View errors &rarr;</a>'
-            f'</p>'
-        )
-    else:
-        error_banner = ""
-
-    # ── Filter form ─────────────────────────────────────────────────────────
-    after_val = _esc(after or "")
-    before_val = _esc(before or "")
-    current_checked = ' checked' if current_only else ''
-    # Checkbox before hidden so a checked submit sends current=1 first
-    # (FastAPI takes the first value).  Unchecked sends only current=0.
-    # Clear resets dates but leaves Current on (default when param absent).
-    filter_form = f"""<form class="filters" method="get">
-  <label>After&nbsp;<input type="date" name="after" value="{after_val}"></label>
-  <label>Before&nbsp;<input type="date" name="before" value="{before_val}"></label>
-  <label><input type="checkbox" name="current" value="1"{current_checked}> Current only</label>
-  <input type="hidden" name="current" value="0">
-  <button type="submit">Filter</button>
-  <a class="clear" href="?">Clear</a>
-</form>"""
-
-    # ── Group and render entries ─────────────────────────────────────────────
-    groups: dict[str, dict] = {}
-    for c in configs:
-        g = c["group"]
-        if g not in groups:
-            groups[g] = {"name": g, "url": c["group_url"], "entries": []}
-        groups[g]["entries"].append(c)
-
-    # All URLs in the full config list (for cross-group parent detection).
-    all_urls = {c["url"] for c in configs}
-
-    sections: list[str] = []
-    for gdata in groups.values():
-        entries = gdata["entries"]
-        url_set = {e["url"] for e in entries}
-        url_to_inherit = {e["url"]: e.get("inherit_url") for e in entries}
-
-        sorted_entries = _topo_sort_group(entries)
-
-        items: list[str] = []
-        for e in sorted_entries:
-            depth = _inherit_depth(e["url"], url_set, url_to_inherit)
-            indent_style = f"margin-left:{depth * 1.4}rem;" if depth else ""
-            indent_marker = "&#x21b3;&nbsp;" if depth else ""  # ↳
-
-            date_span = (
-                f'<span class="date">{_esc(e["date"])}</span>'
-                if e.get("date") else ""
-            )
-            current_badge = (
-                '<span class="badge-current">current</span>'
-                if e.get("current") else ""
-            )
-            desc_span = (
-                f'<span class="desc">{_esc(e["description"])}</span>'
-                if e.get("description") else ""
-            )
-
-            # Cross-group inheritance annotation: parent is known but outside
-            # this group (either in another group or entirely outside root).
-            cross_inherit_html = ""
-            inh_url = e.get("inherit_url")
-            inh_title = e.get("inherit_title")
-            if inh_url and inh_url not in url_set:
-                # Parent is in a different group within root — link to it.
-                label_text = _esc(inh_title or inh_url)
-                if inh_url in all_urls:
-                    cross_inherit_html = (
-                        f'<span class="inherits-from">'
-                        f'inherits&nbsp;<a href="{html.escape(inh_url, quote=True)}">{label_text}</a>'
-                        f'</span>'
-                    )
-                else:
-                    cross_inherit_html = (
-                        f'<span class="inherits-from">'
-                        f'inherits&nbsp;{label_text}'
-                        f'</span>'
-                    )
-            elif inh_url is None and e.get("inherit_title"):
-                # Parent resolved but is outside root tree.
-                cross_inherit_html = (
-                    f'<span class="inherits-from">'
-                    f'inherits&nbsp;{_esc(e["inherit_title"])}'
-                    f'</span>'
-                )
-
-            error_indicator = ""
-            if e.get("error"):
-                error_title = html.escape(_PARSE_FAIL_TOOLTIP, quote=True)
-                error_indicator = (
-                    f' <a href="/errors" class="error-icon" title="{error_title}">'
-                    f'&#x26A0;&#xFE0F;</a>'
-                )
-
-            items.append(
-                f'<li style="{indent_style}">'
-                f'{indent_marker}'
-                f'<a href="{html.escape(e["url"], quote=True)}">{_esc(e["title"])}</a>'
-                f'{error_indicator}{current_badge}{date_span}'
-                f'{cross_inherit_html}'
-                f'{desc_span}'
-                f'</li>'
-            )
-        items_html = "\n".join(items)
-        if gdata["name"]:
-            heading = (
-                f'<h2><a href="{html.escape(gdata["url"], quote=True)}">'
-                f'{_esc(gdata["name"])}/</a></h2>'
-            )
-        else:
-            heading = ""
-        sections.append(f"<section>{heading}<ul>{items_html}</ul></section>")
-
-    body = "\n".join(sections) if sections else "<p>No reviews found.</p>"
-    if pipeline_link:
-        body += (
-            f'\n<p class="pipeline-link"><a href="{html.escape(pipeline_link, quote=True)}">'
-            "Pipeline &rarr;</a></p>"
-        )
-    # Escape at the HTML sink so CodeQL sees html.escape (CIP-000E alert #12).
-    label = f"/{html.escape(breadcrumb)}" if breadcrumb else "root"
-    page_html = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>{_esc(page_title)}</title>
-<style>
-  body{{font-family:system-ui,sans-serif;max-width:760px;margin:3rem auto;padding:0 1.5rem;}}
-  h1{{font-size:1.4rem;margin-bottom:.5rem;}}
-  .up{{margin:0 0 1rem;font-size:.9rem;}}
-  .up a{{color:#555;text-decoration:none;}}
-  .up a:hover{{text-decoration:underline;}}
-  .filters{{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;
-            background:#f5f5f5;border:1px solid #ddd;border-radius:6px;
-            padding:.6rem .8rem;margin-bottom:1.5rem;font-size:.875rem;}}
-  .filters label{{display:flex;align-items:center;gap:.3rem;}}
-  .filters input[type=date]{{font-size:.85rem;padding:.15rem .3rem;}}
-  .filters button{{padding:.2rem .7rem;cursor:pointer;}}
-  .filters a.clear{{color:#666;font-size:.85rem;text-decoration:none;}}
-  .filters a.clear:hover{{text-decoration:underline;}}
-  h2{{font-size:1.05rem;color:#555;margin:1.5rem 0 .4rem;
-      border-bottom:1px solid #e0e0e0;padding-bottom:.3rem;}}
-  h2 a{{color:#2e6da4;text-decoration:none;}}
-  h2 a:hover{{text-decoration:underline;}}
-  ul{{list-style:none;padding:0 0 0 1rem;margin:.2rem 0;}}
-  li{{padding:.3rem 0;line-height:1.4;}}
-  li a{{color:#1a4f7a;font-weight:500;text-decoration:none;}}
-  li a:hover{{text-decoration:underline;}}
-  .date{{margin-left:.6rem;font-size:.8rem;color:#777;font-variant-numeric:tabular-nums;}}
-  .badge-current{{margin-left:.5rem;font-size:.7rem;font-weight:600;
-                  background:#d4edda;color:#155724;border-radius:3px;
-                  padding:.1rem .35rem;vertical-align:middle;}}
-  .desc{{display:block;font-size:.85rem;color:#666;margin-top:.1rem;}}
-  .inherits-from{{margin-left:.6rem;font-size:.78rem;color:#888;font-style:italic;}}
-  .inherits-from a{{color:#888;text-decoration:none;}}
-  .inherits-from a:hover{{text-decoration:underline;}}
-  .error-banner{{background:#fff3cd;border:1px solid #ffc107;border-radius:6px;
-                 padding:.5rem .9rem;font-size:.9rem;margin-bottom:1rem;}}
-  .error-banner a{{color:#856404;font-weight:500;}}
-  .error-icon{{text-decoration:none;margin-left:.3rem;}}
-  section{{margin-bottom:.5rem;}}
-</style>
-</head>
-<body>
-<h1>Reviews under <code>{label}</code></h1>
-{up_link}
-{error_banner}
-{filter_form}
-{body}
-</body>
-</html>"""
-    return HTMLResponse(page_html)
-
-
-def _config_path_prefix(config_path: str) -> str:
-    """Normalise a URL config path to an absolute prefix string for JS injection.
-
-    ``"theses/examined/introduction"`` → ``"/theses/examined/introduction"``
-    """
-    clean = config_path.strip("/")
-    return f"/{clean}" if clean else ""
-
-
 def _specs_with_options_field(reviewer, column: str) -> list[dict]:
     """Widget specs whose options or option-labels come from *column*."""
     out: list[dict] = []
@@ -2986,404 +2165,6 @@ def _specs_with_options_field(reviewer, column: str) -> list[dict]:
         if args.get("options_field") == column or args.get("options_labels_field") == column:
             out.append(spec)
     return out
-
-
-def _populate_status_html(
-    reviewer, updated_cols: list[str], button_field: str = ""
-) -> str:
-    """Human-readable status after a multi-output populate (e.g. Propose split)."""
-    key = str(button_field or "")
-    if "reset" in key.lower():
-        try:
-            keys = reviewer.get_value("topic_keys")
-        except Exception:
-            keys = None
-        n = len(keys) if isinstance(keys, (list, tuple)) else 1
-        return (
-            f'<span class="status-ok">&#10003; Reset to k={_esc(str(n))} seed.'
-            f"</span>"
-        )
-    pending = None
-    if "pending_proposal" in updated_cols:
-        try:
-            pending = reviewer.get_value("pending_proposal")
-        except Exception:
-            pending = None
-    if isinstance(pending, dict) and pending.get("kind") == "split":
-        k0 = pending.get("k_before")
-        k1 = pending.get("k_after")
-        focus = pending.get("focus") or "?"
-        parent = pending.get("parent") or "?"
-        # Propose always rewrites topic_keys; Name-only relabels while pending.
-        # Propose+name (non-stub) also rewrites topic_labels in the same click.
-        try:
-            labels = reviewer.get_value("topic_labels") or {}
-        except Exception:
-            labels = {}
-        children = list(pending.get("children") or [])
-        named = [
-            str(labels.get(str(c), c)) if isinstance(labels, dict) else str(c)
-            for c in children
-        ]
-        from referia.assess.compute.topic_naming import _is_provisional_label
-
-        all_named = bool(named) and not any(
-            _is_provisional_label(lab, children[i] if i < len(children) else None)
-            for i, lab in enumerate(named)
-        )
-        if all_named and "topic_labels" in updated_cols:
-            preview = ", ".join(_esc(x) for x in named[:4])
-            if len(named) > 4:
-                preview += ", …"
-            verb = (
-                "Split proposed and named"
-                if "topic_keys" in updated_cols
-                else "Named pending children"
-            )
-            return (
-                f'<span class="status-ok">&#10003; {verb}: '
-                f"{preview}. Confirm to seal or Undo to reject.</span>"
-            )
-        return (
-            f'<span class="status-ok">&#10003; Split proposed: '
-            f"{_esc(str(parent))} → k={_esc(str(k0))}→{_esc(str(k1))}, "
-            f"focus={_esc(str(focus))}. Confirm to seal or Undo to reject.</span>"
-        )
-    if "pending_proposal" in updated_cols:
-        try:
-            still = reviewer.get_value("pending_proposal")
-        except Exception:
-            still = "x"
-        if still in (None, "", {}):
-            try:
-                keys = reviewer.get_value("topic_keys")
-            except Exception:
-                keys = None
-            n = len(keys) if isinstance(keys, (list, tuple)) else "?"
-            # Undo restores catalogue columns; Confirm only swaps planes and
-            # clears pending/undo. Both update uq_spec — do not key off that.
-            if "topic_keys" in updated_cols or "responsibilities" in updated_cols:
-                return (
-                    f'<span class="status-ok">&#10003; Split rejected '
-                    f"— restored (k={_esc(str(n))}).</span>"
-                )
-            return (
-                f'<span class="status-ok">&#10003; Split sealed '
-                f"(k={_esc(str(n))}).</span>"
-            )
-    return '<span class="status-ok">&#10003; Populated</span>'
-
-
-def _populate_empty_counts(reviewer, specs, working: list) -> dict[str, int]:
-    """``route_key → empty-input count`` for PopulateButtons with ``skip_empty``."""
-    counts: dict[str, int] = {}
-    for spec in iter_spec_leaves(specs):
-        if not isinstance(spec, dict) or spec.get("type") != "PopulateButton":
-            continue
-        key = _populate_button_route_key(spec)
-        input_col = _populate_skip_empty_field(spec)
-        if not key or not input_col:
-            continue
-        counts[key] = _count_empty_inputs(
-            reviewer, _populate_button_target(spec), input_col, working, spec
-        )
-    return counts
-
-
-def _populate_filled_counts(reviewer, specs, working: list) -> dict[str, int]:
-    """``route_key → filled count`` for PopulateButtons in *specs*."""
-    counts: dict[str, int] = {}
-    by_target: dict[tuple[str, str], int | None] = {}
-    for spec in iter_spec_leaves(specs):
-        if not isinstance(spec, dict) or spec.get("type") != "PopulateButton":
-            continue
-        key = _populate_button_route_key(spec)
-        target = _populate_button_target(spec)
-        if not key or not target:
-            continue
-        filled_key = _populate_filled_key(spec)
-        cache_key = (target, filled_key)
-        if cache_key not in by_target:
-            by_target[cache_key] = _count_filled_target(
-                reviewer, target, working, spec
-            )
-        filled = by_target[cache_key]
-        if filled is not None:
-            counts[key] = filled
-    return counts
-
-
-def _working_index_list(reviewer) -> list:
-    try:
-        return list(reviewer.working_indices())
-    except Exception:
-        return list(reviewer.index_list())
-
-
-def _populate_paused_fields(reviewer) -> set:
-    paused = getattr(reviewer, "_populate_paused_fields", None)
-    if paused is None:
-        paused = set()
-        try:
-            reviewer._populate_paused_fields = paused
-        except Exception:
-            pass
-    return paused if isinstance(paused, set) else set()
-
-
-def _set_populate_paused(reviewer, field: str, paused: bool) -> None:
-    fields = _populate_paused_fields(reviewer)
-    key = str(field)
-    if paused:
-        fields.add(key)
-    else:
-        fields.discard(key)
-    try:
-        reviewer._populate_paused_fields = fields
-    except Exception:
-        pass
-
-
-def _populate_progress(reviewer) -> dict:
-    store = getattr(reviewer, "_populate_progress", None)
-    if store is None:
-        store = {}
-        try:
-            reviewer._populate_progress = store
-        except Exception:
-            return {}
-    return store if isinstance(store, dict) else {}
-
-
-def _remember_populate_progress(reviewer, field: str, counts: dict) -> None:
-    store = _populate_progress(reviewer)
-    store[str(field)] = dict(counts)
-    try:
-        reviewer._populate_progress = store
-    except Exception:
-        pass
-
-
-def _is_singleton_output_reviewer(reviewer) -> bool:
-    """True when ``reviewer`` writes to a singleton ``output`` reduction store."""
-    import pandas as pd
-
-    data = getattr(reviewer, "_data", None)
-    stores = getattr(data, "_d", None)
-    return isinstance(stores, dict) and isinstance(stores.get("output"), pd.Series)
-
-
-def _flush_after_populate_batch(reviewer, target: str | None = None) -> bool:
-    """CIP-001D flush so a batch is on disk before the next POST."""
-    return flush_after_populate_batch(
-        reviewer,
-        target=target,
-        on_error=lambda exc, tgt: _log_route_error(
-            "Populate all batch flush", exc, target=tgt
-        ),
-    )
-
-
-def _page_run_target(request, reviewer) -> tuple[Path, str, str | None] | None:
-    """Return ``(study_root, stage_id, config_path)`` for a page run summary."""
-    config_file = _reviewer_config_file(reviewer)
-    app_state = getattr(getattr(request, "app", None), "state", None)
-    roots = _candidate_study_roots(app_state, config_file, reviewer)
-    if not roots:
-        return None
-    root = roots[0]
-    if config_file is None:
-        return root, "page", None
-    try:
-        stage_id = config_file.resolve().relative_to(root).as_posix()
-    except ValueError:
-        stage_id = config_file.name
-    return root, stage_id, str(config_file)
-
-
-def _records_stage_id(stage_id: str) -> str:
-    """Pipeline stage id for a page's config path (``embed.md`` -> ``embed``)."""
-    return Path(stage_id).with_suffix("").as_posix()
-
-
-def _queue_page_row_records(reviewer, records: list, run_id: str | None) -> None:
-    """Hold a page press's row records until the page next saves."""
-    if not records:
-        return
-    pending = getattr(reviewer, "_pending_row_records", None)
-    if not isinstance(pending, list):
-        pending = []
-    pending.append((run_id or "", list(records)))
-    try:
-        reviewer._pending_row_records = pending
-    except Exception:
-        pass
-
-
-def _write_page_row_records(request, reviewer, records: Sequence = (), run_id: str | None = None) -> None:
-    """Write queued page records plus *records* to ``_runs/records/<stage>.parquet``.
-
-    Call only after the page's data has been saved to disk.
-    """
-    pending = getattr(reviewer, "_pending_row_records", None)
-    batches = list(pending) if isinstance(pending, list) else []
-    if records:
-        batches.append((run_id or "", list(records)))
-    if not batches:
-        return
-    try:
-        reviewer._pending_row_records = []
-    except Exception:
-        pass
-    try:
-        target = _page_run_target(request, reviewer)
-        if target is None:
-            return
-        root, stage_id, _path = target
-        for rid, recs in batches:
-            write_stage_records(root, _records_stage_id(stage_id), recs, rid)
-    except Exception as exc:
-        log.warning("Could not write page row records: %s", exc)
-
-
-def _page_date_text(reviewer) -> str | None:
-    """The page's date as ``run.yml`` holds it, or ``None`` if it has none."""
-    page_date = getattr(reviewer, "run_date", None)
-    return page_date.isoformat() if isinstance(page_date, date) else None
-
-
-def _new_page_record(root, stage_id, path, reviewer) -> RunRecord:
-    """A record, not yet written, of a run started from this page with its date."""
-    text = _page_date_text(reviewer)
-    record = RunRecord(
-        root, new_run_id(), SOURCE_PAGE, run_date=reviewer.run_date if text else None
-    )
-    record.stage_started(stage_id, path, write=False)
-    record.stage_parameters(stage_id, reviewer, write=False)
-    record.stage_run_date(stage_id, reviewer, write=False)
-    return record
-
-
-def _record_page_populate(
-    request, reviewer, field: str, *, ok: bool, error: str | None = None, cleared: bool = False
-) -> str | None:
-    """Write a one-row ``_runs/<run_id>/run.yml`` for a single page populate; return its run id."""
-    try:
-        target = _page_run_target(request, reviewer)
-        if target is None:
-            return None
-        root, stage_id, path = target
-        record = _new_page_record(root, stage_id, path, reviewer)
-        record.stage_code(stage_id, reviewer, write=False)
-        record.button_counts(
-            stage_id, field, total=1, ok=int(ok and not cleared), failed=int(not ok),
-            cleared=int(cleared), write=False,
-        )
-        if ok:
-            record.stage_saved(stage_id, write=False)
-        record.finish("completed" if ok else "failed", error)
-        return record.run_id
-    except Exception as exc:
-        log.warning("Could not record page populate run for %r: %s", field, exc)
-        return None
-
-
-def _record_page_populate_all(
-    request,
-    reviewer,
-    field: str,
-    remembered: dict,
-    *,
-    paused: bool,
-    n_ok: int = 0,
-    n_fail: int = 0,
-    n_skipped: int = 0,
-    n_total: int = 0,
-    n_cleared: int = 0,
-    n_kept: int = 0,
-    saved_ok: bool = True,
-    final: bool = False,
-) -> dict:
-    """Update the chain's run summary; return the run keys for ``_populate_progress``."""
-    prior = remembered if remembered.get("run_open") else {}
-    keys = {
-        "run_id": prior.get("run_id") or remembered.get("run_id"),
-        "run_open": bool(prior),
-        "run_ok": int(prior.get("run_ok", 0) or 0),
-        "run_fail": int(prior.get("run_fail", 0) or 0),
-    }
-    try:
-        target = _page_run_target(request, reviewer)
-        if target is None:
-            return keys
-        root, stage_id, path = target
-        record = RunRecord.load(root, prior["run_id"]) if prior.get("run_id") else None
-        if paused:
-            if record is not None:
-                record.finish("stopped")
-            keys["run_open"] = False
-            return keys
-        if record is not None and record.data.get("run_date") != _page_date_text(reviewer):
-            # The page was reloaded on a new day part-way. A run has one date.
-            record.finish("stopped", "the page's date changed; continued as a new run")
-            record = None
-        if record is None:
-            keys["run_ok"] = keys["run_fail"] = 0
-            record = _new_page_record(root, stage_id, path, reviewer)
-        record.stage_code(stage_id, reviewer, write=False)
-        prior_ok = keys["run_ok"]
-        keys["run_id"] = record.run_id
-        keys["run_ok"] = prior_ok + int(n_ok)
-        keys["run_fail"] += int(n_fail)
-        record.button_counts(
-            stage_id,
-            field,
-            total=n_total,
-            ok=keys["run_ok"],
-            failed=keys["run_fail"],
-            skipped=max(0, int(n_skipped) - prior_ok - int(n_cleared)),
-            cleared=n_cleared,
-            kept=n_kept,
-            write=False,
-        )
-        if saved_ok and (n_ok or n_fail or n_cleared):
-            record.stage_saved(stage_id, write=False)
-        if not saved_ok:
-            record.finish("failed", "batch not saved")
-            keys["run_open"] = False
-        elif final:
-            if keys["run_fail"] == 0:
-                state = "completed"
-            elif keys["run_ok"] > 0:
-                state = "partial"
-            else:
-                state = "failed"
-            record.finish(state)
-            keys["run_open"] = False
-        else:
-            record.write()
-            keys["run_open"] = True
-    except Exception as exc:
-        log.warning("Could not record populate-all run for %r: %s", field, exc)
-    return keys
-
-
-_KEPT_RESULT_REASON = "no check marked it out of date"
-
-
-def _empty_input_notes_html(n_cleared: int, n_kept: int) -> str:
-    """Say how many results were cleared, or kept, because their input is empty."""
-    notes = ""
-    if n_cleared:
-        notes += (
-            f'<span class="status-ok">{int(n_cleared)} cleared: the input is now empty.</span>'
-        )
-    if n_kept:
-        notes += (
-            f'<span class="status-warning">{int(n_kept)} row(s) have a result but no input, '
-            f"and it is kept because {_KEPT_RESULT_REASON}.</span>"
-        )
-    return notes
 
 
 def _run_populate_all_and_respond(

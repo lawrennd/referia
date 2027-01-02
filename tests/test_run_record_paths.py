@@ -14,7 +14,7 @@ from referia.assess.pipeline_run import RunPlan, StagePlan, execute_run, plan_ru
 from referia.assess.run_record import RunRecord, run_summary_path
 from referia.assess.runner import PopulateBatchResult
 from referia.assess.stage_checks import StageCheck
-from referia.web import routes as web_routes
+from referia.web import populate as web_populate, routes as web_routes
 
 from test_cip002d_pipeline_run import _make_study, _summary
 from test_cip002f_runner_write_guard import _primary, _variant
@@ -107,8 +107,8 @@ def test_primary_that_does_not_hold_the_variant_is_not_recorded(tmp_path):
 
 @pytest.mark.page_run_records
 def test_page_run_records_relative_path(tmp_path, monkeypatch):
-    monkeypatch.setattr(web_routes, "_candidate_study_roots", lambda *_a: [tmp_path])
-    monkeypatch.setattr(web_routes, "_reviewer_config_file", lambda _r: tmp_path / "sub" / "p.yml")
+    monkeypatch.setattr(web_populate, "_candidate_study_roots", lambda *_a: [tmp_path])
+    monkeypatch.setattr(web_populate, "_reviewer_config_file", lambda _r: tmp_path / "sub" / "p.yml")
     reviewer = MagicMock()
     reviewer._data = None
     run_id = web_routes._record_page_populate(MagicMock(), reviewer, "_f", ok=True)

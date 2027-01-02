@@ -31,6 +31,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from referia.config.compute_rules import uses_memo
+
 from .row_records import collect_row_records
 
 log = logging.getLogger(__name__)
@@ -837,6 +839,95 @@ def _has_unknown_effect(reviewer: Any, compute_spec: Any) -> bool:
         if not (registry.get(fname) or {}).get("effect"):
             return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# Top-level compute for every record
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class RecordUpdates:
+    """Records whose top-level ``compute:`` could not be worked out (CIP-002D)."""
+
+    # Record -> the exception that its compute raised.
+    failures: dict[Any, Exception] = dc_field(default_factory=dict)
+    # Record -> functions that failed and stored an empty value (``on_error: empty``).
+    emptied: dict[Any, list[str]] = dc_field(default_factory=dict)
+    # Functions that may call a service, so ran for the first record only.
+    left_out: list[str] = dc_field(default_factory=list)
+
+    def warnings(self) -> list[str]:
+        """What a person should know, apart from the failures."""
+        found = []
+        if self.emptied:
+            names = sorted({name for functions in self.emptied.values() for name in functions})
+            found.append(
+                f"compute: {', '.join(names)} failed for {len(self.emptied)} record(s) and stored "
+                f"an empty value, so their results may be out of date: {name_rows(list(self.emptied))}"
+            )
+        if self.left_out:
+            found.append(
+                f"compute: {', '.join(self.left_out)} ran for the first record only, because it is "
+                "external or does not declare its effect; the others may be out of date. Use a button"
+            )
+        return found
+
+
+def _keeps_value_current(entry: Mapping[str, Any]) -> bool:
+    """Whether a top-level *entry* keeps a value up to date, and does not only fill in a blank.
+
+    These have ``refresh: true`` or ``memo: inputs`` (CIP-0044, rule 5). One that
+    adds to a value, or has no ``field``, has no value to keep.
+    """
+    if not entry.get("field") or entry.get("mode", "replace") != "replace":
+        return False
+    return bool(
+        entry.get("refresh")
+        or entry.get("skip_if_inputs_unchanged") is True
+        or uses_memo(entry)
+    )
+
+
+def update_every_record(reviewer: Any) -> RecordUpdates:
+    """Bring the values that the top-level ``compute:`` keeps current up to date.
+
+    Opening a stage does this for its first record, or for all in an
+    ``inline_list``. A run opens no pages, so it does the rest here, before the
+    first button. Entries that only fill in blanks are left alone, because they
+    would date records that nobody has opened. So are those that may call an
+    external service, which are named in the result.
+    """
+    updates = RecordUpdates()
+    interface = getattr(reviewer, "_interface", None)
+    try:
+        if interface is None or "compute" not in interface:
+            return updates
+    except TypeError:
+        return updates
+    entries = [e for e in _iter_compute_steps(interface["compute"]) if _keeps_value_current(e)]
+    if not entries:
+        return updates
+    if reviewer.get_display_layout() != "inline_list":
+        rest = [idx for idx in reviewer.index_list() if idx != reviewer.get_index()]
+        local = []
+        for entry in entries:
+            unsafe = [
+                name for name, effect in _function_effects(reviewer, entry).items()
+                if effect == "external" or (effect is None and name not in LOCAL_BUILTIN_FUNCTIONS)
+            ]
+            if not unsafe:
+                local.append(entry)
+            elif rest:
+                updates.left_out += [name for name in unsafe if name not in updates.left_out]
+        if rest and local:
+            updates.failures = reviewer.run_compute_for_records(rest, local)
+    kept_current = {str(entry.get("function")) for entry in entries}
+    for idx, names in reviewer.compute_failures().items():
+        names = [name for name in names if name in kept_current]
+        if names and idx not in updates.failures:
+            updates.emptied[idx] = names
+    return updates
 
 
 @dataclass(frozen=True)

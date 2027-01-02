@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from referia.assess import record_documents
 from test_web_reviewer import _build_reviewer
 
 # What a page showing one record sends with every post (CIP-0035).
@@ -43,6 +44,12 @@ def _redact_setup(tmp_path, *, extra_view=None, col_vals=None, index_vals=None):
     )
     reviewer._directory = str(config_dir)
     return reviewer, src, store_dir
+
+
+def _dest_of(reviewer, view):
+    return record_documents.redactpdf_dest(
+        reviewer._data, reviewer._directory, reviewer.get_index(), view, reviewer.get_value
+    )
 
 
 def test_redactpdf_resolve_missing_until_prepared(tmp_path, monkeypatch):
@@ -122,11 +129,11 @@ def test_redactpdf_auto_skips_without_terms(tmp_path, monkeypatch):
     ],
 )
 def test_redactpdf_auto_prepare_flag_variants(tmp_path, monkeypatch, flag):
-    """Cover truthy auto/prepare strings accepted by _redactpdf_auto_prepare."""
+    """Cover truthy auto/prepare strings accepted by redactpdf_auto_prepare."""
     reviewer, _, _ = _redact_setup(tmp_path, extra_view=flag)
     monkeypatch.chdir(tmp_path)
     view = reviewer._interface_section("redactpdf")[0]
-    assert reviewer._redactpdf_auto_prepare(view) is True
+    assert record_documents.redactpdf_auto_prepare(view) is True
 
     def _fake_redact(source, dest, terms, **kwargs):
         Path(dest).write_bytes(b"%PDF-flag%\n")
@@ -141,13 +148,12 @@ def test_redactpdf_auto_prepare_flag_variants(tmp_path, monkeypatch, flag):
 
 
 def test_redactpdf_auto_prepare_rejects_unknown_flags(tmp_path):
-    from referia.assess.web_review import WebReviewer
-
-    assert WebReviewer._redactpdf_auto_prepare({"auto": "maybe", "prepare": "later"}) is False
-    assert WebReviewer._redactpdf_auto_prepare({}) is False
+    auto_prepare = record_documents.redactpdf_auto_prepare
+    assert auto_prepare({"auto": "maybe", "prepare": "later"}) is False
+    assert auto_prepare({}) is False
     reviewer, _, _ = _redact_setup(tmp_path)
     view = reviewer._interface_section("redactpdf")[0]
-    assert reviewer._redactpdf_auto_prepare(view) is False
+    assert record_documents.redactpdf_auto_prepare(view) is False
 
 
 def test_redactpdf_auto_returns_none_when_ensure_fails(tmp_path, monkeypatch):
@@ -155,9 +161,10 @@ def test_redactpdf_auto_returns_none_when_ensure_fails(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     with patch.object(
-        reviewer, "ensure_redact_pdf", side_effect=RuntimeError("boom")
-    ):
+        record_documents, "ensure_redact_pdf", side_effect=RuntimeError("boom")
+    ) as ensure:
         assert reviewer.get_record_document("redactpdf", 0) is None
+    ensure.assert_called_once()
 
 
 def test_redactpdf_auto_skips_non_dict_and_broken_dest_entries(
@@ -169,11 +176,11 @@ def test_redactpdf_auto_skips_non_dict_and_broken_dest_entries(
     good = reviewer._interface_section("redactpdf")[0]
     noisy = ["skip-me", {"field": "broken"}, good]
 
-    real_dest = reviewer._redactpdf_dest
+    real_dest = record_documents.redactpdf_dest
 
-    def _dest(view):
+    def _dest(data, directory, index, view, get_value):
         if view is good:
-            return real_dest(view)
+            return real_dest(data, directory, index, view, get_value)
         raise ValueError("broken candidate")
 
     def _fake_redact(source, dest, terms, **kwargs):
@@ -181,14 +188,13 @@ def test_redactpdf_auto_skips_non_dict_and_broken_dest_entries(
         return {"matches": 1, "warnings": [], "dest": str(dest)}
 
     with patch.object(reviewer, "_interface_section", return_value=noisy), patch.object(
-        reviewer, "_redactpdf_dest", side_effect=_dest
+        record_documents, "redactpdf_dest", side_effect=_dest
     ), patch(
         "lynguine.access.documents.redact_pdf",
         side_effect=_fake_redact,
         create=True,
     ):
-        # Call resolve directly: get_record_document also uses _interface_section.
-        dest = reviewer._resolve_redactpdf_file(good)
+        dest = reviewer.get_record_document("redactpdf", 2)
     assert dest is not None
     assert dest.read_bytes() == b"%PDF-skip%\n"
 
@@ -198,22 +204,23 @@ def test_redactpdf_auto_returns_none_when_index_unmatched(tmp_path, monkeypatch)
     reviewer, _, _ = _redact_setup(tmp_path, extra_view={"auto": True})
     monkeypatch.chdir(tmp_path)
     view = reviewer._interface_section("redactpdf")[0]
-    real_dest = reviewer._redactpdf_dest(view)
+    real_dest = _dest_of(reviewer, view)
     calls = {"n": 0}
 
-    def _never_match(candidate):
+    def _never_match(*_args):
         # First call is resolve's own dest lookup; later calls are the match loop.
         calls["n"] += 1
         if calls["n"] == 1:
             return real_dest
         return (real_dest[0].with_name("other.pdf"), real_dest[1])
 
-    with patch.object(reviewer, "_redactpdf_dest", side_effect=_never_match), patch(
+    with patch.object(record_documents, "redactpdf_dest", side_effect=_never_match), patch(
         "lynguine.access.documents.redact_pdf",
         side_effect=AssertionError("must not redact"),
         create=True,
     ):
-        assert reviewer._resolve_redactpdf_file(view) is None
+        assert reviewer.get_record_document("redactpdf", 0) is None
+    assert calls["n"] == 2
 
 
 def test_ensure_redact_pdf_writes_store_not_source(tmp_path, monkeypatch):
@@ -260,7 +267,9 @@ def test_redact_terms_from_configured_list_and_dicts(tmp_path, monkeypatch):
     )
     monkeypatch.chdir(tmp_path)
     view = reviewer._interface_section("redactpdf")[0]
-    terms = reviewer._redact_terms_from_view(view)
+    terms = record_documents.redact_terms_from_view(
+        reviewer._data, view, reviewer.get_value
+    )
     values = [t["value"] for t in terms]
     assert "Carol Config" in values
     assert "Dan Dict" in values
@@ -275,7 +284,9 @@ def test_redact_terms_from_terms_string(tmp_path, monkeypatch):
     view = reviewer._interface_section("redactpdf")[0]
     view.pop("terms_field", None)
     monkeypatch.chdir(tmp_path)
-    terms = reviewer._redact_terms_from_view(view)
+    terms = record_documents.redact_terms_from_view(
+        reviewer._data, view, reviewer.get_value
+    )
     assert [t["value"] for t in terms] == ["Eve", "Frank"]
 
 
@@ -286,7 +297,7 @@ def test_redactpdf_requires_directories(tmp_path, monkeypatch):
     view.pop("storedirectory", None)
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ValueError, match="sourcedirectory and storedirectory"):
-        reviewer._redactpdf_dest(view)
+        _dest_of(reviewer, view)
 
 
 def test_redactpdf_default_stub_without_name(tmp_path, monkeypatch):
@@ -294,7 +305,7 @@ def test_redactpdf_default_stub_without_name(tmp_path, monkeypatch):
     view = reviewer._interface_section("redactpdf")[0]
     view.pop("name", None)
     monkeypatch.chdir(tmp_path)
-    dest, orig = reviewer._redactpdf_dest(view)
+    dest, orig = _dest_of(reviewer, view)
     assert orig == src
     assert dest.parent == store_dir
     assert "redacted_paper.pdf" in dest.name
