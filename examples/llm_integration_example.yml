@@ -1,61 +1,14 @@
-# Example Configuration for LLM Integration
-# ============================================
+# Examples of LLM functions in a configuration
 #
-# CIP-0028 Wave 3: llm_summarise / llm_extract / llm_classify / llm_complete
-# are Python APIs under sole restricted — not YAML-callable unless later
-# admitted via vongole. Prefer notebook/driver calls to Compute helpers.
-# Snippet (not a serveable --directory demo). Historical YAML shape below
-# will fail closed for those names; see examples/README.md for demos.
+# These are snippets, not a complete review: copy an entry into your own
+# _referia.yml. In a real review, put it on a PopulateButton, so that the model
+# is called only when somebody asks. See docs/llm_integration.md.
 #
-# Prerequisites:
-#   1. Install LLM dependencies:
-#      uv sync --extra llm --group dev
+# Install: uv sync --extra llm --group dev, or pip install "referia[llm]"
+# Key:     set OPENAI_API_KEY, or copy examples/env_template.txt to .env
 #
-#   2. Set up API keys (choose one method):
-#
-#      Method A - Using .env file (RECOMMENDED):
-#        cp examples/env_template.txt .env
-#        # Edit .env and add your OPENAI_API_KEY
-#
-#      Method B - Environment variables:
-#        export OPENAI_API_KEY="your-key-here"
-#        export ANTHROPIC_API_KEY="your-key-here"
-#
-# Optional API illustration (CIP-0011 phases):
-#   from referia.config.interface import Interface
-#   from referia.assess.compute import Compute
-#   from lynguine.assess.data import CustomDataFrame
-#
-#   interface = Interface.from_file("llm_integration_example.yml")
-#   compute = Compute(interface)  # stores precompute/compute/postcompute
-#   data = CustomDataFrame.from_csv("reviews.csv")
-#   # Three-phase on every index (omit interface to use stored _computes):
-#   compute.run_all(data)
-#   # Or focused-row pipeline: compute.run_pipeline(data)
-#   # Legacy single-phase batch of interface["compute"] only:
-#   # compute.run_all(data, interface)
-
-# Optional LLM configuration section
-llm:
-  default_provider: "openai"  # or "anthropic"
-  default_model: "gpt-4o-mini"  # Cost-effective default
-  
-  # API keys (alternatively set via environment variables)
-  # api_keys:
-  #   openai: ${OPENAI_API_KEY}
-  #   anthropic: ${ANTHROPIC_API_KEY}
-  
-  # Rate limiting and retry configuration
-  retry_attempts: 3
-  retry_backoff: 2
-  
-  # Caching configuration
-  cache_enabled: true
-  cache_dir: ".llm_cache"
-  cache_ttl: 3600  # 1 hour in seconds
-  
-  # Budget enforcement (optional)
-  # budget_per_run: 1.00  # Maximum $1 per run
+# These calls go to OpenAI. The settings in an `llm:` section, such as
+# default_model and budget_per_run, do not apply to them.
 
 # Compute operations
 compute:
@@ -99,32 +52,3 @@ compute:
       temperature: 0.5
       system_prompt: "You are an expert academic reviewer. Analyse the quality and depth of this review."
       max_tokens: 200
-  
-  # Example 5: Using Claude (Anthropic)
-  - function: llm_summarise
-    field: claude_summary
-    row_args:
-      text: review_text
-    args:
-      model: "claude-3-haiku-20240307"  # Cost-effective Claude model
-      temperature: 0.3
-      max_tokens: 150
-
-# Example with preprocessing
-data:
-  source: "reviews.csv"
-
-# Interface-level postcompute (engine phase, not review UI type: postcompute).
-# Dispatched by run_pipeline / run_all() after compute. column_args is
-# assess-only and writes to the focused row (CIP-0011). LLM names below still
-# fail closed under sole restricted unless admitted via vongole (CIP-0028).
-postcompute:
-  - function: llm_complete
-    field: overall_assessment
-    column_args:
-      summaries: ai_summary
-    args:
-      model: "gpt-4o-mini"
-      temperature: 0.4
-      system_prompt: "Synthesise these review summaries into an overall assessment."
-

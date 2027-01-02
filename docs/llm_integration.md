@@ -47,13 +47,30 @@ This installs (all **LangChain 1.x** — migrated from 0.3.x via [CIP-000D](../c
 - `tenacity` - Retry logic
 - `diskcache` - Response caching
 
-## Configuration
+## What applies to a configuration
+
+There are two ways to call a model, and they use different settings:
+
+| | `llm_*` functions in a configuration | `LLMManager` in Python |
+|---|---|---|
+| Providers | OpenAI only | OpenAI and Anthropic |
+| Model | `model` in the entry's `args` | `model` in the call |
+| The `llm:` section | **Ignored** | Used, if you pass it in |
+| Saved replies (cache) | No | Yes |
+| `budget_per_run` | **No limit** | Partly: see *Budget* below |
+
+**To limit what a configuration spends, set a limit in your OpenAI account.** `referia run --dry-run`
+shows how many rows would call a service.
+
+The buttons for naming topics and for extracting phrases from Python use `LLMManager`.
+
+## Settings
 
 ### API Keys
 
 Referia supports multiple ways to provide API keys (in order of precedence):
 
-1. **Direct configuration** (in YAML - not recommended for security)
+1. **Direct configuration** (`LLMManager` only, and not recommended for security)
 2. **Environment variables**
 3. **.env file** (recommended for development)
 
@@ -96,7 +113,7 @@ To make these permanent, add them to your shell profile (`~/.zshrc` or `~/.bashr
 
 #### Option 3: Configuration File (Not Recommended)
 
-You can also specify keys directly in your interface configuration, but this is **not recommended** for security reasons:
+`LLMManager` also accepts keys in its settings. This is **not recommended** for security reasons, and has no effect on `llm_*` functions in a configuration:
 
 ```yaml
 llm:
@@ -105,9 +122,10 @@ llm:
     anthropic: "sk-ant-your-key"
 ```
 
-### Configuration File
+### Settings for LLMManager
 
-Add an `llm` section to your interface configuration:
+These do not affect `llm_*` functions in a configuration. Pass them to `get_llm_manager`, as shown in
+*Programmatic Usage*:
 
 ```yaml
 llm:
@@ -258,6 +276,8 @@ compute:
 
 ### Anthropic Models
 
+These work only with `LLMManager` in Python. A configuration that names one gets an error from OpenAI.
+
 - `claude-3-5-sonnet-20241022`: Latest Claude, very capable
 - `claude-3-opus-20240229`: Most powerful Claude
 - `claude-3-sonnet-20240229`: Balanced
@@ -267,7 +287,7 @@ compute:
 
 ### Token Tracking
 
-The system automatically tracks token usage and costs:
+`LLMManager` estimates the tokens and cost of its own calls. It does not count calls made by a configuration, or embeddings:
 
 ```python
 from referia.util.llm import get_llm_manager
@@ -285,51 +305,43 @@ print(summary)
 # }
 ```
 
-### Budget Enforcement
+### Budget
 
-Set a budget limit to prevent runaway costs:
+`budget_per_run` applies only to calls made through `LLMManager`. It does not limit a configuration:
 
 ```yaml
 llm:
   budget_per_run: 1.00  # Maximum $1 per run
 ```
 
-When the budget is exceeded, a `LLMBudgetError` is raised.
+It is not a firm limit. It uses estimated costs and is checked after each call, which has then been paid
+for. The total covers everything since the process started, not one run. The error raised is
+`LLMProviderError`.
 
 ### Cost Optimization Tips
 
 1. **Use cheap models**: `gpt-4o-mini` or `claude-3-haiku-20240307` for most tasks
-2. **Enable caching**: Reuse responses for identical prompts
+2. **Keep results**: a configuration does not call the model again for a field that is already filled
 3. **Limit max_tokens**: Set appropriate limits for each task
 4. **Lower temperature**: Use 0.1-0.3 for deterministic tasks
 5. **Batch similar operations**: Process multiple items together
 
 ## Caching
 
-Responses are automatically cached by default to reduce costs and improve performance:
+`LLMManager` saves replies by default, to avoid paying twice for the same prompt. `llm_*` functions in a configuration do not use the cache:
 
 - **Cache key**: Hash of (prompt, model, temperature, other parameters)
 - **TTL**: Configurable (default: 1 hour)
 - **Storage**: Disk-based (using diskcache), as JSON. Pickled or unreadable
   entries are never loaded; they count as cache misses
 
-To disable caching for a specific call:
-
-```yaml
-compute:
-  - function: llm_summarise
-    field: summary
-    row_args:
-      text: review_text
-    args:
-      use_cache: false  # Disable caching for this call
-```
+To make one call without the cache, pass `use_cache=False` to `manager.call`.
 
 ## Error Handling
 
 ### Automatic Retry
 
-Failed requests are automatically retried with exponential backoff:
+`LLMManager` retries failed requests, and waits longer each time. In a configuration, the OpenAI client makes its own two retries:
 
 ```yaml
 llm:
@@ -337,29 +349,11 @@ llm:
   retry_backoff: 2  # Wait 1s, 2s, 4s between retries
 ```
 
-### Fallback Functions
-
-You can specify a fallback function if LLM fails:
-
-```yaml
-compute:
-  - function: llm_summarise
-    field: summary
-    row_args:
-      text: review_text
-    args:
-      fallback_function: text_summarizer  # Use classical summarizer if LLM fails
-```
-
 ## Examples
 
 ### Example 1: Review Summarisation
 
 ```yaml
-llm:
-  default_model: "gpt-4o-mini"
-  cache_enabled: true
-
 compute:
   - function: llm_summarise
     field: summary
@@ -405,19 +399,6 @@ compute:
       temperature: 0.7
 ```
 
-### Example 4: Using Claude
-
-```yaml
-compute:
-  - function: llm_summarise
-    field: claude_summary
-    row_args:
-      text: review_text
-    args:
-      model: "claude-3-haiku-20240307"
-      temperature: 0.3
-```
-
 ## Programmatic Usage
 
 ```python
@@ -459,30 +440,26 @@ export OPENAI_API_KEY="your-key"
 
 ### "Budget exceeded"
 
-Increase your budget or optimize your prompts:
-```yaml
-llm:
-  budget_per_run: 5.00  # Increase limit
-```
+This comes from `LLMManager`. Pass it a larger `budget_per_run`, or restart the process to start from zero.
 
 ### Slow responses
 
-1. Enable caching (if not already enabled)
-2. Use faster models (gpt-4o-mini, claude-3-haiku-20240307)
+1. In a button that fills every row, set `concurrency` in its `args`
+2. Use a faster model
 3. Reduce max_tokens
 4. Consider batching requests
 
 ## Best Practices
 
 1. **Start with cheap models**: Use `gpt-4o-mini` for development
-2. **Enable caching**: Saves money and improves performance
-3. **Set budgets**: Prevent unexpected costs
+2. **Put calls on a button**: a top-level `compute:` can call the model when a record is opened
+3. **Set a limit with the provider**: referia does not limit what a configuration spends
 4. **Use appropriate temperatures**: 
    - 0.1-0.3 for factual/deterministic tasks
    - 0.7-0.9 for creative tasks
 5. **Limit max_tokens**: Set sensible limits for each task
 6. **Test with small datasets**: Before running on large datasets
-7. **Monitor costs**: Check `get_cost_summary()` regularly
+7. **Monitor costs**: Check usage in your provider's account
 
 ## Reference
 

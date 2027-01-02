@@ -84,12 +84,11 @@ Touching a file without changing its contents does not count as a change.
 
 ### Jupyter notebook interface
 
-The original notebook interface is still supported. Add a notebook to your review directory and instantiate a `Reviewer`:
+The original notebook interface is still supported. Add a notebook to your review directory and run:
 
 ```python
-from referia import Reviewer
-r = Reviewer("_referia.yml", ".")
-r.display()
+from referia.display import Scorer
+Scorer(user_file="_referia.yml", directory=".").run()
 ```
 
 ### Linting and migrating configs

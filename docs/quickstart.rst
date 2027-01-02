@@ -1,115 +1,106 @@
 Quick Start Guide
-===============
+=================
 
-This guide will help you get started with referia quickly. We'll cover basic usage patterns 
-and demonstrate how referia extends lynguine's functionality.
+This guide sets up a small review, opens it in a browser and then reads the results in Python.
+Install referia first: see :doc:`installation`.
 
-Basic Usage
+The files
 ---------
 
-Here's a simple example of using referia for a basic review process:
+Make a folder with two files. The first, ``submissions.csv``, holds what is being reviewed:
 
-.. code-block:: python
+.. code-block:: text
 
-    # Import key classes
-    from referia.assess.compute import Compute
-    from referia.config.interface import Interface
-    from lynguine.assess.data import CustomDataFrame
-    
-    # Load configuration from a YAML file
-    interface = Interface.from_file("review_config.yml")
-    
-    # Create a compute object
-    compute = Compute(interface=interface)
-    
-    # Load review data
-    data = CustomDataFrame.from_csv("reviews.csv")
-    
-    # Run stored precompute → compute → postcompute on every index
-    compute.run_all(data)
-    # Or compute-only from the interface mapping:
-    # compute.run_all(data, interface)
-    
-    # Access computed results
-    results = data.to_dict(orient="records")
+    Name,Title,Abstract
+    smith,Learning from little data,We show that small data sets can be enough. The method is simple.
+    jones,A survey of surveys,We review forty surveys and find that most agree.
 
-Understanding the Inheritance Structure
-------------------------------------
-
-In this example:
-
-1. ``Interface`` class extends lynguine's configuration system
-2. ``Compute`` class inherits from lynguine's compute framework
-3. ``CustomDataFrame`` is used directly from lynguine
-
-Review Configuration
------------------
-
-A typical review configuration file might look like:
+The second, ``_referia.yml``, says how to review it:
 
 .. code-block:: yaml
 
-    # General configuration
+    referia_config_version: 2
+    title: Abstract review
+
     input:
-      type: file
-      file: reviews.csv
-      index: id
-    
-    # Review-specific configuration
-    compute:
-      # Preprocessing steps
-      preprocessor:
-        - function: convert_datetime
-          column: submission_date
-        - function: word_count
-          field: word_count
-          args:
-            column: review_text
-      
-      # Computation steps
-      compute:
-        - function: text_summarizer
-          field: summary
-          args:
-            column: review_text
-            max_length: 200
-    
-    # Output configuration
+      type: csv
+      filename: submissions.csv
+      index: Name
+
     output:
-      type: file
-      file: processed_reviews.csv
+      type: csv
+      filename: reviews.csv
+      index: Name
+      columns:
+        - Score
+        - Comments
+        - Words
 
-Working with Compute Functions
----------------------------
+    # Worked out by referia when a record is opened
+    compute:
+      - function: word_count
+        field: Words
+        memo: inputs
+        row_args:
+          text: Abstract
 
-Referia extends lynguine's compute framework with additional functions:
+    viewer:
+      - liquid: |
+          ## {{ Title }}
+
+          {{ Abstract }}
+
+          {{ Words }} words
+
+    review:
+      - type: IntSlider
+        field: Score
+        args:
+          min: 1
+          max: 5
+          description: Score
+      - type: Textarea
+        field: Comments
+        args:
+          description: Comments
+      - type: SaveButton
+
+Review in a browser
+-------------------
+
+Run this in the folder, and open the address that it prints:
+
+.. code-block:: bash
+
+    referia serve
+
+The abstract is on the left and the form is on the right. Save writes ``reviews.csv``.
+
+To check a configuration for mistakes, run ``referia check --root .``.
+
+Use the results in Python
+-------------------------
 
 .. code-block:: python
 
-    # Using referia-specific compute functions
-    
-    # Text analysis
-    from referia.util.text import word_count, named_entities
-    
-    # Count words in a text
-    word_count = word_count("This is a sample review text.")
-    
-    # Extract named entities
-    entities = named_entities("John Smith reviewed the paper.")
-    
-    # Plotting
-    from referia.util.plot import histogram
-    
-    # Create a histogram of word counts
-    histogram(word_counts, bins=10, title="Word Count Distribution")
+    from referia.data import Data
 
-Next Steps
----------
+    data = Data(user_file="_referia.yml", directory=".")
+    data.set_index("smith")
+    print(data.get_value_column("Score"))
 
-After getting familiar with the basics, you might want to explore:
+In a Jupyter notebook, the same review can be shown with widgets:
 
-1. The :doc:`usage/basic_concepts` section to understand referia's core concepts
-2. The :doc:`modules/assess` documentation to learn about assessment functionality
-3. The :doc:`inheritance` page to better understand the relationship with lynguine
+.. code-block:: python
 
-For more complex examples, refer to the user guide sections. 
+    from referia.display import Scorer
+
+    Scorer(user_file="_referia.yml", directory=".").run()
+
+Next steps
+----------
+
+1. :doc:`examples/index` lists complete reviews that you can open.
+2. :doc:`usage/compute` lists the functions that a configuration can call, and how to add your own.
+3. :doc:`usage/config_dialect` explains configuration versions.
+4. :doc:`inheritance` explains how referia relates to lynguine.

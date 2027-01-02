@@ -33,16 +33,14 @@ The catalog schedule guide documents the overview demo in more depth:
 :doc:`../usage/catalog_schedule`. Numeric primitives are documented in
 :doc:`../usage/compute`.
 
-LLM and thesis snippets
------------------------
+LLM snippets
+------------
 
 These files are **snippets**, not drop-in ``--directory`` demos. Copy
 patterns into a real review tree, then serve that directory.
 
 * ``examples/llm_integration_example.yml`` — declarative LLM compute
-* ``examples/thesis_llm_review_example.yml`` — ``llm_pdf_review`` PopulateButtons
-* ``examples/llm_usage_example.py`` / ``thesis_llm_review_example.py`` —
-  optional Python API illustrations
+* ``examples/llm_usage_example.py`` — optional Python API illustration
 * ``examples/env_template.txt`` — copy to package-root ``.env`` for keys
 
 Guides: ``docs/llm_integration.md``, ``docs/llm_pdf_review.md``.

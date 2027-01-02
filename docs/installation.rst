@@ -95,13 +95,9 @@ Verifying the Installation
 
 You can verify that referia is installed correctly by running:
 
-.. code-block:: python
+.. code-block:: bash
 
-    import referia
-    import lynguine
-    
-    print(f"Referia version: {referia.__version__}")
-    print(f"Lynguine version: {lynguine.__version__}")
+    python -c "from importlib.metadata import version; print(version('referia'), version('lynguine'))"
 
 Dependencies
 ----------
