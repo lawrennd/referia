@@ -14,11 +14,7 @@ from referia.web.app import create_app
 
 ROOT = Path(__file__).resolve().parent.parent
 # Out of date, and listed in the task 2027-01-01_guides-describe-what-does-not-work.
-NOT_YET_CORRECTED = {
-    "assessment.rst",
-    "thesis_llm_review_example.yml",
-    "YOUR_CONFIG_MIGRATION.md",
-}
+NOT_YET_CORRECTED = {"assessment.rst"}
 GUIDES = sorted(
     path
     for pattern in ("README.md", "docs/**/*.rst", "docs/**/*.md", "examples/**/*.yml", "examples/**/*.md")

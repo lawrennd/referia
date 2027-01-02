@@ -4,7 +4,7 @@ title: "The README and guides describe things that do not work"
 status: "In Progress"
 priority: "High"
 created: "2027-01-01"
-last_updated: "2027-01-01"
+last_updated: "2027-01-02"
 category: "documentation"
 related_cips: ["0006", "0028", "0038"]
 owner: "Neil Lawrence"
@@ -38,8 +38,7 @@ Found while writing the 0.2.0 release notes. The README is also the package's pa
 - [x] The PDF guide works with functions in `_compute/`
 - [x] The LLM guide says which settings apply to a configuration, and that there is no spending limit
 - [x] A test loads the complete configurations, and checks the functions that guides and examples name
-- [ ] The three old examples (`thesis_llm_review_example.yml` and `.py`, `YOUR_CONFIG_MIGRATION.md`),
-      now marked out of date, are removed or rewritten
+- [x] The three old thesis review examples are removed
 - [ ] `docs/usage/assessment.rst` is rewritten or removed. It describes a `Review` class and functions
       such as `score_reviews` that do not exist
 

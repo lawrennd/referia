@@ -35,7 +35,6 @@ directory, then serve that directory.
 |------|------|
 | `llm_integration_example.yml` | YAML compute snippets (`llm_summarise`, …) |
 | `llm_usage_example.py` | Optional programmatic LLM manager API |
-| `thesis_llm_review_example.yml`, `.py` | Out of date: use `docs/llm_pdf_review.md` |
 | `env_template.txt` | Copy to package-root `.env` for API keys |
 
 ```bash
