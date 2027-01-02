@@ -1,187 +1,120 @@
 #!/usr/bin/env python
 """
-Example: Programmatic LLM-Based Thesis Review
+Example: LLM-assisted thesis review from Python
 
-Optional API sketch for llm_pdf_review. For interactive reviewing, copy
-patterns from thesis_llm_review_example.yml into a real review directory
-and run:
+``pdf_extract_text``, ``pdf_extract_comments``, ``llm_pdf_review`` and
+``llm_custom_query`` are Python functions. A ``function:`` entry in YAML cannot
+name them. This script shows the two ways to use them:
 
-    uv run referia serve --directory path/to/review
+1. ``prepare`` reads each chapter's text and PDF annotations into
+   ``chapter_text.csv``. ``thesis_llm_review_example.yml`` reads that file, and
+   its buttons work on the columns with functions that YAML can call.
+2. ``review`` calls the LLM from Python and prints the results.
+
+Usage:
+
+    uv run python examples/thesis_llm_review_example.py prepare PDF_DIRECTORY
+    uv run python examples/thesis_llm_review_example.py review PDF_DIRECTORY
+
+``prepare`` makes no LLM calls. ``review`` needs the LLM dependencies
+(``uv sync --extra llm --group dev``) and an API key (see
+``examples/env_template.txt``), and its calls are paid for.
 
 See examples/README.md. This script is not a serveable demo.
 """
 
+import argparse
+
 import pandas as pd
+
 from referia.assess.compute import Compute
-from referia.config.interface import Interface
-from lynguine.assess.data import CustomDataFrame
+from referia.util.llm import get_llm_manager
+from referia.util.text import pdf_extract_comments, pdf_extract_text
 
-# Setup: Make sure you have:
-# 1. Installed LLM dependencies: uv sync --extra llm --group dev
-# 2. Set OPENAI_API_KEY or ANTHROPIC_API_KEY via examples/env_template.txt → .env
-
-print("=== Thesis Chapter LLM Review Example ===\n")
-
-# Sample thesis data
-thesis_data = pd.DataFrame({
-    "Name": ["Smith_J", "Jones_M"],
-    "Ch1FP": [1, 1],  # Chapter 1 first page
-    "Ch2FP": [15, 20],  # Chapter 2 first page
-})
-
-# Interface configuration with LLM
-config = {
-    "llm": {
-        "default_provider": "openai",
-        "default_model": "gpt-4o-mini",
-        "cache_enabled": True,
-        "budget_per_run": 1.00,  # $1 budget for this example
+# One row per candidate. Ch1FP is the page of the thesis that chapter 1 starts on.
+# It turns page numbers in the chapter's PDF into page numbers in the thesis.
+CANDIDATES = pd.DataFrame(
+    {
+        "Ch1FP": [1, 1],
+        "Ch2FP": [15, 20],
+        "Ch3FP": [40, 52],
     },
-    "compute": [
-        # Example 1: General review of Chapter 1
-        {
-            "function": "llm_pdf_review",
-            "field": "ch1_general",
-            "view_args": {
-                "filename": {
-                    "display": "{Name}_thesis_ch1.pdf"
-                }
-            },
-            "args": {
-                "directory": "$HOME/Documents/theses/examined",
-                "review_type": "general",
-                "model": "gpt-4o-mini",
-                "max_chars": 30000,
-            }
-        },
-        
-        # Example 2: Strengths of Chapter 1
-        {
-            "function": "llm_pdf_review",
-            "field": "ch1_strengths",
-            "view_args": {
-                "filename": {
-                    "display": "{Name}_thesis_ch1.pdf"
-                }
-            },
-            "args": {
-                "directory": "$HOME/Documents/theses/examined",
-                "review_type": "strengths",
-                "model": "gpt-4o-mini",
-            }
-        },
-        
-        # Example 3: Technical assessment of Chapter 2
-        {
-            "function": "llm_pdf_review",
-            "field": "ch2_technical",
-            "view_args": {
-                "filename": {
-                    "display": "{Name}_thesis_ch2.pdf"
-                }
-            },
-            "args": {
-                "directory": "$HOME/Documents/theses/examined",
-                "review_type": "technical",
-                "model": "gpt-4o-mini",
-            }
-        },
-        
-        # Example 4: Custom system prompt
-        {
-            "function": "llm_pdf_review",
-            "field": "ch1_methodology",
-            "view_args": {
-                "filename": {
-                    "display": "{Name}_thesis_ch1.pdf"
-                }
-            },
-            "args": {
-                "directory": "$HOME/Documents/theses/examined",
-                "model": "gpt-4o-mini",
-                "system_prompt": """
-                You are reviewing a thesis introduction chapter. Focus on:
-                1. Research question clarity
-                2. Literature review completeness
-                3. Contribution statement
-                Provide specific, constructive feedback in under 150 words.
-                """
-            }
-        },
-    ]
+    index=pd.Index(["Smith_J", "Jones_M"], name="Name"),
+)
+CHAPTERS = [1, 2, 3]
+
+LLM_SETTINGS = {
+    "default_provider": "openai",
+    "default_model": "gpt-4o-mini",
+    "cache_enabled": True,
+    "budget_per_run": 1.00,
 }
 
-# Create temporary user file for Interface
-import yaml
-import tempfile
-import os
 
-user_config = {
-    "name": "Thesis Reviewer",
-    "email": "reviewer@university.edu"
-}
+def prepare(directory, output="chapter_text.csv"):
+    """Write each chapter's text and annotations to *output*, one row per candidate."""
+    data = CANDIDATES.copy()
+    for chapter in CHAPTERS:
+        files = [f"{name}_thesis_ch{chapter}.pdf" for name in data.index]
+        data[f"ch{chapter}_text"] = [
+            pdf_extract_text(file, directory=directory, max_chars=30000) for file in files
+        ]
+        data[f"ch{chapter}_annotations"] = [
+            pdf_extract_comments(
+                file,
+                directory=directory,
+                start_page=first_page,
+                comment_types=["Highlight", "FreeText"],
+            )
+            for file, first_page in zip(files, data[f"Ch{chapter}FP"])
+        ]
+    data.to_csv(output)
+    print(f"Wrote {output}")
 
-with tempfile.NamedTemporaryFile(mode='w', suffix='.yml', delete=False) as f:
-    yaml.dump(user_config, f)
-    user_file = f.name
 
-try:
-    # Initialize interface and compute
-    interface = Interface(config, directory=".", user_file=user_file)
-    compute = Compute(interface)
-    data = CustomDataFrame(data=thesis_data)
-    
-    print("Running LLM-based chapter reviews...")
-    print("(This will make API calls if the PDF files exist)\n")
-    
-    # Run all computations
-    compute.run_all(data, interface)
-    
-    # Display results
-    print("\n=== Generated Reviews ===\n")
-    
-    for idx in data.index:
-        data.set_index(idx)
-        name = data.get_value_column("Name")
-        
-        print(f"Candidate: {name}")
-        print("-" * 60)
-        
-        # Show generated reviews if they exist
-        for field in ["ch1_general", "ch1_strengths", "ch2_technical", "ch1_methodology"]:
-            try:
-                review = data.get_value_column(field)
-                if review and not pd.isna(review):
-                    print(f"\n{field}:")
-                    print(review)
-            except:
-                pass
-        
-        print("\n" + "=" * 60 + "\n")
-    
-    # Show cost summary
-    print("\n=== Cost Summary ===")
-    from referia.util.llm import get_llm_manager
-    manager = get_llm_manager()
+def review(directory):
+    """Print LLM reviews of each candidate's first chapter."""
+    # The first call sets the cache and budget for every later one in this process.
+    manager = get_llm_manager(LLM_SETTINGS)
+
+    helpers = {f["name"]: f["function"] for f in Compute({"input": {}})._llm_functions_list()}
+    llm_pdf_review = helpers["llm_pdf_review"]
+    llm_custom_query = helpers["llm_custom_query"]
+
+    for name in CANDIDATES.index:
+        filename = f"{name}_thesis_ch1.pdf"
+        reviews = {
+            "General": llm_pdf_review(filename, directory=directory, review_type="general"),
+            "Strengths": llm_pdf_review(filename, directory=directory, review_type="strengths"),
+            "Introduction": llm_pdf_review(
+                filename,
+                directory=directory,
+                system_prompt=(
+                    "You are reviewing a thesis introduction. Comment on the clarity of the "
+                    "research question, the literature review and the statement of "
+                    "contribution, in under 150 words."
+                ),
+            ),
+            # llm_custom_query takes a page range. llm_pdf_review does not.
+            "First 15 pages": llm_custom_query(
+                "What are the main claims, and how well are they supported?",
+                filename,
+                start_page=1,
+                end_page=15,
+                directory=directory,
+            ),
+        }
+        print(f"\n=== {name} ===")
+        for title, text in reviews.items():
+            print(f"\n{title}:\n{text}")
+
     summary = manager.get_cost_summary()
-    
-    print(f"Total API calls:  {summary['total_calls']}")
-    print(f"Total cost:       ${summary['total_cost']:.4f}")
-    print(f"Budget remaining: ${summary.get('budget_remaining', 'N/A')}")
-    
-finally:
-    # Cleanup
-    os.unlink(user_file)
+    print(f"\nCalls: {summary['total_calls']}, estimated cost: ${summary['total_cost']:.4f}")
 
-print("\n=== Tips for Production Use ===")
-print("""
-1. Start with 'summary' review_type to get oriented
-2. Use 'general' for balanced initial reviews
-3. Combine with pdf_extract_comments for your manual annotations
-4. Always review and edit LLM output - it's a starting point
-5. Use max_chars=30000 for long chapters to stay within context limits
-6. Set appropriate budgets to control costs
-7. Enable caching to reduce costs for repeated reviews
-8. Consider using gpt-4o-mini for cost-effective reviews
-""")
 
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="LLM-assisted thesis review from Python")
+    parser.add_argument("action", choices=["prepare", "review"])
+    parser.add_argument("directory", help="folder that holds the chapter PDFs")
+    arguments = parser.parse_args()
+    {"prepare": prepare, "review": review}[arguments.action](arguments.directory)

@@ -35,8 +35,8 @@ directory, then serve that directory.
 |------|------|
 | `llm_integration_example.yml` | YAML compute snippets (`llm_summarise`, …) |
 | `llm_usage_example.py` | Optional programmatic LLM manager API |
-| `thesis_llm_review_example.yml` | Thesis chapter review with `llm_pdf_review` PopulateButtons |
-| `thesis_llm_review_example.py` | Optional programmatic thesis review sketch |
+| `thesis_llm_review_example.yml` | Thesis chapter review with `llm_complete` PopulateButtons |
+| `thesis_llm_review_example.py` | Reads the PDFs for the YAML above, or reviews them from Python |
 | `env_template.txt` | Copy to package-root `.env` for API keys |
 
 ```bash

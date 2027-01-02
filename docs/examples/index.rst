@@ -40,7 +40,7 @@ These files are **snippets**, not drop-in ``--directory`` demos. Copy
 patterns into a real review tree, then serve that directory.
 
 * ``examples/llm_integration_example.yml`` — declarative LLM compute
-* ``examples/thesis_llm_review_example.yml`` — ``llm_pdf_review`` PopulateButtons
+* ``examples/thesis_llm_review_example.yml`` — ``llm_complete`` PopulateButtons on chapter text
 * ``examples/llm_usage_example.py`` / ``thesis_llm_review_example.py`` —
   optional Python API illustrations
 * ``examples/env_template.txt`` — copy to package-root ``.env`` for keys
