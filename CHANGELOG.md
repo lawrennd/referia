@@ -65,6 +65,9 @@ for people who have been installing from GitHub.
 - **Scripts, forms and new-tab links no longer work in HTML files shown beside a review.**
 - **Cached LLM replies from earlier versions are ignored**, so `LLMManager` makes those calls again
   once.
+- **`pdf_extract_text` returns only the pages asked for.** It used to ignore `start_page` and
+  `end_page`, so `llm_custom_query` sent the whole document. Pages count from the start of the PDF
+  file, not by the numbers printed in it. Answers already saved stay until you refresh them.
 - **Poetry is replaced by uv** for working on referia itself.
 
 ### Deprecated
